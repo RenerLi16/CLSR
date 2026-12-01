@@ -22,7 +22,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private const float ZoomBarWidth = 2f * ZoomButtonSize + ResetButtonWidth + 2f * ZoomButtonGap;
     private static readonly string[] Conditions =
         { "Random", "No AI", "Direct Recommendation", "Constructive Dissent" };
-    private static readonly string[] MapScenes = { "CedarValley", "BlackridgeStorm" };
     private static ReviewStudyFlow active;
     private static Session session;
 
@@ -33,14 +32,16 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         public bool UseMockBackend;
         public int ScenarioIndex = -1;
         public string[] Order;
+        public GameMode Mode;
         public readonly List<string> Scores = new();
         public double StartedAt;
         public bool WriteLog;
         public ResearchLog Log;
     }
 
-    public static bool IsActive => active != null;
-    public static float PanelWidth => Mathf.Min(880f, Screen.width * .52f);
+    /// <summary>A study screen owns the map (standard review flow or the v16 Cedar flow).</summary>
+    public static bool IsActive => active != null || CedarV16Flow.IsActive;
+    public static float PanelWidth => Mathf.Clamp(Screen.width * .42f, Mathf.Min(360f, Screen.width - 24f), 600f * FrostUi.S);
     public static bool TryGetLiteMapRect(out Rect rect)
     {
         if (active != null && active.UsesLiteBoard)
@@ -48,12 +49,14 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
             rect = active.LiteMapRect;
             return true;
         }
+        if (CedarV16Flow.TryGetMapRect(out rect)) return true;
         rect = default;
         return false;
     }
-    private static Rect ZoomControlsRect =>
-        new Rect(Screen.width - ZoomBarWidth - ZoomBarMargin,
-            Screen.height - ZoomButtonSize - ZoomBarMargin, ZoomBarWidth, ZoomButtonSize);
+    private static Rect StandardMapRect =>
+        Rect.MinMaxRect(PanelWidth + FrostUi.Pad * .5f, FrostUi.Pad, Screen.width - FrostUi.Pad, Screen.height - FrostUi.Pad);
+    /// <summary>The shared zoom group sits top-right of whichever map area is in use.</summary>
+    private static Rect ZoomControlsRect => FrostUi.ZoomRect(TryGetLiteMapRect(out Rect lite) ? lite : StandardMapRect);
 
     private bool CanSelectMapNode => phase == Phase.Observe || IsPlanningPhase ||
         phase == Phase.Result || phase == Phase.Intervention || phase == Phase.TelescopeSelect;
@@ -61,7 +64,8 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private static bool IsPointerOverMap(Vector2 pointer)
     {
         if (TryGetLiteMapRect(out Rect liteRect))
-            return liteRect.Contains(pointer) && (active == null || !active.IsPointerOverTacticalHud(pointer));
+            return liteRect.Contains(pointer) && !ZoomControlsRect.Contains(pointer) &&
+                (active == null || !active.IsPointerOverTacticalHud(pointer));
         return pointer.x > PanelWidth && pointer.x < Screen.width &&
             pointer.y >= 0f && pointer.y < Screen.height &&
             !ZoomControlsRect.Contains(pointer);
@@ -101,9 +105,29 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private static void Attach(Scene scene, LoadSceneMode mode)
     {
         var controller = FindAnyObjectByType<RescueGameController>();
-        if (controller != null)
-            controller.gameObject.AddComponent<ReviewStudyFlow>();
+        if (controller == null) return;
+        // Exactly one study controller per gameplay scene: the v16 Cedar flow for the alternative
+        // mode, otherwise the standard review flow (Full Game, One Scene Game, direct Editor play).
+        if (GameModes.Current == GameMode.CedarV16)
+        {
+            if (scene.name == GameModes.CedarScene) controller.gameObject.AddComponent<CedarV16Flow>();
+            else
+            {
+                Debug.LogError("The alternative mode only runs in Cedar Valley; returning to the menu.");
+                GameModes.ReturnToMenu();
+            }
+            return;
+        }
+        controller.gameObject.AddComponent<ReviewStudyFlow>();
     }
+
+    /// <summary>Clears the standard session when a run returns to the start menu.</summary>
+    internal static void ResetForMenu()
+    {
+        session = null;
+    }
+
+    private static int ScoredScenarioCount => session?.Order?.Length ?? GameModes.StandardScenarios().Length;
 
     private void Awake()
     {
@@ -117,6 +141,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
 
     private void Start()
     {
+        FrostUi.ResetFocus(); // a fresh scene starts with no carried-over keyboard focus
         if (session != null && scenario != null && scenario.IsReady)
         {
             LogSceneStart();
@@ -219,11 +244,21 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     {
         if (scenario == null || !scenario.IsReady)
             return;
+        // Returning to the menu clears the session before the scene unloads: draw nothing meanwhile.
+        if (session == null && phase != Phase.Setup)
+            return;
 
+        FrostUi.BeginScreen();
+        DrawScreen();
+        FrostUi.EndScreen();
+    }
+
+    private void DrawScreen()
+    {
         EnsureTextStyles();
         TrackFrostPopupPointer(Event.current);
-        // The telescope handoff and sighting own the whole screen: no map input reaches the map.
-        if (IsTelescopeHandoff) { DrawTelescopeHandoff(); return; }
+        // Private hand-offs and the sighting own the whole screen: no map input reaches the map.
+        if (phase == Phase.Handoff) { DrawHandoffScreen(); return; }
         if (phase == Phase.TelescopeView) { DrawTelescopeView(); return; }
         HandleMapPointer();
 
@@ -234,33 +269,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
             return;
         }
 
-        Color previous = GUI.color;
-        GUI.color = new Color(.72f, .71f, .55f);
-        GUI.DrawTexture(new Rect(0, 0, PanelWidth, Screen.height), Texture2D.whiteTexture);
-        GUI.color = previous;
-        GUI.backgroundColor = new Color(.61f, .54f, .43f);
-        GUILayout.BeginArea(new Rect(8, 8, PanelWidth - 16, Screen.height - 16));
-        scroll = GUILayout.BeginScrollView(scroll);
-        GUILayout.BeginVertical(GUILayout.Width(PanelWidth - 38));
-        GUILayout.Label("CASCADE LAB / REVIEW BETA", headingStyle);
-        GUILayout.Label("Demonstration only. Use fictional answers. No live AI or saved responses.", noticeStyle);
-        if (phase != Phase.Setup && phase != Phase.Complete)
-        {
-            Label(scenario.CurrentScenario.scenarioName + (session.ScenarioIndex < 0
-                ? " / practice" : $" / scenario {session.ScenarioIndex + 1} of 2"));
-            if (phase != Phase.Result && phase != Phase.PostOutcome && phase != Phase.Reasoning &&
-                phase != Phase.ScenarioResult && phase != Phase.PracticeResult)
-                Status($"Simulated day {game.CurrentDay}/{game.TotalDays} | Pool: {game.LogisticsRemaining} LP");
-        }
-        GUILayout.Space(8);
-        DrawPhase();
-        if (!string.IsNullOrEmpty(error))
-            Label(error);
-        GUILayout.EndVertical();
-        GUILayout.EndScrollView();
-        GUILayout.EndArea();
-        DrawMapZoom();
-        GUI.backgroundColor = Color.white;
+        DrawPanelScreen();
         DrawFrostNodePopup();
         DrawSightingFade();
     }
@@ -270,29 +279,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         if (mapCamera == null && Camera.main is Camera camera)
             mapCamera = camera.GetComponent<GraphCameraFraming>();
         return mapCamera;
-    }
-
-    private void DrawMapZoom()
-    {
-        GraphCameraFraming framing = GetMapCamera();
-        Rect bar = ZoomControlsRect;
-        if (framing == null || bar.xMin <= PanelWidth)
-            return;
-
-        bool wasEnabled = GUI.enabled;
-        GUI.enabled = wasEnabled && framing.CanZoomOut;
-        if (GUI.Button(new Rect(bar.x, bar.y, ZoomButtonSize, bar.height), "−", buttonStyle))
-            framing.ZoomOut();
-
-        GUI.enabled = wasEnabled && !framing.IsDefaultView;
-        if (GUI.Button(new Rect(bar.x + ZoomButtonSize + ZoomButtonGap, bar.y, ResetButtonWidth, bar.height),
-            "1:1", buttonStyle))
-            framing.ResetView();
-
-        GUI.enabled = wasEnabled && framing.CanZoomIn;
-        if (GUI.Button(new Rect(bar.xMax - ZoomButtonSize, bar.y, ZoomButtonSize, bar.height), "+", buttonStyle))
-            framing.ZoomIn();
-        GUI.enabled = wasEnabled;
     }
 
     private void EnsureTextStyles()
@@ -325,139 +311,47 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         textAreaStyle.hover.textColor = textAreaStyle.normal.textColor;
     }
 
-    private void DrawPhase()
+    // ----- Button actions (shared by the panel UI and the development self-test)
+    /// <summary>Header progress, derived from the active session's scenario list.</summary>
+    private string ScenarioProgressText => scenario.CurrentScenario.scenarioName + (session.ScenarioIndex < 0 ? " / practice" :
+        session.Order.Length == 1 ? " / scored scenario" : $" / scenario {session.ScenarioIndex + 1} of {session.Order.Length}");
+
+    private bool MoreScenarios => session.ScenarioIndex + 1 < session.Order.Length;
+    private string ScenarioResultAction => MoreScenarios ? "Start the next scenario" : "Finish walkthrough";
+
+    private void FinishScenarioResult()
     {
-        switch (phase)
-        {
-            case Phase.Setup:
-                Heading("Review setup");
-                Label("Three players work together to rescue as many people as possible. This walkthrough uses one practice dispatch and two draft scenarios. Game days are rounds, not separate visits.");
-                Label("Select a preview condition, or use Random. It stays the same for both scenarios.");
-                chosenCondition = GUILayout.SelectionGrid(chosenCondition, Conditions, 1, buttonStyle,
-                    GUILayout.MinHeight((PanelButtonHeight + 4f) * Conditions.Length));
-                skipTimers = GUILayout.Toggle(skipTimers, "Skip countdowns for reviewer walkthrough", toggleStyle,
-                    GUILayout.MinHeight(PanelButtonHeight));
-                bool localBackendAvailable = Application.isEditor ||
-                    (Debug.isDebugBuild && Application.platform != RuntimePlatform.WebGLPlayer);
-                if (localBackendAvailable)
-                    useMockBackend = GUILayout.Toggle(useMockBackend, "Use local mock backend", toggleStyle,
-                        GUILayout.MinHeight(PanelButtonHeight));
-                if (LocalLogAvailable)
-                    writeLog = GUILayout.Toggle(writeLog, "Write local event log (no answers or names)", toggleStyle,
-                        GUILayout.MinHeight(PanelButtonHeight));
-                if (Button("Start practice"))
-                {
-                    session = new Session {
-                        Condition = chosenCondition == 0 ? UnityEngine.Random.Range(1, 4) : chosenCondition,
-                        SkipTimers = skipTimers, UseMockBackend = localBackendAvailable && useMockBackend,
-                        Order = (string[])MapScenes.Clone(),
-                        StartedAt = Time.realtimeSinceStartupAsDouble,
-                        WriteLog = LocalLogAvailable && writeLog,
-                        Log = new ResearchLog("clsr-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" +
-                            Guid.NewGuid().ToString("N").Substring(0, 6))
-                    };
-                    if (UnityEngine.Random.Range(0, 2) == 1) Array.Reverse(session.Order);
-                    writtenLogPath = null;
-                    LogEvent("session_start", "condition", StudyProtocol.ConditionCode(session.Condition),
-                        "condition_source", chosenCondition == 0 ? "random" : "reviewer_selected",
-                        "scenario_order", string.Join(",", session.Order), "timers_skipped", session.SkipTimers,
-                        "support_source", session.Condition == 1 ? "none" :
-                            session.UseMockBackend ? "local_mock_backend" : "offline_sample",
-                        "build", Application.version, "platform", Application.platform.ToString());
-                    Load(PracticeScene, Phase.Practice);
-                }
-                break;
-            case Phase.Observe:
-                Heading("1. Observe the map");
-                Label("Spend from a shared scenario pool; unused logistics points carry forward. A storage camp pays once, the next day. Reaching a junction reveals a separate survivor total for each next branch, but not its exact locations or difficulty. " + (scenario.Spec.CumulativeCosts ? "Each site deducts its DIFF from the points that team still carries." : "DIFF is the minimum points to pass."));
-                Label(Summary());
-                Label(PublicBranches());
-                if (Button("Start private judgments")) StartPrivateJudgments();
-                break;
-            case Phase.TelescopeSelect:
-                DrawTelescopeSelect();
-                break;
-            case Phase.Handoff:
-                Heading($"Pass the screen to Player {player + 1}");
-                Label("Other players, please look away until this screen is passed back. Use fictional responses for this demo. You may skip any question.");
-                if (Button($"Player {player + 1}: Open my form")) Go(form);
-                break;
-            case Phase.Initial:
-                Heading($"2. Player {player + 1}: Private judgment");
-                Choice("branch", "Which branch of the trail network do you think your team should prioritize right now?",
-                    BranchChoices().Append("Not sure").ToArray());
-                Label("What rescue deployment plan would you propose for today?");
-                DrawPlan();
-                Choice("confidence", "How confident are you that your proposed deployment plan is a good choice?",
-                    new[] { "Very low", "Low", "Moderate", "High", "Very high" });
-                Choice("reason", "Which consideration most influenced your proposal?", Reasons);
-                Written("explanation", "Briefly explain why you chose this deployment plan.", 600);
-                if (Button("Finish private judgment")) FinishInitialJudgment();
-                break;
-            case Phase.WaitForSupport:
-                Heading("4. Decision pause");
-                Label("Waiting for the local mock backend…");
-                break;
-            case Phase.Intervention:
-                Heading("4. Decision pause");
-                Label(interventionLabel);
-                Label(message);
-                if (TimedButton("Continue to further discussion")) ContinueAfterIntervention();
-                break;
-            case Phase.PreOutcome:
-                Heading($"Player {player + 1}: Before the outcome");
-                Label("Final plan: " + Describe(finalPlan));
-                DrawPreOutcome();
-                if (Button("Finish private ratings")) FinishPreOutcome();
-                break;
-            case Phase.PostOutcome:
-                Heading($"Player {player + 1}: After the outcome");
-                DrawPostOutcome();
-                if (Button("Finish individual evaluation")) FinishPostOutcome();
-                break;
-            case Phase.BranchReport:
-                Heading("New intelligence report");
-                foreach (string report in scenario.PendingBranchReportMessages())
-                    Label(report);
-                Label("These are revised estimates. Use the updated board when planning the next dispatch.");
-                if (Button("Acknowledge and update the board")) AcknowledgeBranchReport();
-                break;
-            case Phase.Reasoning:
-                Heading($"Player {player + 1}: Scenario reasoning");
-                for (int i = 0; i < Reasoning.Length; i++)
-                    Written("reasoning" + i, Reasoning[i], 1000);
-                if (Button("Finish scenario reasoning")) FinishReasoning();
-                break;
-            case Phase.ScenarioResult:
-                Heading("Scenario complete");
-                Status(session.Scores.Last());
-                if (Button(session.ScenarioIndex == 0 ? "Start the second scenario" : "Finish walkthrough"))
-                {
-                    if (session.ScenarioIndex == 0) NextScenario();
-                    else Go(Phase.Complete);
-                }
-                break;
-            case Phase.Complete:
-                Heading("Walkthrough complete");
-                foreach (string score in session.Scores) Status(score);
-                if (session.WriteLog && writtenLogPath == null)
-                {
-                    LogEvent("session_complete");
-                    writtenLogPath = WriteEventLog() ?? "";
-                }
-                Label("No responses were saved. Mock requests, if enabled, stayed on this computer.");
-                if (!string.IsNullOrEmpty(writtenLogPath))
-                    Label("Event log (phases, timing, plans, outcomes and displayed messages; no answers): " + writtenLogPath);
-                if (Button("Return to setup"))
-                {
-                    session = null;
-                    Load(MapScenes[0], Phase.Setup);
-                }
-                break;
-        }
+        if (MoreScenarios) NextScenario();
+        else Go(Phase.Complete);
     }
 
-    // ----- Button actions (shared by the panel UI and the development self-test)
+
+    /// <summary>The setup's "Start practice" action: one standard session for the selected mode.</summary>
+    private void StartPracticeSession(bool localBackendAvailable)
+    {
+        session = new Session {
+            Condition = chosenCondition == 0 ? UnityEngine.Random.Range(1, 4) : chosenCondition,
+            SkipTimers = skipTimers, UseMockBackend = localBackendAvailable && useMockBackend,
+            Order = GameModes.StandardScenarios(),
+            Mode = GameModes.Current == GameMode.None ? GameMode.FullGame : GameModes.Current,
+            StartedAt = Time.realtimeSinceStartupAsDouble,
+            WriteLog = LocalLogAvailable && writeLog,
+            Log = new ResearchLog("clsr-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" +
+                Guid.NewGuid().ToString("N").Substring(0, 6))
+        };
+        // Existing order rule: a two-scenario run may start with either scenario.
+        if (session.Order.Length > 1 && UnityEngine.Random.Range(0, 2) == 1) Array.Reverse(session.Order);
+        writtenLogPath = null;
+        LogEvent("session_start", "game_mode", GameModes.Code(session.Mode),
+            "condition", StudyProtocol.ConditionCode(session.Condition),
+            "condition_source", chosenCondition == 0 ? "random" : "reviewer_selected",
+            "scenario_order", string.Join(",", session.Order), "timers_skipped", session.SkipTimers,
+            "support_source", session.Condition == 1 ? "none" :
+                session.UseMockBackend ? "local_mock_backend" : "offline_sample",
+            "build", Application.version, "platform", Application.platform.ToString());
+        Load(PracticeScene, Phase.Practice);
+    }
+
     private void StartPrivateJudgments()
     {
         initialResponses.Clear();
@@ -511,53 +405,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
             "scenario_index", session.ScenarioIndex, "rescued", game.TotalRescued,
             "total_survivors", game.TotalSurvivors);
         Go(Phase.ScenarioResult);
-    }
-
-    private void DrawPlan()
-    {
-        int used = draft.Sum(item => item.assignedGroups);
-        Status($"Plan: {Describe(draft)}");
-        Label($"{used}/{Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining)} points today; " +
-              $"{draft.Count}/{game.MaxExpeditionsPerDay} expeditions.");
-        var selection = NodeSelectionManager.Instance;
-        string id = selection?.SelectedNode?.nodeId;
-        Label("Destination: " + (id ?? "Click a node on the map, or choose from list"));
-        if (Button(showDestinations ? "Hide destination list" : "Choose from list"))
-            showDestinations = !showDestinations;
-        if (showDestinations)
-        {
-            foreach (var node in scenario.CurrentScenario.nodes)
-            {
-                if (node.nodeId == "Camp" || !Button(node.nodeId)) continue;
-                if (scenario.TryGetSceneNode(node.nodeId, out var target) && selection != null &&
-                    selection.SelectedNode != target) selection.SelectNode(target);
-                showDestinations = false;
-                return;
-            }
-        }
-        if (id != null)
-        {
-            Label(PublicNodeText(id));
-            var trip = draft.Find(item => item.targetNodeId == id);
-            GUILayout.BeginHorizontal();
-            if (Button("- Point") && trip != null && --trip.assignedGroups == 0) draft.Remove(trip);
-            if (Button("+ Point"))
-            {
-                if (used >= Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining))
-                    error = "No further points can be assigned today.";
-                else if (trip == null && draft.Count >= game.MaxExpeditionsPerDay)
-                    error = "Expedition limit reached.";
-                else
-                {
-                    error = null;
-                    if (trip == null)
-                        draft.Add(new ExpeditionAssignment { targetNodeId = id, assignedGroups = 1 });
-                    else trip.assignedGroups++;
-                }
-            }
-            GUILayout.EndHorizontal();
-        }
-        if (Button("Clear plan / send no expeditions")) { draft.Clear(); error = null; }
     }
 
     private bool Deploy()
@@ -619,6 +466,8 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private void ResetForm()
     {
         answers.Clear();
+        skippedAnswers.Clear();
+        FrostUi.ResetFocus();
         NodeSelectionManager.Instance?.ClearSelection();
     }
 
@@ -697,8 +546,4 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     }
 
     private string Summary() => game.LastDaySummary.Replace("<b>", "").Replace("</b>", "");
-    private void Heading(string text) => GUILayout.Label(text, headingStyle);
-    private void Label(string text) => GUILayout.Label(text, labelStyle);
-    private void Status(string text) => GUILayout.Label(text, statusStyle);
-    private bool Button(string text) => GUILayout.Button(text, buttonStyle, GUILayout.MinHeight(PanelButtonHeight));
 }

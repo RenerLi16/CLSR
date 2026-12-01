@@ -132,6 +132,20 @@ public class ScenarioController : MonoBehaviour
             data.dailyDeploymentCap, data.maxExpeditionsPerDay, data.briefing, nodes, branches, reports, data.cumulativeCosts);
     }
 
+    /// <summary>
+    /// Runs the scene on a derived specification instead of the authored one (the v16 alternative
+    /// mode: its own pool, no day-1 report). The authored asset and the standard modes are untouched;
+    /// the next scene load builds the authored rules again. Call RescueGameController.RestartGame after.
+    /// </summary>
+    public void UseDerivedRules(ScenarioSpec derived)
+    {
+        if (derived == null) throw new System.ArgumentNullException(nameof(derived));
+        List<string> errors = derived.Validate();
+        if (errors.Count > 0) throw new System.ArgumentException(string.Join("; ", errors));
+        Spec = derived;
+        Simulation = new RescueSimulation(derived);
+    }
+
     // ----- What the player is allowed to know -----
     //
     // DIFF  is revealed once any expedition reaches the node, whether it got

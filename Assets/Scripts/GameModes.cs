@@ -1,0 +1,99 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>The three entries on the start menu.</summary>
+public enum GameMode
+{
+    /// <summary>No menu selection (a gameplay scene was opened directly in the Editor). Behaves as Full Game.</summary>
+    None,
+    /// <summary>The current game: setup, practice, Cedar Valley and Blackridge Storm in the existing order rules.</summary>
+    FullGame,
+    /// <summary>The same standard game with the scored scenario list set to Cedar Valley only.</summary>
+    OneScene,
+    /// <summary>Cedar Valley with the v16 rules: prepared three-day plans and one paid scouting decision.</summary>
+    CedarV16,
+}
+
+/// <summary>
+/// The selected mode for the current run. Set by the start menu, carried across scene loads,
+/// and cleared when a run returns to the menu.
+/// </summary>
+public static class GameModes
+{
+    public const string MenuScene = "StartMenu";
+    public const string CedarScene = "CedarValley";
+    public const string BlackridgeScene = "BlackridgeStorm";
+
+    private static readonly string[] FullGameScenarios = { CedarScene, BlackridgeScene };
+    private static readonly string[] OneSceneScenarios = { CedarScene };
+
+    public static GameMode Current { get; private set; } = GameMode.None;
+    /// <summary>Increments every time a mode starts, so a stale screen can tell it belongs to an older run.</summary>
+    public static int RunNumber { get; private set; }
+
+    private static bool leavingForMenu;
+
+    /// <summary>Called by the menu once it is showing.</summary>
+    internal static void MenuShown() => leavingForMenu = false;
+
+    public static bool IsStandard => Current != GameMode.CedarV16;
+
+    /// <summary>Scored scenarios for the standard modes, in authored order (the setup may reverse a two-scenario list).</summary>
+    public static string[] StandardScenarios() =>
+        (string[])(Current == GameMode.OneScene ? OneSceneScenarios : FullGameScenarios).Clone();
+
+    public static string Code(GameMode mode) => mode switch
+    {
+        GameMode.FullGame => "full_game",
+        GameMode.OneScene => "one_scene_game",
+        GameMode.CedarV16 => "one_scene_game_alternative_v16",
+        _ => "direct_scene_play",
+    };
+
+    public static string Title(GameMode mode) => mode switch
+    {
+        GameMode.OneScene => "One Scene Game",
+        GameMode.CedarV16 => "One Scene Game — Alternative Version",
+        _ => "Full Game",
+    };
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetOnPlay()
+    {
+        Current = GameMode.None;
+        RunNumber = 0;
+        leavingForMenu = false;
+    }
+
+    /// <summary>Starts exactly one mode: every mode begins in the existing Cedar Valley scene.</summary>
+    public static void Start(GameMode mode)
+    {
+        Current = mode;
+        RunNumber++;
+        SceneManager.LoadScene(CedarScene);
+    }
+
+    /// <summary>Ends the run, clears every mode's static state and shows the three-button menu.</summary>
+    public static void ReturnToMenu()
+    {
+        if (leavingForMenu) return; // repeated clicks while the menu loads
+        leavingForMenu = true;
+        ReturnToMenuStateOnly();
+        // Specialised builds without the menu (the Cedar-only web performance build) go back to
+        // Cedar setup, exactly as before the menu existed.
+        if (Application.CanStreamedLevelBeLoaded(MenuScene)) SceneManager.LoadScene(MenuScene);
+        else
+        {
+            leavingForMenu = false;
+            SceneManager.LoadScene(CedarScene);
+        }
+    }
+
+    /// <summary>Clears the mode and every static session (scenario order, day, pool, trial, cards, votes, timers, scores).</summary>
+    public static void ReturnToMenuStateOnly()
+    {
+        Current = GameMode.None;
+        ReviewStudyFlow.ResetForMenu();
+        CedarV16Flow.ResetForMenu();
+    }
+}

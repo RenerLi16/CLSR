@@ -63,32 +63,6 @@ public sealed partial class ReviewStudyFlow
 
     private string Value(string key) => answers.TryGetValue(key, out var answer) ? answer : "";
 
-    private void Choice(string key, string question, string[] options)
-    {
-        Label(question);
-        string current = Value(key);
-        if (Button(current == "" ? "Choose an answer (optional)" : current))
-            openChoice = openChoice == key ? null : key;
-        if (openChoice == key)
-        {
-            foreach (var option in options.Prepend("Skip / no response"))
-            {
-                if (!Button(option)) continue;
-                answers[key] = option == "Skip / no response" ? "" : option;
-                openChoice = null;
-            }
-        }
-        GUILayout.Space(6);
-    }
-
-    private void Written(string key, string question, int limit)
-    {
-        Label(question);
-        GUI.SetNextControlName(key);
-        answers[key] = GUILayout.TextArea(Value(key), limit, textAreaStyle, GUILayout.MinHeight(150));
-        GUILayout.Space(6);
-    }
-
     private string BuildSampleMessage()
     {
         if (session.Condition == 1)

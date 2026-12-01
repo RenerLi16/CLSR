@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/StartMenu.unity
+    guid: d35cd6481d2645e291e3bd6b7ae64f8e
+  - enabled: 1
     path: Assets/Scenes/CedarValley.unity
     guid: 25079c0f8d7142a7be922b061a735f89
   - enabled: 1

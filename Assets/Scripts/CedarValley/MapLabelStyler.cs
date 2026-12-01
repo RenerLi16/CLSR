@@ -81,7 +81,8 @@ public class MapLabelStyler : MonoBehaviour
         var img = back.GetComponent<Image>();
         img.sprite = PlateSprite();
         img.type = Image.Type.Sliced;
-        img.color = plateColor;
+        // Text over snow needs a near-solid backing (UI pass): never lighter than 88% opaque.
+        img.color = new Color(plateColor.r, plateColor.g, plateColor.b, Mathf.Max(plateColor.a, 0.88f));
         img.raycastTarget = false;
         plates.Add(new Plate { Twin = twin, Back = back, Texts = texts });
     }

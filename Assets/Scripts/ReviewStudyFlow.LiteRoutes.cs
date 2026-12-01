@@ -53,9 +53,8 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
             if (!scenario.TryGetSceneNode(expedition.targetNodeId, out var node)) continue;
             int slot = LiteSlot(expedition.targetNodeId);
             Vector2 target = ToLiteMap(camera, node.transform.position, board);
-            Rect tag = new(target.x + 7 * size, target.y - 21 * size, 23 * size, 21 * size);
-            TintLite(new Rect(tag.x + 5 * size, tag.y, tag.width - 5 * size, tag.height),
-                (slot + 1).ToString(), liteSmall, LiteRouteColor(slot));
+            // route number on a solid chip, coloured edge = route colour
+            FrostUi.Chip(new Vector2(target.x + 8 * size, target.y - 26 * size), "Route " + (slot + 1), LiteRouteColor(slot));
         }
         GUI.EndGroup();
     }

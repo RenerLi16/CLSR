@@ -21,9 +21,9 @@ public sealed partial class ReviewStudyFlow
     private float LitePad => 14f * LiteScale;
     private float LiteTop => 139f * LiteScale;
     private float LiteBottom => 65f * LiteScale;
-    private float LiteRail => 85f * LiteScale;
+    private float LiteRail => 0f; // the side column starts at the window edge so the map gets the width
     private float LiteSideWidth => (IsLiteResult ? 326f : 312f) * LiteScale;
-    private float LiteMessageHeight => phase == Phase.Reconsider ? 94f * LiteScale : 0f;
+    private float LiteMessageHeight => 0f; // the reconsider message now lives in the side column
     // Planning UI: the Lite board (header, side panel, bottom controls) is the default; the
     // tactical HUD overlay is kept behind this switch.
     private const bool UseTacticalHud = false;
@@ -74,87 +74,6 @@ public sealed partial class ReviewStudyFlow
         CloseLiteDraft();
     }
 
-    private void DrawLiteBoard()
-    {
-        if (UseTacticalHud)
-        {
-            DrawTacticalHud();
-            return;
-        }
-        EnsureLiteStyles();
-        Event input = Event.current;
-        if (input.type == EventType.KeyDown && input.keyCode == KeyCode.Escape && liteDestination != null)
-        {
-            CloseLiteDraft();
-            input.Use();
-        }
-        DrawLiteRoutes();
-        DrawLiteHeader();
-        if (IsLitePlanning && liteDestination != null) DrawLiteDispatchEditor();
-        else if (IsLiteResult) DrawLiteOutcome();
-        DrawLiteControls();
-        DrawFrostNodePopup();
-    }
-
-    private void DrawLiteHeader()
-    {
-        float s = LiteScale, p = LitePad;
-        float right = Screen.width - p;
-        Rect resources = new(p, p, Mathf.Min(540 * s, Screen.width - 2 * p - 168 * s), LiteTop - p);
-        int reserved = IsLitePlanning ? draft.Sum(leg => leg.assignedGroups) : 0;
-        int pool = game.LogisticsRemaining;
-        int today = game.GameOver ? 0 : Mathf.Max(0, Mathf.Min(game.DailyDeploymentCap, pool) - reserved);
-        int day = IsLiteResult && !game.GameOver ? game.CurrentDay - 1 : game.CurrentDay;
-        TintLite(new Rect(resources.x, resources.y - 8 * s, 103 * s, 96 * s),
-            today.ToString(), liteNumber, FrostUiTheme.Enamel);
-        LabelLite(new Rect(resources.x + 105 * s, resources.y + 8 * s, resources.width - 105 * s, 36 * s),
-            game.GameOver ? "Search complete" : IsLiteResult ? "LP ready next day" : "LP remaining today", liteSupplyLabel);
-        LabelLite(new Rect(resources.x + 105 * s, resources.y + 47 * s, resources.width - 105 * s, 31 * s),
-            $"Day {day}/{game.TotalDays}  ·  {pool} LP in pool", liteDayLabel);
-
-        int granted = game.TotalLogisticsGranted;
-        if (granted > 0)
-        {
-            float step = Mathf.Min(34 * s, resources.width / granted);
-            float size = Mathf.Min(28 * s, step * .86f);
-            for (int i = 0; i < granted; i++)
-            {
-                Color color = i < pool - reserved ? FrostUiTheme.Enamel :
-                    i < pool ? FrostUiTheme.Amber : FrostUiTheme.Steel;
-                Rect glyph = new(resources.x + i * step, resources.y + 84 * s, size, size);
-                TintLiteTexture(new Rect(glyph.x + 1, glyph.y + 1, size, size), liteLogisticsMask, FrostUiTheme.Coal);
-                TintLiteTexture(glyph, liteLogisticsMask, color);
-            }
-        }
-
-        string stage = phase switch {
-            Phase.Practice => "Practice",
-            Phase.Discuss => "Discuss",
-            Phase.Reconsider => "Reconsider",
-            Phase.FinalPlan => "Final plan",
-            _ => "Outcome"
-        };
-        int seconds = LiteSecondsRemaining;
-        string time = phase == Phase.Discuss || phase == Phase.Reconsider ? $"{seconds / 60}:{seconds % 60:00}" : "";
-        Rect timer = new(right - 158 * s, p, 158 * s, 66 * s);
-        LabelLite(new Rect(timer.x + 9 * s, timer.y + 5 * s, timer.width - 13 * s, 23 * s),
-            stage.ToUpperInvariant(), liteCaption);
-        if (time.Length > 0)
-            TintLite(new Rect(timer.x + 9 * s, timer.y + 23 * s, timer.width - 13 * s, 40 * s),
-                time, liteTimer, seconds is > 0 and <= 15 ? FrostUiTheme.Oxide : FrostUiTheme.Enamel);
-        else
-            LabelLite(new Rect(timer.x + 8 * s, timer.y + 24 * s, timer.width - 12 * s, 35 * s),
-                IsLiteResult ? "Results are in" : "Choose a route", liteSmall);
-        DrawFrostRule(timer.x + 9 * s, timer.yMax + 2 * s, timer.width - 18 * s, divisions: 8);
-
-        if (phase == Phase.Reconsider)
-        {
-            Rect note = new(p, LiteTop, Screen.width - 2 * p, LiteMessageHeight - 7 * s);
-            DrawLiteReadableNote(new Rect(note.x + 9 * s, note.y + 5 * s, note.width - 18 * s, note.height - 10 * s),
-                message ?? "");
-        }
-    }
-
     private void DrawLiteReadableNote(Rect rect, string value)
     {
         if (liteText.CalcHeight(new GUIContent(value), rect.width) <= rect.height)
@@ -173,120 +92,7 @@ public sealed partial class ReviewStudyFlow
     private Rect LiteSideRect => Rect.MinMaxRect(LitePad + LiteRail, LiteMapRect.y + 4 * LiteScale,
         LitePad + LiteRail + LiteSideWidth, LiteMapRect.yMax - 3 * LiteScale);
 
-    private void DrawLiteDispatchEditor()
-    {
-        float s = LiteScale;
-        string id = liteDestination.nodeId;
-        var current = draft.Find(leg => leg.targetNodeId == id);
-        int max = LiteDraftMax(current);
-        Rect side = LiteSideRect;
-        Rect panel = new(side.x, side.y, side.width, Mathf.Min(side.height, 500 * s));
-        if (panel.height <= 0) return;
-        // Compress the vertical layout when the intervention takes up map space.
-        float v = Mathf.Min(s, panel.height / 390f);
-        Rect Row(float inset, float y, float height) =>
-            new(panel.x + inset * s, panel.y + y * v, panel.width - 2 * inset * s, height * v);
-        DrawDispatchPlate(panel, ref dispatchShell, DispatchPlate.Shell);
-
-        Rect tab = new(panel.center.x - 85 * s, panel.y - 7 * v, 170 * s, 24 * v);
-        DrawDispatchPlate(tab, ref dispatchTab, DispatchPlate.Tab);
-        DrawFrostTitle(new Rect(tab.x + 12 * s, tab.y, tab.width - 24 * s, tab.height),
-            current == null ? "PLAN A DISPATCH" : "EDIT DISPATCH", frostDispatchCaption, outline: true);
-        DrawFrostTitle(Row(35, 24, 47), id.ToUpperInvariant(), frostDispatchTitle, outline: true);
-        if (FrostPanelButton(new Rect(panel.xMax - 43 * s, panel.y + 13 * v, 30 * s, 30 * s), "×", framed: false))
-        {
-            CloseLiteDraft();
-            return;
-        }
-
-        Rect plaque = Row(7, 96, 73);
-        DrawDispatchPlate(plaque, ref dispatchPlaque, DispatchPlate.Plaque);
-        float stampSize = 33 * v;
-        Rect marker = new(plaque.center.x - stampSize * .5f, plaque.y + 10 * v, stampSize, stampSize);
-        TintLiteTexture(marker, liteLogisticsMask, current == null ? FrostUiTheme.Enamel : LiteRouteColor(LiteSlot(id)));
-        LabelLite(Row(39, 142, 21), "DESTINATION", frostDispatchCaption, FrostUiTheme.Frost);
-
-        DrawDispatchSection(panel, panel.y + 207 * v);
-        Rect minus = new(panel.center.x - 105 * s, panel.y + 239 * v, 45 * s, 43 * v);
-        Rect plus = new(panel.center.x + 60 * s, minus.y, minus.width, minus.height);
-        Rect amount = new(minus.xMax + 3 * s, minus.y, plus.x - minus.xMax - 6 * s, minus.height);
-        if (max == 0)
-            LabelLite(amount, draft.Count >= game.MaxExpeditionsPerDay ? "Dispatch limit reached" : "No LP available",
-                frostPanelCentered, FrostUiTheme.Frost);
-        else
-        {
-            LabelLite(new Rect(amount.x, amount.y - 6 * v, amount.width, 37 * v), liteDraftPoints.ToString(),
-                frostDispatchCount);
-            LabelLite(new Rect(amount.x, amount.y + 29 * v, amount.width, 22 * v), "LP to send",
-                frostDispatchCaption, FrostUiTheme.Frost);
-        }
-        if (DispatchInstrumentButton(minus, "−1", liteDraftPoints > 1 && max > 0)) liteDraftPoints--;
-        if (DispatchInstrumentButton(plus, "+1", liteDraftPoints < max)) liteDraftPoints++;
-
-        float footer = panel.yMax - (current == null ? 64 : 92) * v;
-        Rect add = new(panel.x + 27 * s, footer, panel.width - 54 * s, 39 * v);
-        if (DispatchInstrumentButton(add, current == null ? "Add dispatch" : "Save dispatch",
-            max > 0 && liteDraftPoints <= max, primary: true))
-        {
-            SaveLiteDraft(id, current, max);
-            return;
-        }
-        if (current != null && DispatchInstrumentButton(new Rect(add.x, add.yMax + 4 * v, add.width, 30 * v),
-            "Remove dispatch"))
-        {
-            draft.Remove(current);
-            liteRouteSlots.Remove(id);
-            CloseLiteDraft();
-        }
-    }
-
-    private void DrawLiteOutcome()
-    {
-        Rect r = LiteSideRect;
-        float pad = 9 * LiteScale;
-        r = new Rect(r.x + pad, r.y + pad, r.width - 2 * pad, r.height - 2 * pad);
-        string frontier = DiscoveredFrontier();
-        DrawLiteReadableNote(r, Summary() + (frontier.Length > 0 ? "\n\n" + frontier : ""));
-    }
-
     private int LiteSecondsRemaining => Mathf.Max(0, Mathf.CeilToInt(phaseEnds - Time.unscaledTime));
-
-    private void DrawLiteControls()
-    {
-        float s = LiteScale, p = LitePad;
-        Rect arrow = new(Screen.width - p - 195 * s, Screen.height - LiteBottom + 4 * s, 195 * s, Mathf.Max(44f, 49 * s));
-        Rect zoom = new(p, arrow.y, 140 * s, arrow.height);
-        var camera = GetMapCamera();
-        if (camera != null)
-        {
-            if (FrostPanelButton(new Rect(zoom.x, zoom.y, 43 * s, zoom.height), "+", camera.CanZoomIn)) camera.ZoomIn();
-            if (FrostPanelButton(new Rect(zoom.x + 48 * s, zoom.y, 44 * s, zoom.height), "1:1", !camera.IsDefaultView)) camera.ResetView();
-            if (FrostPanelButton(new Rect(zoom.x + 97 * s, zoom.y, 43 * s, zoom.height), "−", camera.CanZoomOut)) camera.ZoomOut();
-        }
-
-        string action = phase switch {
-            Phase.Practice => "Run practice",
-            Phase.PracticeResult => "Start scenario",
-            Phase.Discuss => "Lock plan",
-            Phase.FinalPlan => "Lock final plan",
-            _ => "Continue"
-        };
-        bool ready = (phase != Phase.Discuss && phase != Phase.Reconsider) || LiteSecondsRemaining == 0;
-        TintLiteTexture(arrow, liteArrowMask, FrostUiTheme.Coal);
-        TintLiteTexture(arrow, liteArrowEtch, ready ? FrostUiTheme.Amber : FrostUiTheme.Steel);
-        LabelLite(new Rect(arrow.x + 4 * s, arrow.y, arrow.width - 26 * s, arrow.height),
-            action, liteArrowLabel,
-            ready ? FrostUiTheme.Enamel : FrostUiTheme.Frost, outline: false);
-        if (LiteArrowButton(arrow, ready)) AdvanceLiteBoard();
-
-        // Keep the zoom corner clear. Validation and the prior plan still need to be visible.
-        string status = error ?? (phase == Phase.FinalPlan ? "Provisional: " + Describe(provisional) : null);
-        if (!string.IsNullOrEmpty(status))
-        {
-            Rect notice = Rect.MinMaxRect(zoom.xMax + 14 * s, arrow.y, arrow.x - 14 * s, arrow.yMax);
-            LabelLite(notice, status, liteSmall, error != null ? FrostUiTheme.Oxide : FrostUiTheme.Frost);
-        }
-    }
 
     private void AdvanceLiteBoard()
     {
@@ -327,20 +133,20 @@ public sealed partial class ReviewStudyFlow
         int size = Mathf.Max(18, Mathf.RoundToInt(21f * LiteScale));
         if (liteText != null && liteStyleScale == LiteScale) return;
         liteStyleScale = LiteScale;
-        liteText = new GUIStyle(GUI.skin.label) { font = StudyFont, fontStyle = FontStyle.Normal,
+        liteText = new GUIStyle(GUI.skin.label) { font = FrostUi.SansFont, fontStyle = FontStyle.Normal,
             fontSize = size, wordWrap = true, richText = false,
             normal = { textColor = FrostUiTheme.Enamel }, padding = new RectOffset(0, 0, 0, 0) };
         liteSmall = new GUIStyle(liteText) { fontSize = Mathf.Max(14, Mathf.RoundToInt(size * .82f)),
             normal = { textColor = FrostUiTheme.Frost } };
         liteCaption = new GUIStyle(liteSmall);
-        liteHeading = new GUIStyle(liteText) { fontSize = Mathf.RoundToInt(size * 1.19f) };
+        liteHeading = new GUIStyle(liteText) { font = FrostUi.SlabFont, fontSize = Mathf.RoundToInt(size * 1.19f) };
         liteNumber = new GUIStyle(liteHeading) { fontSize = Mathf.RoundToInt(78f * LiteScale),
             alignment = TextAnchor.MiddleLeft, wordWrap = false };
         liteSupplyLabel = new GUIStyle(liteText) { fontSize = Mathf.RoundToInt(28f * LiteScale) };
         liteDayLabel = new GUIStyle(liteText) { fontSize = Mathf.RoundToInt(22f * LiteScale) };
         liteMeterCaption = new GUIStyle(liteCaption) { fontSize = Mathf.Max(12, Mathf.RoundToInt(14f * LiteScale)) };
         liteTimer = new GUIStyle(liteHeading) { fontSize = Mathf.RoundToInt(size * 1.9f) };
-        liteArrowLabel = new GUIStyle(liteText) { alignment = TextAnchor.MiddleCenter };
+        liteArrowLabel = new GUIStyle(liteText) { font = FrostUi.SansStrongFont, alignment = TextAnchor.MiddleCenter };
         if (liteArrowMask == null)
             liteArrowMask = LiteMask(160, 40, (x, y) => FrostUiTheme.ArrowInterior(x, y) ? (byte)255 : (byte)0);
         if (liteArrowEtch == null) liteArrowEtch = LiteMask(160, 40, FrostUiTheme.ArrowEtch);
@@ -404,7 +210,7 @@ public sealed partial class ReviewStudyFlow
     private static void TintLite(Rect rect, string text, GUIStyle style, Color color) =>
         LabelLite(rect, text, style, color);
 
-    private static void LabelLite(Rect rect, string text, GUIStyle style, Color? color = null, bool outline = true)
+    private static void LabelLite(Rect rect, string text, GUIStyle style, Color? color = null, bool outline = false)
     {
         if (Event.current.type != EventType.Repaint || rect.width <= 0 || rect.height <= 0) return;
         // Draw every label in the normal state, even when its button is hovered or pressed.

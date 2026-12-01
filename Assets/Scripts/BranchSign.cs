@@ -12,6 +12,15 @@ public class BranchSign : MonoBehaviour
     [SerializeField]
     private string branchName;
 
+    /// <summary>
+    /// When set (the v16 alternative mode), replaces the sign text for a branch name so the map
+    /// shows that mode's own public briefing instead of the standard branch reports.
+    /// </summary>
+    public static System.Func<string, bool, string> ContentOverride;
+
+    /// <summary>Full descriptions for every sign at once (keyboard: hold or toggle from a flow).</summary>
+    public static bool ShowAllDetails;
+
     private BranchReport branch;
     private ScenarioController scenarioController;
     private WorldLabel label;
@@ -55,6 +64,15 @@ public class BranchSign : MonoBehaviour
             return;
         }
 
+        // Overview: short name and the essential public status. Full description when the
+        // pointer is on the sign, when a site of this branch is selected, or when all are shown.
+        bool expanded = ShowAllDetails || IsHovered() || BranchSelected();
+        if (ContentOverride != null)
+        {
+            label.Content = ContentOverride(branch.branchName, expanded);
+            return;
+        }
+
         int estimate = scenarioController.GetBranchEstimate(branch);
         string report = (scenarioController.HasRevisedBranchEstimate(branch) ? "Revised: " : "Report: ") +
             estimate + (estimate == 1 ? " survivor" : " survivors");
@@ -72,8 +90,26 @@ public class BranchSign : MonoBehaviour
         }
 
         label.Content =
-            "<b>" + branch.branchName.ToUpper() + "</b>\n" +
-            report + "\n" +
-            "<color=#C8C8C8>" + (branch.note ?? "").Replace(" · ", "\n") + "</color>";
+            "<b>" + branch.branchName.ToUpper() + "</b>\n" + report +
+            (expanded ? "\n<color=#C8C8C8>" + (branch.note ?? "").Replace(" · ", "\n") + "</color>" : "");
+    }
+
+    private bool BranchSelected()
+    {
+        RescueNode selected = NodeSelectionManager.Instance != null ? NodeSelectionManager.Instance.SelectedNode : null;
+        if (selected == null || scenarioController == null || scenarioController.Spec == null) return false;
+        var path = scenarioController.Spec.PathFromCamp(selected.nodeId);
+        return path.Count > 0 && path[0].Id == branch.rootNodeId;
+    }
+
+    private bool IsHovered()
+    {
+        Camera camera = Camera.main;
+        if (camera == null || !Application.isFocused) return false;
+        Vector3 p = camera.WorldToScreenPoint(transform.position);
+        if (p.z <= 0f) return false;
+        float s = Mathf.Clamp(Mathf.Min(Screen.width / 1060f, Screen.height / 620f), .62f, 1.35f);
+        Vector3 m = Input.mousePosition;
+        return m.x >= p.x - 8f * s && m.x <= p.x + 190f * s && Mathf.Abs(m.y - p.y) <= 36f * s;
     }
 }
