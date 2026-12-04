@@ -46,6 +46,40 @@ MonoBehaviour:
     - rootNodeId: C1
       reportedSurvivors: 7
     message: "Second-pass aerial sweep: the River Road count included a supply column already recounted at camp. The Cliff Pass sweep missed a large group holding in the upper pass."
+  sixRoundRun:
+    enabled: 1
+    roundGrants:
+    - 4
+    - 2
+    - 2
+    - 2
+    - 2
+    - 2
+    briefing: "Six rounds, one shared balance. The team receives 4 points in round 1 and 2 more at the start of each later round; unspent points carry over. A plan may send teams to any number of destinations. Each site on a route costs its listed points the first time any team reaches it; trail the team has already reached is free."
+    branchNotes:
+    - rootNodeId: N1
+      note: Two far sites lie past the N2 fork.
+    - rootNodeId: W1
+      note: Trail crews expect the two outer approaches to differ in cost.
+    - rootNodeId: R1
+      note: The river forks lead to a shorter spur and a longer approach.
+    - rootNodeId: C1
+      note: A single trail climbs to the upper pass.
+    intelligenceReports:
+    - afterDay: 1
+      nodeId: 
+      newDifficulty: 0
+      revisedEstimates:
+      - rootNodeId: R1
+        reportedSurvivors: 4
+      message: "Second-pass aerial sweep: the River Road count included a supply crew already counted at camp."
+    - afterDay: 3
+      nodeId: 
+      newDifficulty: 0
+      revisedEstimates:
+      - rootNodeId: C1
+        reportedSurvivors: 7
+      message: "Upper-pass sweep: the earlier Cliff Pass sweep missed a group holding in the upper pass."
   nodes:
   - nodeId: Camp
     parentNodeId: 
