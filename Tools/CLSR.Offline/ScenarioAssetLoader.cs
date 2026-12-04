@@ -17,7 +17,37 @@ namespace CLSR.Offline
     {
         public static ScenarioSpec Load(string path) => Parse(File.ReadAllText(path));
 
-        public static ScenarioSpec Parse(string text)
+        /// <summary>The map's six-round study run (shared-path rules), or null when the asset defines none.</summary>
+        public static ScenarioSpec LoadSixRound(string path) => ParseSixRound(File.ReadAllText(path));
+
+        public static ScenarioSpec Parse(string text) => ToSpec(ParseRoot(text));
+
+        /// <summary>Mirrors ScenarioController.ToSixRoundSpec in the game.</summary>
+        public static ScenarioSpec ParseSixRound(string text)
+        {
+            var root = ParseRoot(text);
+            if (!root.TryGetValue("sixRoundRun", out object value) || !(value is Dictionary<string, object> run) ||
+                Int(run, "enabled") == 0)
+                return null;
+            var grants = new List<int>();
+            if (run.TryGetValue("roundGrants", out object list) && list is List<object> items)
+                foreach (object item in items)
+                    grants.Add(int.Parse((string)item, NumberStyles.Integer, CultureInfo.InvariantCulture));
+            if (grants.Count == 0) return null;
+
+            ScenarioSpec authored = ToSpec(root);
+            var notes = new Dictionary<string, string>();
+            foreach (var note in Items(run, "branchNotes")) notes[Str(note, "rootNodeId")] = Str(note, "note");
+            var branches = new List<BranchReportSpec>();
+            foreach (BranchReportSpec branch in authored.Branches)
+                branches.Add(new BranchReportSpec(branch.Name, branch.RootId, branch.ReportedSurvivors,
+                    notes.TryGetValue(branch.RootId, out string text2) ? text2 : branch.Note));
+            string briefing = Str(run, "briefing");
+            return authored.WithSharedRounds(grants, briefing.Trim().Length > 0 ? briefing : authored.Briefing,
+                branches, Reports(run));
+        }
+
+        private static Dictionary<string, object> ParseRoot(string text)
         {
             var lines = new List<string>();
             bool inBody = false;
@@ -33,8 +63,7 @@ namespace CLSR.Offline
             }
 
             int index = 0;
-            var root = ParseMap(lines, ref index, Indent(lines, 0));
-            return ToSpec(root);
+            return ParseMap(lines, ref index, Indent(lines, 0));
         }
 
         private static int Indent(List<string> lines, int i)
@@ -170,6 +199,20 @@ namespace CLSR.Offline
                 if (item is Dictionary<string, object> entry) yield return entry;
         }
 
+        private static List<IntelReportSpec> Reports(Dictionary<string, object> map)
+        {
+            var reports = new List<IntelReportSpec>();
+            foreach (var report in Items(map, "intelligenceReports"))
+            {
+                var revisions = new List<EstimateRevisionSpec>();
+                foreach (var revision in Items(report, "revisedEstimates"))
+                    revisions.Add(new EstimateRevisionSpec(Str(revision, "rootNodeId"), Int(revision, "reportedSurvivors")));
+                reports.Add(new IntelReportSpec(Int(report, "afterDay", 2), Str(report, "nodeId"),
+                    Int(report, "newDifficulty"), revisions, Str(report, "message")));
+            }
+            return reports;
+        }
+
         private static ScenarioSpec ToSpec(Dictionary<string, object> map)
         {
             var nodes = new List<NodeSpec>();
@@ -182,15 +225,7 @@ namespace CLSR.Offline
                 branches.Add(new BranchReportSpec(Str(branch, "branchName"), Str(branch, "rootNodeId"),
                     Int(branch, "reportedSurvivors"), Str(branch, "note")));
 
-            var reports = new List<IntelReportSpec>();
-            foreach (var report in Items(map, "intelligenceReports"))
-            {
-                var revisions = new List<EstimateRevisionSpec>();
-                foreach (var revision in Items(report, "revisedEstimates"))
-                    revisions.Add(new EstimateRevisionSpec(Str(revision, "rootNodeId"), Int(revision, "reportedSurvivors")));
-                reports.Add(new IntelReportSpec(Int(report, "afterDay", 2), Str(report, "nodeId"),
-                    Int(report, "newDifficulty"), revisions, Str(report, "message")));
-            }
+            var reports = Reports(map);
 
             // Field defaults mirror RescueScenarioData's initialisers.
             return new ScenarioSpec(Str(map, "scenarioName"), Int(map, "totalDays", 3),

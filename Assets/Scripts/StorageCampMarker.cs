@@ -62,9 +62,24 @@ public class StorageCampMarker : MonoBehaviour
         reward = definition.logisticsReward;
     }
 
+    private bool retired;
+
+    /// <summary>
+    /// Removes the supply badge and its STORAGE tag for rules without storage rewards (the
+    /// six-round run). The node itself stays a normal searchable site.
+    /// </summary>
+    public void Retire()
+    {
+        retired = true;
+        if (markerRenderer == null) markerRenderer = GetComponent<Renderer>();
+        if (markerRenderer != null) markerRenderer.enabled = false; // also hides the map overlay stand-in
+        if (campLabel != null) campLabel.gameObject.SetActive(false);
+        enabled = false;
+    }
+
     private void LateUpdate()
     {
-        if (campLabel == null)
+        if (campLabel == null || retired)
         {
             return;
         }

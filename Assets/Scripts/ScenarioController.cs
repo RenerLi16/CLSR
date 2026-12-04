@@ -28,6 +28,11 @@ public class ScenarioController : MonoBehaviour
     }
 
     public ScenarioSpec Spec { get; private set; }
+    /// <summary>True once the scene runs the six-round shared-path rules (<see cref="UseSixRoundRules"/>).</summary>
+    public bool UsesSixRoundRules { get; private set; }
+    /// <summary>The authored map defines a six-round study run.</summary>
+    public bool HasSixRoundRun => (sourceScenario != null ? sourceScenario : scenario)?.sixRoundRun is SixRoundRun run &&
+        run.enabled && run.roundGrants != null && run.roundGrants.Count > 0;
     public RescueSimulation Simulation { get; private set; }
     public bool IsReady { get; private set; }
 
@@ -130,6 +135,72 @@ public class ScenarioController : MonoBehaviour
 
         return new ScenarioSpec(data.scenarioName, data.totalDays, data.totalLogisticsPoints,
             data.dailyDeploymentCap, data.maxExpeditionsPerDay, data.briefing, nodes, branches, reports, data.cumulativeCosts);
+    }
+
+    /// <summary>
+    /// The authored map under its six-round study rules, or null when the asset defines none.
+    /// Nodes, site costs and survivor placements are the authored ones; storage rewards are dropped,
+    /// and the run's own grants, briefing, branch notes and reports replace the legacy values.
+    /// </summary>
+    public static ScenarioSpec ToSixRoundSpec(RescueScenarioData data)
+    {
+        SixRoundRun run = data != null ? data.sixRoundRun : null;
+        if (run == null || !run.enabled || run.roundGrants == null || run.roundGrants.Count == 0) return null;
+        ScenarioSpec authored = ToSpec(data);
+
+        var branches = new List<BranchReportSpec>();
+        foreach (BranchReportSpec branch in authored.Branches)
+        {
+            BranchNote note = run.branchNotes?.Find(n => n.rootNodeId == branch.RootId);
+            branches.Add(new BranchReportSpec(branch.Name, branch.RootId, branch.ReportedSurvivors,
+                note != null ? note.note : branch.Note));
+        }
+
+        var reports = new List<IntelReportSpec>();
+        foreach (IntelligenceReport report in run.intelligenceReports)
+        {
+            var revisions = new List<EstimateRevisionSpec>();
+            foreach (BranchEstimateRevision revision in report.revisedEstimates)
+                revisions.Add(new EstimateRevisionSpec(revision.rootNodeId, revision.reportedSurvivors));
+            reports.Add(new IntelReportSpec(report.afterDay, report.nodeId, report.newDifficulty, revisions, report.message));
+        }
+        return authored.WithSharedRounds(run.roundGrants,
+            string.IsNullOrWhiteSpace(run.briefing) ? authored.Briefing : run.briefing, branches, reports);
+    }
+
+    /// <summary>
+    /// Switches this scene to the six-round study rules: the shared-path simulation, and a runtime
+    /// copy of the map whose public text matches them (no storage reward, cache marker or tag, the
+    /// run's briefing, branch notes and reports). The authored asset is not changed, and the next
+    /// scene load starts from the authored rules again. Call RescueGameController.RestartGame
+    /// afterwards if the game has already started.
+    /// </summary>
+    public bool UseSixRoundRules()
+    {
+        if (UsesSixRoundRules) return true;
+        if (!IsReady) return false;
+        ScenarioSpec revised = ToSixRoundSpec(sourceScenario);
+        if (revised == null) return false;
+        UseDerivedRules(revised);
+        UsesSixRoundRules = true;
+
+        SixRoundRun run = sourceScenario.sixRoundRun;
+        scenario.totalDays = revised.TotalDays;
+        scenario.totalLogisticsPoints = revised.TotalPoints;
+        scenario.dailyDeploymentCap = revised.DailyCap;
+        scenario.maxExpeditionsPerDay = revised.MaxExpeditions;
+        scenario.briefing = revised.Briefing;
+        foreach (BranchReport branch in scenario.branches)
+            branch.note = revised.FindBranch(branch.rootNodeId)?.Note ?? branch.note;
+        scenario.intelligenceReports = new List<IntelligenceReport>(run.intelligenceReports);
+        foreach (RescueNodeDefinition node in scenario.nodes)
+            node.logisticsReward = 0;
+
+        // The searchable site stays; its supply badge and tag go, so nothing promises a delivery.
+        foreach (StorageCampMarker marker in FindObjectsByType<StorageCampMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            marker.Retire();
+        publicCaches = null;
+        return true;
     }
 
     /// <summary>

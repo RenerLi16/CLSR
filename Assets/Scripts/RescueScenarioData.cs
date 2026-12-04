@@ -39,9 +39,43 @@ public class RescueScenarioData : ScriptableObject
     [Tooltip("Reports released between days. They can revise a branch estimate or, for legacy maps, a route difficulty.")]
     public List<IntelligenceReport> intelligenceReports = new List<IntelligenceReport>();
 
+    [Header("Six-round study run")]
+    [Tooltip("Shared-path rules for the scored standard run on this map. Leaves every field above " +
+        "(used by practice-style rules and the separate v16 experiment) unchanged.")]
+    public SixRoundRun sixRoundRun = new SixRoundRun();
+
     [Header("Hidden Map Data")]
     public List<RescueNodeDefinition> nodes =
         new List<RescueNodeDefinition>();
+}
+
+/// <summary>
+/// The revised study run on this terrain: the same nodes, site costs and survivors, with joint
+/// destination pricing, one point grant at the start of each round and its own public text.
+/// </summary>
+[Serializable]
+public class SixRoundRun
+{
+    public bool enabled;
+
+    [Tooltip("Points granted at the start of each round, round 1 first. The count sets the number of rounds.")]
+    public List<int> roundGrants = new List<int>();
+
+    [TextArea(2, 4)]
+    public string briefing;
+
+    [Tooltip("Replaces the sign note of each named branch in this run.")]
+    public List<BranchNote> branchNotes = new List<BranchNote>();
+
+    [Tooltip("Reports for this run (replace the legacy list).")]
+    public List<IntelligenceReport> intelligenceReports = new List<IntelligenceReport>();
+}
+
+[Serializable]
+public class BranchNote
+{
+    public string rootNodeId;
+    public string note;
 }
 
 [Serializable]
