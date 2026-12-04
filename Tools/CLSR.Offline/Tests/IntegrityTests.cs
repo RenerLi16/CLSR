@@ -216,7 +216,8 @@ namespace CLSR.Offline.Tests
             Assert.Equal(15, StudyProtocol.InterventionReadingSeconds, "reading interval");
             Assert.Equal(45, StudyProtocol.FurtherDiscussionSeconds, "further discussion");
             Assert.Equal(3, StudyProtocol.Players, "players");
-            Assert.Equal(2, StudyProtocol.ScenariosPerSession, "scenarios per session");
+            Assert.Equal(1, StudyProtocol.ScenariosPerSession, "scenarios per session");
+            Assert.Equal(6, StudyProtocol.ScoredRounds, "scored rounds");
 
             string flow = TestRunner.Source("Assets/Scripts/ReviewStudyFlow.cs");
             string support = TestRunner.Source("Assets/Scripts/ReviewStudyFlow.Support.cs");
