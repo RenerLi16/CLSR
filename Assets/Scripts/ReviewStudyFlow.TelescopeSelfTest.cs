@@ -8,7 +8,7 @@ using CLSR.Presentation;
 using CLSR.Simulation;
 using UnityEngine;
 
-// Development self-test for the Cedar Valley telescope phase. Plays a full three-day session
+// Development self-test for the Cedar Valley telescope phase. Plays the first three of the six rounds
 // through the same actions the buttons perform (nine private turns), and checks ordering,
 // privacy resets, camera behaviour, the viewing clock, survivor figures against the
 // simulation, and that a sighting leaves the rescue simulation untouched.
@@ -92,7 +92,7 @@ public sealed partial class ReviewStudyFlow
         session = new Session
         {
             Condition = 1, SkipTimers = true, UseMockBackend = false, ScenarioIndex = 0,
-            Order = new[] { "CedarValley", "BlackridgeStorm" }, StartedAt = Time.realtimeSinceStartupAsDouble,
+            Order = new[] { "CedarValley" }, StartedAt = Time.realtimeSinceStartupAsDouble,
             WriteLog = false, Log = new ResearchLog("selftest")
         };
         game.RestartGame();
@@ -108,9 +108,10 @@ public sealed partial class ReviewStudyFlow
         };
         List<ExpeditionAssignment>[] plans =
         {
-            Plan(("C2", 2), ("W2", 2)),
-            Plan(("C3", 3), ("N2", 2)),
-            Plan(),
+            // six-round rules: destinations priced jointly (4 of 4, 1 of 2, 2 of 3)
+            Plan(("C2", 0), ("W2", 0)),
+            Plan(("C3", 0)),
+            Plan(("N2", 0)),
         };
         int sightings = 0;
         bool sawReportBeforeDay2 = false;
@@ -188,7 +189,8 @@ public sealed partial class ReviewStudyFlow
             }
         }
         yield return null;
-        Check(phase == Phase.Handoff && form == Phase.Reasoning, "after day 3 the scenario moves on to reasoning");
+        Check(phase == Phase.Observe && game.CurrentDay == 4 && !game.GameOver,
+            $"after round 3 the six-round run continues to round 4 (phase {phase}, round {game.CurrentDay})");
         Check(sightings == 9, $"nine private telescope turns ({sightings})");
 
         if (Application.isEditor) yield return FramingReview();

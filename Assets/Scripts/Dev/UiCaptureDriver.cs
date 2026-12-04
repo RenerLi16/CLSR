@@ -140,10 +140,11 @@ public sealed class UiCaptureDriver : MonoBehaviour
         yield return Shot("12-private-form-answered");
         Std.DevGoDiscuss();
         yield return Shot("13-discuss-board");
-        Std.DevSelectDestination("N3");
-        Std.DevSetDraftPoints(3);
+        Std.DevSelectDestination("W3");
+        Std.DevToggleDestination("W3");
+        Std.DevSelectDestination("W4");
         yield return Shot("14-dispatch-destination");
-        Std.DevSaveDestination();
+        Std.DevToggleDestination("W4");
         yield return Shot("15-dispatch-saved");
         Std.DevAdvanceBoard();
         yield return Until(() => Std.DevPhase == "Intervention");
@@ -170,27 +171,18 @@ public sealed class UiCaptureDriver : MonoBehaviour
         yield return Shot("25-standard-complete");
         yield return ToMenu();
 
-        // ---------------- Full Game: Blackridge layout
+        // ---------------- Full Game: three dispatches in one round (Blackridge is no longer a participant map)
         yield return Launch(0);
         Std.DevStartPractice(3);
         yield return WaitPhase("Practice", "PrototypeMap");
-        string[] order = ReviewStudyFlow.DevOrder;
         Std.DevRunPractice();
         Std.DevStartScenario();
-        yield return WaitPhase("Observe", order[0]);
-        if (order[0] != GameModes.BlackridgeScene)
-        {
-            Std.DevFinishScenario(SimplePlans());
-            Std.DevContinueAfterScenario();
-            yield return WaitPhase("Observe", GameModes.BlackridgeScene);
-        }
-        yield return Shot("26-blackridge-observe");
-        Std.DevStartJudgments();
-        yield return Shot("27-blackridge-form-handoff");
+        yield return WaitPhase("Observe", GameModes.CedarScene);
         Std.DevGoDiscuss();
-        string blackRoot = FindAnyObjectByType<ScenarioController>().CurrentScenario.nodes.First(n => n.parentNodeId == "Camp").nodeId;
-        Std.DevSelectDestination(blackRoot);
-        yield return Shot("28-blackridge-dispatch");
+        foreach (string id in new[] { "W3", "R3", "C2" }) Std.DevToggleDestination(id);
+        yield return Shot("26-three-dispatch-board");
+        Std.DevSelectDestination("W4");
+        yield return Shot("27-inspector-marginal");
         yield return ToMenu();
 
         // ---------------- Alternative, three cards, Constructive Dissent
@@ -293,7 +285,7 @@ public sealed class UiCaptureDriver : MonoBehaviour
         var scenario = FindAnyObjectByType<ScenarioController>();
         string node = scenario.CurrentScenario.nodes.First(n => n.parentNodeId == "Camp").nodeId;
         var plans = new List<List<ExpeditionAssignment>>();
-        for (int day = 0; day < 3; day++)
+        for (int day = 0; day < scenario.Spec.TotalDays; day++)
             plans.Add(new List<ExpeditionAssignment> { new ExpeditionAssignment { targetNodeId = node, assignedGroups = 1 } });
         return plans;
     }
