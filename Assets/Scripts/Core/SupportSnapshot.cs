@@ -24,6 +24,7 @@ namespace CLSR.Simulation
         public static string Build(string condition, PublicView view, IReadOnlyList<Leg> provisional,
             IEnumerable<SupportJudgment> judgments)
         {
+            if (view.SharedPathPricing) return BuildShared(condition, view, provisional, judgments);
             var json = new StringBuilder(4096);
             json.Append("{\"version\":").Append(Quote(Version))
                 .Append(",\"condition\":").Append(Quote(condition))
@@ -74,6 +75,104 @@ namespace CLSR.Simulation
                 }
             }
             return json.Append("]}}").ToString();
+        }
+
+        /// <summary>
+        /// Shared-path rounds. Plans are destination lists (no per-team points); every site carries
+        /// its public cost, whether it has been reached, and its standalone remaining route price;
+        /// first-level sites carry the current public estimate and the branch's remaining-leaf
+        /// outlook. These route quotes are the same for every condition. Nothing private (sightings,
+        /// unrevealed counts, unreleased reports) is in the view, so nothing private can be sent.
+        /// </summary>
+        private static string BuildShared(string condition, PublicView view, IReadOnlyList<Leg> provisional,
+            IEnumerable<SupportJudgment> judgments)
+        {
+            var json = new StringBuilder(6144);
+            json.Append("{\"version\":").Append(Quote(Version))
+                .Append(",\"condition\":").Append(Quote(condition))
+                .Append(",\"context\":{")
+                .Append("\"shared_path_costs\":true")
+                .Append(",\"day\":").Append(Number(view.Day))
+                .Append(",\"total_days\":").Append(Number(view.TotalDays))
+                .Append(",\"points_available\":").Append(Number(view.Pool))
+                .Append(",\"upcoming_grants\":[");
+            for (int round = view.Day + 1; round <= view.RoundGrants.Count; round++)
+            {
+                if (round > view.Day + 1) json.Append(',');
+                json.Append(Number(view.RoundGrants[round - 1]));
+            }
+            json.Append("],\"sites\":[");
+
+            bool first = true;
+            foreach (PublicNode node in view.Nodes)
+            {
+                if (!first) json.Append(',');
+                first = false;
+                bool root = node.ParentId == ScenarioSpec.CampId;
+                BranchOutlook outlook = root ? view.Outlook(node.Id) : null;
+                json.Append("{\"id\":").Append(Quote(node.Id))
+                    .Append(",\"parent\":").Append(Quote(node.ParentId))
+                    .Append(",\"known_difficulty\":").Append(Number(node.KnownDifficulty))
+                    .Append(",\"initial_branch_report\":").Append(Number(node.InitialBranchReport))
+                    .Append(",\"initial_branch_note\":")
+                    .Append(Quote(string.IsNullOrEmpty(node.BranchNote) ? null : node.BranchNote))
+                    .Append(",\"known_branch_remaining\":").Append(Number(node.KnownBranchRemaining))
+                    .Append(",\"known_remaining_here\":").Append(Number(node.KnownRemainingHere))
+                    .Append(",\"known_remaining_beyond\":").Append(Number(node.KnownRemainingBeyond))
+                    .Append(",\"available_cache_reward\":null")
+                    .Append(",\"reached\":").Append(node.IsReached ? "true" : "false")
+                    .Append(",\"route_quote\":").Append(Number(view.StandalonePrice(node.Id)))
+                    .Append(",\"branch_estimate\":").Append(Number(node.BranchEstimate))
+                    .Append(",\"remaining_destinations\":").Append(Number(outlook?.LeavesLeft))
+                    .Append(",\"average_remaining_quote\":")
+                    .Append(outlook == null || outlook.AllReached ? "null" :
+                        System.Math.Round(outlook.AveragePrice, 1).ToString("0.0", CultureInfo.InvariantCulture))
+                    .Append('}');
+            }
+
+            json.Append("],\"released_route_reports\":[");
+            for (int i = 0; i < view.ReleasedReports.Count; i++)
+            {
+                if (i > 0) json.Append(',');
+                json.Append(Quote(view.ReleasedReports[i]));
+            }
+            json.Append("],\"provisional_plan\":").Append(Destinations(provisional))
+                .Append(",\"provisional_plan_cost\":").Append(Number(view.Quote(Targets(provisional)).Total))
+                .Append(",\"initial_judgments\":[");
+            first = true;
+            if (judgments != null)
+            {
+                foreach (SupportJudgment judgment in judgments)
+                {
+                    if (!first) json.Append(',');
+                    first = false;
+                    json.Append("{\"branch\":").Append(Quote(judgment.Branch))
+                        .Append(",\"reason\":").Append(Quote(judgment.Reason))
+                        .Append(",\"plan\":").Append(Destinations(judgment.Plan)).Append('}');
+                }
+            }
+            return json.Append("]}}").ToString();
+        }
+
+        private static List<string> Targets(IReadOnlyList<Leg> plan)
+        {
+            var targets = new List<string>();
+            if (plan != null) foreach (Leg leg in plan) targets.Add(leg.Target);
+            return targets;
+        }
+
+        private static string Destinations(IReadOnlyList<Leg> plan)
+        {
+            var json = new StringBuilder("[");
+            if (plan != null)
+            {
+                for (int i = 0; i < plan.Count; i++)
+                {
+                    if (i > 0) json.Append(',');
+                    json.Append("{\"target\":").Append(Quote(plan[i].Target)).Append('}');
+                }
+            }
+            return json.Append(']').ToString();
         }
 
         private static string Plan(IReadOnlyList<Leg> plan)
