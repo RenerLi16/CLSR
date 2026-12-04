@@ -36,6 +36,49 @@ def fixture(condition="direct_recommendation"):
     }
 
 
+def shared_fixture(condition="direct_recommendation"):
+    """West Woods and North Ridge in round 2 of the six-round run, nothing reached yet."""
+    costs = {"W1": 1, "W2": 1, "W3": 1, "W4": 2, "N1": 1}
+    parents = {"W1": "Camp", "W2": "W1", "W3": "W2", "W4": "W2", "N1": "Camp"}
+
+    def quote(target):
+        total, node = 0, target
+        while node != "Camp":
+            total += costs[node]
+            node = parents[node]
+        return total
+
+    def site(name):
+        root = parents[name] == "Camp"
+        return {
+            "id": name, "parent": parents[name], "known_difficulty": costs[name],
+            "initial_branch_report": {"W1": 5, "N1": 4}.get(name), "initial_branch_note": None,
+            "known_branch_remaining": None, "known_remaining_here": None,
+            "known_remaining_beyond": None, "available_cache_reward": None,
+            "reached": False, "route_quote": quote(name),
+            "branch_estimate": {"W1": 5, "N1": 4}.get(name),
+            "remaining_destinations": {"W1": 2, "N1": 1}.get(name) if root else None,
+            "average_remaining_quote": {"W1": 3.5, "N1": 1.0}.get(name) if root else None,
+        }
+
+    plan = [{"target": "W3"}, {"target": "W4"}, {"target": "N1"}]
+    return {
+        "version": VERSION, "condition": condition,
+        "context": {
+            "shared_path_costs": True, "day": 2, "total_days": 6, "points_available": 6,
+            "upcoming_grants": [2, 2, 2, 2],
+            "sites": [site(name) for name in ("W1", "W2", "W3", "W4", "N1")],
+            "released_route_reports": ["Second-pass aerial sweep. River Road: 6 → 4"],
+            "provisional_plan": plan, "provisional_plan_cost": 6,
+            "initial_judgments": [
+                {"branch": "W1", "reason": "access", "plan": [{"target": "W3"}, {"target": "W4"}]},
+                {"branch": "N1", "reason": "logistics", "plan": [{"target": "N1"}]},
+                {"branch": None, "reason": None, "plan": []},
+            ],
+        },
+    }
+
+
 class SupportHarness(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -118,6 +161,51 @@ class SupportHarness(unittest.TestCase):
         data = fixture()
         data["context"]["sites"][0]["parent"] = "Miner's Hut"
         self.assertEqual(self.post(data)[0], 400)
+
+    def test_shared_plan_is_priced_jointly(self):
+        # Standalone prices 3 + 4 + 1 = 8 exceed the 6-point balance; the joint price is 6.
+        data = shared_fixture()
+        status, reply = self.post(data)
+        self.assertEqual(status, 200)
+        self.assertEqual(reply["recommended_plan"], data["context"]["provisional_plan"])
+        self.assertIn("W3, W4, N1 for 6 points", reply["message"])
+        status, reply = self.post(shared_fixture("constructive_dissent"))
+        self.assertEqual(status, 200)
+        self.assertIsNone(reply["recommended_plan"])
+
+    def test_shared_plan_checks(self):
+        cases = (
+            ("over balance", lambda c: c.update(points_available=5)),
+            ("wrong plan cost", lambda c: c.update(provisional_plan_cost=8)),
+            ("points per team", lambda c: c["provisional_plan"][0].update(points=3)),
+            ("duplicate target", lambda c: c["provisional_plan"].append({"target": "W3"})),
+            ("camp target", lambda c: c.update(provisional_plan=[{"target": "Camp"}])),
+            ("stale quote", lambda c: c["sites"][3].update(route_quote=2)),
+            ("cache field", lambda c: c["sites"][0].update(available_cache_reward=5)),
+            ("grant schedule", lambda c: c.update(upcoming_grants=[2, 2])),
+            ("daily cap", lambda c: c.update(daily_cap=5)),
+            ("private field", lambda c: c["sites"][2].update(sighting=1)),
+        )
+        for name, change in cases:
+            with self.subTest(name):
+                data = shared_fixture()
+                change(data["context"])
+                self.assertEqual(self.post(data)[0], 400)
+
+    def test_shared_revisit_is_free(self):
+        data = shared_fixture()
+        for site in data["context"]["sites"]:
+            if site["id"] in ("W1", "W2", "W3"):
+                site["reached"] = True
+        quotes = {"W1": 0, "W2": 0, "W3": 0, "W4": 2, "N1": 1}
+        for site in data["context"]["sites"]:
+            site["route_quote"] = quotes[site["id"]]
+        data["context"]["provisional_plan"] = [{"target": "W3"}]
+        data["context"]["provisional_plan_cost"] = 0
+        data["context"]["points_available"] = 0
+        status, reply = self.post(data)
+        self.assertEqual(status, 200)
+        self.assertIn("for 0 points", reply["message"])
 
     def test_bad_request_and_network_guards(self):
         self.assertEqual(self.post(b"{")[0], 400)

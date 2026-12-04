@@ -9,10 +9,10 @@ import urllib.error
 from unittest.mock import patch
 
 from backend.openai_provider import (DEFAULT_MODEL, ENDPOINT, MAX_REPLY, PROMPT_VERSION,
-                                     OpenAIProvider, ProviderFailure)
+                                     SHARED_PROMPT_VERSION, OpenAIProvider, ProviderFailure)
 from backend.server import MOCK_ONLY_HEADER, ROUTE, make_server
 from backend.support import DISSENT, NO_AI, InvalidSupport
-from backend.tests.test_support import fixture
+from backend.tests.test_support import fixture, shared_fixture
 
 
 KEY = "sk-fictional-for-tests"
@@ -48,6 +48,28 @@ def fake_provider(body):
 
 
 class OpenAIHarness(unittest.TestCase):
+    def test_shared_rounds_use_destination_plans(self):
+        plan = [{"target": "W3"}, {"target": "W4"}]
+        sample = "West Woods shares one approach, so both leaves cost less together than apart."
+        provider, transport = fake_provider(provider_body(sample, plan))
+        reply = provider.generate(shared_fixture())
+        self.assertEqual(reply["recommended_plan"], plan)
+        self.assertEqual(reply["message"], "Send teams to W3, W4 (5 points for the whole plan). " + sample)
+        self.assertEqual(reply["prompt_version"], SHARED_PROMPT_VERSION)
+        payload = json.loads(transport.calls[0][0].data)
+        items = payload["text"]["format"]["schema"]["properties"]["recommended_plan"]["items"]
+        self.assertEqual(items["required"], ["target"])
+        self.assertIn("joint price", payload["instructions"])
+        self.assertNotIn("daily_cap", payload["instructions"])
+        # A recommendation over the balance is rejected, never shown.
+        transport.result = provider_body(sample, [{"target": "W4"}, {"target": "N1"}, {"target": "W3"}])
+        data = shared_fixture()
+        data["context"]["points_available"] = 5
+        data["context"]["provisional_plan"] = [{"target": "W4"}]
+        data["context"]["provisional_plan_cost"] = 4
+        with self.assertRaises(ProviderFailure):
+            provider.generate(data)
+
     def test_both_roles_share_snapshot_and_settings(self):
         plan = [{"target": "West Fork", "points": 2}]
         sample = "The larger reported branch is worth testing, but its access threshold is unknown."
