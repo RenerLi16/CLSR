@@ -312,6 +312,61 @@ namespace CLSR.Offline.Tests
             }
         }
 
+        /// <summary>
+        /// The Unity support harness (backend/tests/run_unity_harness.py) plays this exact sequence in a
+        /// project copy. Running its snapshot assertions on the same requests built here keeps the
+        /// harness expectations in step with the C# rules even where Unity cannot be launched.
+        /// </summary>
+        [Test]
+        public static void UnityHarnessSnapshotExpectationsMatchTheRules()
+        {
+            var sim = new RescueSimulation(Cedar6());
+            var judgments = new List<SupportJudgment>
+            {
+                new SupportJudgment { Branch = "W1", Reason = "access", Plan = Go("W3", "W4") },
+                new SupportJudgment { Branch = "N1", Reason = "branch_count", Plan = Go("N3") },
+                new SupportJudgment { Plan = Go() },
+            };
+            var log = new System.Text.StringBuilder();
+            void Emit(string label, string condition, List<Leg> plan) => log.Append("CLSR_SNAPSHOT ").Append(label).Append(' ')
+                .Append(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
+                    SupportSnapshot.Build(condition, sim.View(), plan, judgments)))).Append('\n');
+            Emit("day1", StudyProtocol.DirectRecommendation, Go("W4"));
+            Assert.NotNull(sim.Submit(Go(), 1), "round 1 saved");
+            Emit("pending", StudyProtocol.DirectRecommendation, Go());
+            sim.AcknowledgeBranchReports();
+            Emit("day2", StudyProtocol.DirectRecommendation, Go("W3", "W4", "N1"));
+            Assert.NotNull(sim.Submit(Go("W3", "W4", "N1"), 2), "three dispatches");
+            Assert.NotNull(sim.Submit(Go(), 3), "round 3 saved");
+            sim.AcknowledgeBranchReports();
+            Emit("day4", StudyProtocol.ConstructiveDissent, Go());
+            sim.Reset();
+            Emit("reset", StudyProtocol.DirectRecommendation, Go());
+
+            string script = "import sys; from backend.tests.run_unity_harness import check_snapshots; check_snapshots(sys.stdin.read()); print('ok')";
+            try
+            {
+                var start = new ProcessStartInfo("python3", "-B -c \"" + script + "\"")
+                {
+                    WorkingDirectory = TestRunner.RepoRoot,
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                };
+                using Process process = Process.Start(start);
+                process.StandardInput.Write(log.ToString());
+                process.StandardInput.Close();
+                string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+                process.WaitForExit(20000);
+                Assert.True(output.Trim() == "ok", "harness snapshot checks failed: " + output);
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                Console.WriteLine("      (python3 not found; harness cross-check skipped)");
+            }
+        }
+
         /// <summary>The backend's own validator must accept the C# request.</summary>
         private static void Validate(string payload)
         {

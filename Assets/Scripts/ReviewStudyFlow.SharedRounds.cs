@@ -131,9 +131,14 @@ public sealed partial class ReviewStudyFlow
             string id = leg.targetNodeId;
             int slot = LiteSlot(id), alone = view.StandalonePrice(id);
             Rect row = GUILayoutUtility.GetRect(1f, FrostUi.ControlHeight, GUILayout.ExpandWidth(true));
-            float removeWidth = 78f * s;
+            float removeWidth = FrostUi.ButtonLabel.CalcSize(new GUIContent("Remove")).x + 28f * s;
             Rect open = new(row.x, row.y, row.width - removeWidth - 4f * s, row.height);
-            if (FrostUi.ButtonAt(open, $"Route {slot + 1} · {id} · {alone} alone", FrostUi.Kind.Secondary))
+            // One line per route: shrink the label to fit rather than wrap.
+            string routeLabel = $"Route {slot + 1} · {id} · {alone} alone";
+            var rowLabel = new GUIStyle(FrostUi.ButtonLabel) { wordWrap = false };
+            float room = open.width - 30f * s, wide = rowLabel.CalcSize(new GUIContent(routeLabel)).x;
+            if (wide > room) rowLabel.fontSize = Mathf.Max(10, Mathf.FloorToInt(rowLabel.fontSize * room / wide));
+            if (FrostUi.ButtonAt(open, routeLabel, FrostUi.Kind.Secondary, true, rowLabel))
                 pendingBoardAction = () => { if (scenario.TryGetSceneNode(id, out var node)) OpenLiteDraft(node); };
             FrostUi.Fill(new Rect(open.x + 5f * s, open.y + 7f * s, Mathf.Max(3f, 4f * s), open.height - 14f * s), LiteRouteColor(slot));
             if (FrostUi.ButtonAt(new Rect(open.xMax + 4f * s, row.y, removeWidth, row.height), "Remove", FrostUi.Kind.Quiet))
@@ -255,7 +260,10 @@ public sealed partial class ReviewStudyFlow
                     $"reached {string.Join(", ", e.NewSites)} for {Pts(e.Points)}; " +
                     (e.Rescued > 0 ? $"rescued {e.Rescued}." : "no one found.")));
             }
-        FrostUi.SecondaryText(Summary());
+        // The dispatch lines are shown above; keep the rest (no-dispatch note, next grant, reports).
+        string rest = string.Join("\n", Summary().Split('\n')
+            .Where(line => !line.StartsWith("• ") && !line.Contains(" dispatched for ")));
+        if (rest.Trim().Length > 0) FrostUi.SecondaryText(rest.Trim());
         if (frontier.Length > 0) FrostUi.SecondaryText(frontier);
         GUILayout.EndScrollView();
         GUILayout.EndArea();

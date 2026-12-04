@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Screen tour for the UI pass: walks every mode through representative screens (menu, setup,
 /// practice, observation, handoff, telescope, private forms, dispatch with a destination selected,
-/// support message, results, Blackridge, every v16 step) at several window sizes, using the same
+/// support message, results, three-dispatch board, every v16 step) at several window sizes, using the same
 /// actions the buttons call. Started by Tools > CLSR Modes > Capture UI Tour (Editor).
 /// Output: Logs/clsr-ui-&lt;tag&gt;/&lt;W&gt;x&lt;H&gt;/NN-name.png plus a log of what was shown.
 /// </summary>
@@ -36,6 +36,7 @@ public sealed class UiCaptureDriver : MonoBehaviour
 
     private void Start()
     {
+        Application.runInBackground = true; // keep ticking while the Editor window is not in front
         root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "clsr-ui-" + tag));
         StartCoroutine(Run());
     }

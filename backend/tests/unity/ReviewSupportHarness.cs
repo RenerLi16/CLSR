@@ -37,39 +37,46 @@ public static class ReviewSupportHarness
             var game = UnityEngine.Object.FindAnyObjectByType<RescueGameController>();
             var scenario = game.GetComponent<ScenarioController>();
             Invoke(scenario, "LoadScenario");
+            Check(scenario.IsReady && scenario.UseSixRoundRules(), "six-round Cedar rules initialized");
             Invoke(game, "Start");
-            Check(scenario.IsReady, "scenario initialized");
+            Check(scenario.Spec.SharedPathPricing && game.LogisticsRemaining == 4 && game.TotalDays == 6, "round 1 of 6 with 4 points");
 
             var judgments = new[] {
-                new ReviewSupportSnapshot.Judgment { Branch = "W1", Reason = "access", Plan = Plan("W2", 2) },
-                new ReviewSupportSnapshot.Judgment { Branch = "N1", Reason = "branch_count", Plan = Plan("N3", 3) },
+                new ReviewSupportSnapshot.Judgment { Branch = "W1", Reason = "access", Plan = Plan("W3", "W4") },
+                new ReviewSupportSnapshot.Judgment { Branch = "N1", Reason = "branch_count", Plan = Plan("N3") },
                 new ReviewSupportSnapshot.Judgment { Plan = Array.Empty<ExpeditionAssignment>() }
             };
             var caches = UnityEngine.Object.FindObjectsByType<StorageCampMarker>(FindObjectsSortMode.None)
-                .Select(marker => marker.NodeId).ToHashSet();
+                .Where(marker => marker.isActiveAndEnabled).Select(marker => marker.NodeId).ToHashSet();
+            Check(caches.Count == 0, "no supply badge in the six-round run");
             var empty = Array.Empty<ExpeditionAssignment>();
-            string day1 = ReviewSupportSnapshot.Build(Direct, scenario, game, Plan("W2", 2), judgments, caches);
+            string day1 = ReviewSupportSnapshot.Build(Direct, scenario, game, Plan("W4"), judgments, caches);
             Emit("day1", day1);
-            Check(game.TrySetPlan(Plan("W2", 1)), "blocked test plan accepted");
-            game.ConfirmPlan();
+            Check(!game.TrySetPlan(Plan("W3", "W4")), "W3 + W4 (5 points) is rejected with 4 points");
+            Check(game.TrySetPlan(empty) && game.ConfirmPlan(1), "round 1 saved");
+            Check(!game.ConfirmPlan(1), "round 1 cannot be confirmed twice");
             var river = scenario.CurrentScenario.branches.Single(branch => branch.rootNodeId == "R1");
             var cliff = scenario.CurrentScenario.branches.Single(branch => branch.rootNodeId == "C1");
-            Check(scenario.HasPendingBranchReports, "Cedar correction queued after Day 1");
-            Check(!game.TrySetPlan(Plan("W2", 2)), "cannot dispatch before acknowledging the report");
+            Check(scenario.HasPendingBranchReports, "River Road correction queued after round 1");
+            Check(!game.TrySetPlan(Plan("W2")), "cannot dispatch before acknowledging the report");
             Check(scenario.GetBranchEstimate(river) == 6 && scenario.GetBranchEstimate(cliff) == 1,
                 "old estimates visible before acknowledgment");
             Emit("pending", ReviewSupportSnapshot.Build(Direct, scenario, game, empty, judgments, caches));
             scenario.AcknowledgeBranchReports();
-            Check(scenario.GetBranchEstimate(river) == 4 && scenario.GetBranchEstimate(cliff) == 7,
-                "board reflects the correction after acknowledgment");
-            Emit("day2", ReviewSupportSnapshot.Build(Direct, scenario, game, empty, judgments, caches));
-            Check(game.TrySetPlan(Plan("N3", 3)), "cache test plan accepted");
-            game.ConfirmPlan();
+            Check(scenario.GetBranchEstimate(river) == 4 && scenario.GetBranchEstimate(cliff) == 1,
+                "round 2 board: River Road corrected, Cliff Pass unchanged");
+            Emit("day2", ReviewSupportSnapshot.Build(Direct, scenario, game, Plan("W3", "W4", "N1"), judgments, caches));
+            Check(game.TrySetPlan(Plan("W3", "W4", "N1")) && game.ConfirmPlan(2), "three dispatches for the 6-point balance");
+            Check(game.LastOutcome.PointsSpent == 6 && game.LogisticsRemaining == 2, "joint charge 6; round 3 opens with 2");
+            Check(game.TrySetPlan(empty) && game.ConfirmPlan(3), "round 3 saved");
+            Check(scenario.HasPendingBranchReports, "Cliff Pass correction queued after round 3");
+            scenario.AcknowledgeBranchReports();
+            Check(scenario.GetBranchEstimate(cliff) == 7, "round 4 board: Cliff Pass 7");
             dissentPayload = ReviewSupportSnapshot.Build(Dissent, scenario, game, empty, judgments, caches);
-            Emit("day3", dissentPayload);
+            Emit("day4", dissentPayload);
             game.RestartGame();
-            Check(scenario.GetBranchEstimate(river) == 6 && scenario.GetBranchEstimate(cliff) == 1,
-                "restart restores initial estimates");
+            Check(scenario.GetBranchEstimate(river) == 6 && scenario.GetBranchEstimate(cliff) == 1 &&
+                  game.LogisticsRemaining == 4 && game.CurrentDay == 1, "restart restores round 1, 4 points and initial estimates");
             Emit("reset", ReviewSupportSnapshot.Build(Direct, scenario, game, empty, judgments, caches));
 
             flow = game.gameObject.AddComponent<ReviewStudyFlow>();
@@ -130,9 +137,8 @@ public static class ReviewSupportHarness
         Check(remaining > 14 && remaining <= 15, "full reading time after result");
     }
 
-    private static ExpeditionAssignment[] Plan(string target, int points) => new[] {
-        new ExpeditionAssignment { targetNodeId = target, assignedGroups = points }
-    };
+    private static ExpeditionAssignment[] Plan(params string[] targets) =>
+        targets.Select(target => new ExpeditionAssignment { targetNodeId = target }).ToArray();
 
     private static object Invoke(object obj, string method, params object[] args) =>
         obj.GetType().GetMethod(method, Instance).Invoke(obj, args);

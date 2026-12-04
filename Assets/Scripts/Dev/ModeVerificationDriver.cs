@@ -48,6 +48,7 @@ public sealed class ModeVerificationDriver : MonoBehaviour
 
     private void Start()
     {
+        Application.runInBackground = true; // keep ticking while the Editor window is not in front
         folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs"));
         shots = Path.Combine(folder, "clsr-modes-shots");
         Directory.CreateDirectory(shots);
