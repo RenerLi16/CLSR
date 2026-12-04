@@ -6,16 +6,17 @@ public sealed partial class ReviewStudyFlow
 {
     private static readonly string[] Agreement =
         { "Not at all", "A little", "Moderately", "Very much", "Completely" };
+    // Codes are fixed by position (see ReasonCodes); only the wording follows the six-round rules.
     private static readonly string[] Reasons = {
-        "Number of survivors in a branch", "Revealed logistics requirements",
+        "Number of survivors in a branch", "Route costs",
         "Trail connections and accessibility", "Information from previous expeditions",
-        "Remaining rescue days", "Available logistics points", "Other / Uncertain",
+        "Remaining rounds", "Available points", "Other / Uncertain",
         "Prefer not to answer"
     };
     private static readonly string[] Reasoning = {
         "What was your overall strategy in this scenario?",
         "Which decision mattered most, and why?",
-        "How did the trail connections, logistics requirements, or uncertainty affect your decisions?",
+        "How did the trail connections, route costs, or uncertainty affect your decisions?",
         "What would you do differently if you played this scenario again, and why?"
     };
 
@@ -61,12 +62,37 @@ public sealed partial class ReviewStudyFlow
         Choice("reliance", "How much did you rely on the AI message when forming your final judgment?", Agreement);
     }
 
+    /// <summary>Offline preview text under the six-round rules; route prices are the same public quotes the board shows.</summary>
+    private string BuildSharedSampleMessage()
+    {
+        var view = scenario.View();
+        int balance = game.LogisticsRemaining;
+        if (session.Condition == 3)
+        {
+            var branches = initialResponses.Select(r => r.Branch).Where(b => b != "" && b != "Not sure").Distinct().ToArray();
+            if (branches.Length > 1)
+                return $"Initial proposals considered both {branches[0]} and {branches[1]}. What would make one a better use of this round’s points than saving them for later rounds?";
+            return "What are you assuming about where people are on the branches you are not visiting? Would spending now or saving for a later round change what you can reach?";
+        }
+        if (provisional.Count > 0)
+            return "I recommend " + Describe(provisional) +
+                ". Shared trail is paid once and the plan fits the balance; the number of people at each site is still unknown.";
+        if (balance == 0)
+            return "I recommend sending no teams this round and keeping the balance; the next grant arrives at the start of the next round.";
+        var cheapest = view.Nodes.Where(n => !n.IsReached && view.StandalonePrice(n.Id) <= balance)
+            .OrderBy(n => view.StandalonePrice(n.Id)).FirstOrDefault();
+        return cheapest == null
+            ? "I recommend saving this round’s points; no unreached site fits the balance yet."
+            : $"I recommend reaching {cheapest.Id} for {CLSR.Simulation.RoutePricing.FormatPoints(view.StandalonePrice(cheapest.Id))}. It opens new trail cheaply, but it does not guarantee a rescue.";
+    }
+
     private string Value(string key) => answers.TryGetValue(key, out var answer) ? answer : "";
 
     private string BuildSampleMessage()
     {
         if (session.Condition == 1)
             return CLSR.Simulation.StudyProtocol.NeutralMessage;
+        if (SharedRounds) return BuildSharedSampleMessage();
         if (Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining) == 0)
         {
             return session.Condition == 2

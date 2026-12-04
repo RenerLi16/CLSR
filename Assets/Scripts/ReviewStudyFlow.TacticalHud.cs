@@ -190,6 +190,15 @@ public sealed partial class ReviewStudyFlow
         DrawTacticalRule(panel.x + pad, panel.y + 21f * s, panel.width - 2 * pad);
         int knownTotal = TacticalKnownSurvivorTotal();
         DrawTacticalMetric(panel, 27f, "RESCUED", knownTotal > 0 ? $"{game.TotalRescued} / {knownTotal}" : game.TotalRescued.ToString());
+        if (SharedRounds)
+        {
+            int cost = IsLitePlanning ? PlanCost(draft) : 0;
+            DrawTacticalMetric(panel, 47f, "BALANCE", $"{game.LogisticsRemaining}");
+            DrawTacticalMetric(panel, 67f, "PLAN COST", cost > game.LogisticsRemaining
+                ? $"{cost} (short {cost - game.LogisticsRemaining})" : $"{cost} · {draft.Count} teams");
+            DrawTacticalMetric(panel, 87f, "ROUND", $"{DisplayRound} / {game.TotalDays}");
+            return;
+        }
         int available = Mathf.Max(0, game.LogisticsRemaining - draft.Sum(item => item.assignedGroups));
         DrawTacticalMetric(panel, 47f, "AVAILABLE LP", available.ToString());
         DrawTacticalMetric(panel, 67f, "DISPATCHES", $"{draft.Count} / {game.MaxExpeditionsPerDay}");
@@ -504,7 +513,8 @@ public sealed partial class ReviewStudyFlow
         }
 
         TacticalTextAt(new Rect(stats.x, stats.y, stats.width, 16f * s), "FIELD INTELLIGENCE", tacticalHeading, TacticalMuted);
-        DrawTacticalInspectorMetric(stats, 20f, scenario.Spec.CumulativeCosts ? "Crossing cost" : "MINIMUM LP", Known(known?.KnownDifficulty));
+        DrawTacticalInspectorMetric(stats, 20f, SharedRounds ? "SITE COST" : scenario.Spec.CumulativeCosts ? "Crossing cost" : "MINIMUM LP",
+            Known(SharedRounds ? known?.SiteCost : known?.KnownDifficulty));
         DrawTacticalInspectorMetric(stats, 39f, "SURVIVORS HERE", Known(known?.KnownRemainingHere));
         bool frontier = known != null && !known.KnownRemainingBeyond.HasValue && known.KnownBranchRemaining.HasValue;
         DrawTacticalInspectorMetric(stats, 58f, frontier ? "BRANCH TOTAL" : "SURVIVORS BEYOND",
@@ -512,6 +522,15 @@ public sealed partial class ReviewStudyFlow
 
         ExpeditionAssignment assignment = draft.Find(item => item.targetNodeId == node.nodeId);
         TacticalTextAt(new Rect(ops.x, ops.y, ops.width, 16f * s), "OPERATIONS", tacticalHeading, TacticalMuted);
+        if (SharedRounds)
+        {
+            PublicView view = scenario.View();
+            DrawTacticalInspectorMetric(ops, 20f, "ROUTE ALONE", view.StandalonePrice(node.nodeId).ToString());
+            DrawTacticalInspectorMetric(ops, 39f, assignment != null ? "SAVED IF REMOVED" : "ADD TO PLAN",
+                (assignment != null ? RemovalSaving(view, node.nodeId) : view.MarginalPrice(DraftTargets, node.nodeId)).ToString());
+            DrawTacticalInspectorMetric(ops, 58f, "ROUTE DEPTH", node.depth.ToString());
+            return;
+        }
         DrawTacticalInspectorMetric(ops, 20f, "PLANNED LP", (assignment?.assignedGroups ?? 0).ToString());
         DrawTacticalInspectorMetric(ops, 39f, "EDITING LP", liteDestination != null ? liteDraftPoints.ToString() : "—");
         DrawTacticalInspectorMetric(ops, 58f, "ROUTE DEPTH", node.depth.ToString());
@@ -546,9 +565,11 @@ public sealed partial class ReviewStudyFlow
             return;
         }
 
-        int budget = Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining);
-        int used = draft.Sum(leg => leg.assignedGroups);
-        TacticalTextAt(line1, $"PLAN  {used}/{budget} LP · {draft.Count}/{game.MaxExpeditionsPerDay} TEAMS",
+        bool shared = SharedRounds;
+        int budget = shared ? game.LogisticsRemaining : Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining);
+        int used = shared ? PlanCost(draft) : draft.Sum(leg => leg.assignedGroups);
+        TacticalTextAt(line1, shared ? $"PLAN  {used}/{budget} PTS · {draft.Count} TEAMS" + (used > budget ? $" · SHORT {used - budget}" : "")
+                : $"PLAN  {used}/{budget} LP · {draft.Count}/{game.MaxExpeditionsPerDay} TEAMS",
             tacticalHeading, used > budget ? TacticalDanger : TacticalGold);
         string detail;
         Color color = TacticalMuted;
@@ -556,6 +577,14 @@ public sealed partial class ReviewStudyFlow
         {
             detail = error;
             color = TacticalDanger;
+        }
+        else if (liteDestination != null && shared)
+        {
+            string id = liteDestination.nodeId;
+            PublicView view = scenario.View();
+            detail = draft.Any(leg => leg.targetNodeId == id)
+                ? $"{id} is in the plan; removing it saves {RemovalSaving(view, id)}. Press DEL to remove."
+                : $"{id}: {AddLabel(view.MarginalPrice(DraftTargets, id))} ({view.StandalonePrice(id)} alone). Press OK to add.";
         }
         else if (liteDestination != null)
         {
@@ -582,15 +611,28 @@ public sealed partial class ReviewStudyFlow
         RescueNode selected = TacticalSelectedNode();
         ExpeditionAssignment assignment = selected == null ? null : draft.Find(item => item.targetNodeId == selected.nodeId);
         int max = liteDestination == null ? 0 : LiteDraftMax(assignment);
-        bool ready = (phase != Phase.Discuss && phase != Phase.Reconsider) || LiteSecondsRemaining == 0;
+        bool shared = SharedRounds;
+        bool ready = ((phase != Phase.Discuss && phase != Phase.Reconsider) || LiteSecondsRemaining == 0) &&
+            !(shared && (phase == Phase.Discuss || phase == Phase.FinalPlan) && PlanShortfallText() != null);
 
         Rect Cell(int index) => new(grid.x + index % 3 * cellW, grid.y + index / 3 * cellH, cellW, cellH);
-        if (TacticalButton(Cell(0), "OK", "Add or save this dispatch", IsLitePlanning && liteDestination != null &&
-            max > 0 && liteDraftPoints >= 1 && liteDraftPoints <= max)) SaveLiteDraft(liteDestination.nodeId, assignment, max);
-        if (TacticalButton(Cell(1), "+", "Add one logistics point", IsLitePlanning && liteDestination != null && liteDraftPoints < max))
-            liteDraftPoints++;
-        if (TacticalButton(Cell(2), "−", "Remove one logistics point", IsLitePlanning && liteDestination != null && liteDraftPoints > 1))
-            liteDraftPoints--;
+        if (shared)
+        {
+            // Destinations only: OK adds the selected site to the plan; there are no per-team points.
+            if (TacticalButton(Cell(0), "OK", "Add this destination to the plan", IsLitePlanning && liteDestination != null &&
+                assignment == null)) { ToggleDestination(liteDestination.nodeId); CloseLiteDraft(); }
+            TacticalButton(Cell(1), "+", "No per-team points in this game", false);
+            TacticalButton(Cell(2), "−", "No per-team points in this game", false);
+        }
+        else
+        {
+            if (TacticalButton(Cell(0), "OK", "Add or save this dispatch", IsLitePlanning && liteDestination != null &&
+                max > 0 && liteDraftPoints >= 1 && liteDraftPoints <= max)) SaveLiteDraft(liteDestination.nodeId, assignment, max);
+            if (TacticalButton(Cell(1), "+", "Add one logistics point", IsLitePlanning && liteDestination != null && liteDraftPoints < max))
+                liteDraftPoints++;
+            if (TacticalButton(Cell(2), "−", "Remove one logistics point", IsLitePlanning && liteDestination != null && liteDraftPoints > 1))
+                liteDraftPoints--;
+        }
         if (TacticalButton(Cell(3), "CTR", "Center camera on selection", selected != null && Camera.main != null))
             GetMapCamera()?.CenterOnWorldPoint(selected.transform.position);
         if (TacticalButton(Cell(4), "FIT", "Fit the complete map", GetMapCamera() is GraphCameraFraming framing && !framing.IsDefaultView))

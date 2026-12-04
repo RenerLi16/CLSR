@@ -89,9 +89,20 @@ public class BranchSign : MonoBehaviour
                 " left)</color>";
         }
 
+        // Six-round rules: the estimate stays the original number on the branch, so people already
+        // rescued are shown beside it, and the expanded sign adds the remaining-destination outlook.
+        string outlook = "";
+        if (scenarioController.Spec != null && scenarioController.Spec.SharedPathPricing)
+        {
+            CLSR.Simulation.PublicView view = scenarioController.View();
+            int rescued = view.Get(branch.rootNodeId)?.RescuedInBranch ?? 0;
+            if (rescued > 0) report += " · " + rescued + " rescued";
+            if (expanded) outlook = "\n<color=#C8C8C8>" + view.Outlook(branch.rootNodeId).Text + "</color>";
+        }
+
         label.Content =
             "<b>" + branch.branchName.ToUpper() + "</b>\n" + report +
-            (expanded ? "\n<color=#C8C8C8>" + (branch.note ?? "").Replace(" · ", "\n") + "</color>" : "");
+            (expanded ? "\n<color=#C8C8C8>" + (branch.note ?? "").Replace(" · ", "\n") + "</color>" : "") + outlook;
     }
 
     private bool BranchSelected()

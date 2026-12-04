@@ -74,7 +74,8 @@ public sealed partial class ReviewStudyFlow
         Rect bounds = UsesLiteBoard ? LiteMapRect :
             Rect.MinMaxRect(PanelWidth + LitePad, LitePad, Screen.width - LitePad, Screen.height - LiteBottom);
         float width = Mathf.Min(254 * s, bounds.width);
-        float height = 143 * s;
+        bool shared = SharedRounds;
+        float height = (shared ? 168 : 143) * s;
         if (width < 155 * s || bounds.height < height) return;
 
         // Anchor in screen space, flip near the top edge, and keep the plate off the node.
@@ -110,14 +111,22 @@ public sealed partial class ReviewStudyFlow
         DrawFrostRule(box.x + 17 * s, box.y + 39 * s, width - 34 * s, divisions: 0);
 
         // Only player-visible values; the view leaves anything unrevealed null.
-        PublicNode known = scenario.GetPublicNode(id);
+        PublicView view = scenario.View();
+        PublicNode known = view.Get(id);
         bool frontier = known != null && !known.KnownRemainingBeyond.HasValue && known.KnownBranchRemaining.HasValue;
         int? here = known?.KnownRemainingHere;
         int? beyond = known?.KnownRemainingBeyond ?? known?.KnownBranchRemaining;
         int? difficulty = known?.KnownDifficulty;
         DrawFrostStat(box, 48 * s, "Survivors here", here);
         DrawFrostStat(box, 73 * s, frontier ? "Branch total" : "Survivors beyond", beyond);
-        DrawFrostStat(box, 98 * s, scenario.Spec.CumulativeCosts ? "Crossing cost" : "Minimum LP to pass", difficulty);
+        if (shared)
+        {
+            // Public route information: the site's own cost and the unpaid route to it from camp.
+            DrawFrostStat(box, 98 * s, "Site cost", known?.SiteCost);
+            DrawFrostStat(box, 123 * s, known != null && known.IsReached ? "Route (reached)" : "Route from camp", view.StandalonePrice(id));
+        }
+        else
+            DrawFrostStat(box, 98 * s, scenario.Spec.CumulativeCosts ? "Crossing cost" : "Minimum LP to pass", difficulty);
     }
 
     private static void DrawFrostTitle(Rect rect, string title, GUIStyle style, bool outline = false)
