@@ -45,6 +45,26 @@ then renders the plan from the checked values. An empty list means hold; a legal
 plan can still be blocked by the terrain. Dissent must return no structured
 plan and a question. The no-AI condition never calls the provider.
 
+### Six-round Cedar Valley (shared-path rounds)
+
+The scored Cedar Valley run sends the same `rescue-support-v2` version with
+`"shared_path_costs": true` and its own context shape: `day`, `total_days`,
+`points_available`, `upcoming_grants`, the site tree, released reports,
+`provisional_plan`, `provisional_plan_cost` and the three judgments. There is no
+`daily_cap` or `max_expeditions`. A plan is a list of `{"target": ...}`
+destinations with no per-team points. Every site carries its public cost
+(`known_difficulty`), `reached`, and `route_quote` (its standalone unpaid route
+price); first-level sites add `branch_estimate`, `remaining_destinations` and
+`average_remaining_quote`. These route quotes are identical in every condition.
+
+The server prices a plan the way the game does: every unpaid site on the
+selected paths, each once. A plan is legal when its joint price fits
+`points_available`, even if the standalone route prices would add up to more.
+It also recomputes each `route_quote` and `provisional_plan_cost` and rejects a
+request whose numbers disagree. Private judgments must name real, distinct
+destinations but are not charged. Direct recommendations use a destination-only
+schema and prompt version `rescue-support-shared-en-1`.
+
 Provider replies that cannot be validated return a short error code; provider
 timeouts return HTTP 504. There are no automatic retries or fallback messages.
 Valid OpenAI responses include the configured model ID and prompt version. The

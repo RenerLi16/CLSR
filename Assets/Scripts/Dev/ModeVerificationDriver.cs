@@ -10,8 +10,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Play Mode verification of the three menu modes, driven through the same entry points the
-/// buttons use. Started by Tools > CLSR Modes > Run Play Mode Verification (Editor), which begins
+/// Play Mode verification of the participant start screen and development modes. Started by Tools > CLSR Modes > Run Play Mode Verification (Editor), which begins
 /// Play Mode at the start menu. Writes Logs/clsr-modes-verification.txt and screenshots to
 /// Logs/clsr-modes-shots/.
 /// </summary>
@@ -88,13 +87,16 @@ public sealed class ModeVerificationDriver : MonoBehaviour
               ReviewStudyFlow.DevOrder == null, "back at the menu: mode and every session cleared");
     }
 
-    private IEnumerator Launch(int index)
+    private IEnumerator Launch(GameMode mode)
     {
-        StartMenuController menu = FindAnyObjectByType<StartMenuController>();
-        bool first = menu.Activate(index);
-        bool second = menu.Activate(index == 0 ? 1 : 0);
-        Check(first && !second && GameModes.Current == StartMenuController.Modes[index],
-            "\"" + StartMenuController.Labels[index] + "\" launches exactly one mode (" + GameModes.Code(GameModes.Current) + ")");
+        if (mode == GameMode.FullGame)
+        {
+            var menu = FindAnyObjectByType<StartMenuController>();
+            bool started = menu.StartGame();
+            Check(started && !menu.StartGame() && GameModes.Current == GameMode.FullGame,
+                "Start Game launches the participant run once");
+        }
+        else GameModes.Start(mode);
         yield return Until(() => SceneManager.GetActiveScene().name == GameModes.CedarScene &&
                                  (CedarV16Flow.Active != null || ReviewStudyFlow.ActiveFlow != null));
         yield return null;
@@ -111,12 +113,10 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         report.AppendLine("== Fresh launch");
         Check(SceneManager.GetActiveScene().name == GameModes.MenuScene, "play starts in the StartMenu scene");
         StartMenuController menuController = FindAnyObjectByType<StartMenuController>();
-        Check(StartMenuController.Labels.SequenceEqual(new[] { "Full Game", "One Scene Game", "One Scene Game — Alternative Version" }),
-            "exactly three labels, in order");
-        Rect[] rects = menuController.ButtonRects;
-        bool stacked = rects[0].yMax < rects[1].y && rects[1].yMax < rects[2].y && Mathf.Approximately(rects[0].x, rects[2].x);
-        bool inside = rects.All(r => r.xMin >= 0 && r.yMin >= 0 && r.xMax <= Screen.width && r.yMax <= Screen.height);
-        Check(stacked && inside, "three vertically stacked buttons inside the window " + Screen.width + "x" + Screen.height);
+        Rect button = menuController.ButtonRect;
+        Check(StartMenuController.ButtonLabel == "Start Game" && button.width > 0 && button.height > 0 &&
+              button.xMin >= 0 && button.yMin >= 0 && button.xMax <= Screen.width && button.yMax <= Screen.height,
+            "Start Game button is visible inside the window");
         Check(FindAnyObjectByType<RescueGameController>() == null && FindAnyObjectByType<TelescopeLookout>() == null &&
               FindAnyObjectByType<ReviewStudyFlow>() == null, "no rescue map, telescope, HUD or study form in the start scene");
         Check(Application.CanStreamedLevelBeLoaded(GameModes.CedarScene) && Application.CanStreamedLevelBeLoaded("PrototypeMap"),
@@ -179,7 +179,7 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         {
             report.AppendLine("== Alternative: " + script.Name);
             CedarV16Flow.RunSelfTest(script);
-            yield return Launch(2);
+            yield return Launch(GameMode.CedarV16);
             Check(CedarV16Flow.Active != null && ReviewStudyFlow.ActiveFlow == null, "only the v16 controller is attached");
             yield return Until(() => CedarV16Flow.SelfTestDone, 120f);
             Check(CedarV16Flow.SelfTestDone && CedarV16Flow.SelfTestFailures == 0, "scripted trial: " +
@@ -196,7 +196,7 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         Screens:
         report.AppendLine("== Alternative: screens and privacy");
         CedarV16Flow.Pending = new CedarV16Flow.RunRequest { Trial = CedarV16Trial.NoNeedProbe, Seed = 5, Condition = 3, SkipTimers = true };
-        yield return Launch(2);
+        yield return Launch(GameMode.CedarV16);
         CedarV16Flow flow = CedarV16Flow.Active;
         yield return Shot("02-v16-setup");
         flow.BeginTrial();
@@ -267,7 +267,7 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         // ---------------------------------------------------------------- One Scene Game (after the alternative)
         report.AppendLine("== One Scene Game (after alternative runs)");
         loaded.Clear();
-        yield return Launch(1);
+        yield return Launch(GameMode.OneScene);
         ReviewStudyFlow standard = ReviewStudyFlow.ActiveFlow;
         ScenarioController cedar = FindAnyObjectByType<ScenarioController>();
         Check(standard != null && CedarV16Flow.Active == null, "standard review flow attached, v16 flow absent");
@@ -306,13 +306,13 @@ public sealed class ModeVerificationDriver : MonoBehaviour
 
         // ---------------------------------------------------------------- Full Game: the six-round acceptance cases
         report.AppendLine("== Full Game (normal participant start): six-round Cedar Valley");
-        yield return SixRoundAcceptance(index: 0, label: "first run");
+        yield return SixRoundAcceptance("first run");
         yield return ToMenu();
         report.AppendLine("== Full Game again: a fresh run resets balance, visits and reports (banking, three dispatches)");
-        yield return SixRoundAcceptance(index: 0, label: "second run");
+        yield return SixRoundAcceptance("second run");
         yield return ToMenu();
         report.AppendLine("== Full Game, third run: save every round");
-        yield return SixRoundAcceptance(index: 0, label: "third run");
+        yield return SixRoundAcceptance("third run");
         yield return ToMenu();
         yield return Shot("11-menu-again");
 
@@ -329,10 +329,10 @@ public sealed class ModeVerificationDriver : MonoBehaviour
     // ------------------------------------------------------------------ six-round acceptance
     private ReviewStudyFlow Flow => ReviewStudyFlow.ActiveFlow;
 
-    private IEnumerator SixRoundAcceptance(int index, string label)
+    private IEnumerator SixRoundAcceptance(string label)
     {
         loaded.Clear();
-        yield return Launch(index);
+        yield return Launch(GameMode.FullGame);
         Check(CedarV16Flow.Active == null, label + ": the free-form game, no prepared-plan screen");
         Flow.DevStartPractice(3);
         yield return Until(() => SceneManager.GetActiveScene().name == "PrototypeMap" && Flow?.DevPhase == "Practice");

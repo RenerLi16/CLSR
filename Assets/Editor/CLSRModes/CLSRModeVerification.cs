@@ -4,7 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-/// <summary>Editor entry points for checking the three menu modes.</summary>
+/// <summary>Editor entry points for checking the start screen and game modes.</summary>
 public static class CLSRModeVerification
 {
     private const string MenuScenePath = "Assets/Scenes/StartMenu.unity";

@@ -70,9 +70,10 @@ public sealed class UiCaptureDriver : MonoBehaviour
         yield return Frames(2);
     }
 
-    private IEnumerator Launch(int index)
+    private IEnumerator Launch(GameMode mode)
     {
-        FindAnyObjectByType<StartMenuController>().Activate(index);
+        if (mode == GameMode.FullGame) FindAnyObjectByType<StartMenuController>().StartGame();
+        else GameModes.Start(mode);
         yield return Until(() => SceneManager.GetActiveScene().name == GameModes.CedarScene &&
                                  (CedarV16Flow.Active != null || ReviewStudyFlow.ActiveFlow != null));
         yield return Frames(4);
@@ -109,12 +110,12 @@ public sealed class UiCaptureDriver : MonoBehaviour
         yield return Shot("01-menu");
 
         // ---------------- Full Game setup
-        yield return Launch(0);
+        yield return Launch(GameMode.FullGame);
         yield return Shot("02-full-game-setup");
         yield return ToMenu();
 
         // ---------------- One Scene Game: the whole standard path
-        yield return Launch(1);
+        yield return Launch(GameMode.OneScene);
         yield return Shot("03-standard-setup");
         Std.DevStartPractice(2);
         yield return WaitPhase("Practice", "PrototypeMap");
@@ -173,7 +174,7 @@ public sealed class UiCaptureDriver : MonoBehaviour
         yield return ToMenu();
 
         // ---------------- Full Game: three dispatches in one round (Blackridge is no longer a participant map)
-        yield return Launch(0);
+        yield return Launch(GameMode.FullGame);
         Std.DevStartPractice(3);
         yield return WaitPhase("Practice", "PrototypeMap");
         Std.DevRunPractice();
@@ -188,7 +189,7 @@ public sealed class UiCaptureDriver : MonoBehaviour
 
         // ---------------- Alternative, three cards, Constructive Dissent
         CedarV16Flow.Pending = new CedarV16Flow.RunRequest { Trial = CedarV16Trial.NeedProbe, Seed = 7, Condition = 3, SkipTimers = true };
-        yield return Launch(2);
+        yield return Launch(GameMode.CedarV16);
         CedarV16Flow flow = CedarV16Flow.Active;
         yield return Shot("30-v16-setup");
         flow.BeginTrial();
@@ -258,7 +259,7 @@ public sealed class UiCaptureDriver : MonoBehaviour
 
         // ---------------- Alternative, two cards, No AI (equal prominence of the neutral recap)
         CedarV16Flow.Pending = new CedarV16Flow.RunRequest { Trial = CedarV16Trial.NoNeedProbe, Seed = 5, Condition = 1, SkipTimers = true };
-        yield return Launch(2);
+        yield return Launch(GameMode.CedarV16);
         flow = CedarV16Flow.Active;
         flow.BeginTrial();
         flow.AnswerBudget(11, 10);

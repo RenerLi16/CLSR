@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>The three entries on the start menu.</summary>
+/// <summary>Game modes used by participant sessions and development tools.</summary>
 public enum GameMode
 {
     /// <summary>No menu selection (a gameplay scene was opened directly in the Editor). Behaves as Full Game.</summary>
@@ -75,7 +75,7 @@ public static class GameModes
         SceneManager.LoadScene(CedarScene);
     }
 
-    /// <summary>Ends the run, clears every mode's static state and shows the three-button menu.</summary>
+    /// <summary>Ends the run, clears every mode's static state and shows the start menu.</summary>
     public static void ReturnToMenu()
     {
         if (leavingForMenu) return; // repeated clicks while the menu loads
