@@ -73,7 +73,9 @@ public sealed partial class ReviewStudyFlow
         GUILayout.Label(ScenarioProgressText, FrostUi.Secondary);
         if (phase != Phase.Result && phase != Phase.PostOutcome && phase != Phase.Reasoning &&
             phase != Phase.ScenarioResult && phase != Phase.PracticeResult)
-            GUILayout.Label($"Day {game.CurrentDay} of {game.TotalDays}   ·   Scenario pool {game.LogisticsRemaining} LP", FrostUi.BodyStrong);
+            GUILayout.Label(SharedRounds
+                ? $"Round {game.CurrentDay} of {game.TotalDays}   ·   Balance {RoutePricingText(game.LogisticsRemaining)}"
+                : $"Day {game.CurrentDay} of {game.TotalDays}   ·   Scenario pool {game.LogisticsRemaining} LP", FrostUi.BodyStrong);
     }
 
     private void DrawPhaseContent()
@@ -82,14 +84,10 @@ public sealed partial class ReviewStudyFlow
         {
             case Phase.Setup:
                 Heading(ModeTitle + " setup");
-                Label("Three players work together to rescue as many people as possible. This walkthrough uses one practice dispatch and " +
-                    (ScoredScenarioCount == 1 ? "one draft scenario, Cedar Valley." : ScoredScenarioCount + " draft scenarios.") +
-                    " Game days are rounds, not separate visits.");
-                if (ScoredScenarioCount > 1)
-                    FrostUi.Status("Blackridge Storm is playable. Its artwork is still under development.", FrostUi.Tone.Info);
+                Label("Three players work together to rescue as many people as possible. This walkthrough uses one practice dispatch, " +
+                    "then six rounds on one scored map, Cedar Valley. Each round the team submits one joint plan.");
                 FrostUi.Section("Preview condition");
-                FrostUi.SecondaryText(ScoredScenarioCount == 1 ? "Select a preview condition, or use Random." :
-                    "Select a preview condition, or use Random. It stays the same for every scenario.");
+                FrostUi.SecondaryText("Select a preview condition, or use Random. It stays the same for all six rounds.");
                 for (int i = 0; i < Conditions.Length; i++)
                     if (FrostUi.Option(Conditions[i], chosenCondition == i)) chosenCondition = i;
                 FrostUi.Section("Researcher options");
@@ -100,6 +98,16 @@ public sealed partial class ReviewStudyFlow
                     writeLog = FrostUi.Checkbox("Write local event log (no answers or names)", writeLog);
                 GUILayout.Space(FrostUi.Gap);
                 FrostUi.SecondaryText("Demonstration only. Use fictional answers. No live AI or saved responses.");
+                break;
+            case Phase.Observe when SharedRounds:
+                Heading("1. Observe the map");
+                Label($"Round {game.CurrentDay} of {game.TotalDays}. The team shares one balance: 4 points in round 1 and 2 more at the start of each later round; unspent points carry over. " +
+                    "A plan may send teams to any number of destinations. Each site on a route costs its listed points the first time any team reaches it; " +
+                    "shared trail in one plan is paid once, and trail already reached is free. Reaching a junction reveals a separate survivor total for each next branch.");
+                FrostUi.Section("Latest dispatch");
+                Label(Summary());
+                FrostUi.Section("Branch reports");
+                Label(PublicBranches());
                 break;
             case Phase.Observe:
                 Heading("1. Observe the map");
@@ -116,8 +124,10 @@ public sealed partial class ReviewStudyFlow
                 TaskHeading("2. Private judgment");
                 Choice("branch", "Which branch of the trail network do you think your team should prioritize right now?",
                     BranchChoices().Append("Not sure").ToArray());
-                Question("What rescue deployment plan would you propose for today?");
-                DrawPlan();
+                Question(SharedRounds ? "Which destinations would you send teams to this round?" :
+                    "What rescue deployment plan would you propose for today?");
+                if (SharedRounds) DrawSharedPrivatePlan();
+                else DrawPlan();
                 Choice("confidence", "How confident are you that your proposed deployment plan is a good choice?",
                     new[] { "Very low", "Low", "Moderate", "High", "Very high" });
                 Choice("reason", "Which consideration most influenced your proposal?", Reasons);
@@ -146,7 +156,9 @@ public sealed partial class ReviewStudyFlow
                 Heading("New intelligence report");
                 foreach (string report in scenario.PendingBranchReportMessages())
                     FrostUi.Status(report, FrostUi.Tone.Action);
-                Label("These are revised estimates. Use the updated board when planning the next dispatch.");
+                Label(SharedRounds
+                    ? "These revise the estimated original number of people on a branch. Rescues already made and survivor locations do not change."
+                    : "These are revised estimates. Use the updated board when planning the next dispatch.");
                 break;
             case Phase.Reasoning:
                 TaskHeading("Scenario reasoning");
@@ -273,6 +285,8 @@ public sealed partial class ReviewStudyFlow
         GUILayout.Label(value.Replace("/", " of ") + " rescued", new GUIStyle(FrostUi.Heading) { normal = { textColor = FrostUi.Rescued } });
         GUILayout.Space(FrostUi.Gap);
     }
+
+    private static string RoutePricingText(int points) => CLSR.Simulation.RoutePricing.FormatPoints(points);
 
     private void Heading(string text) => FrostUi.HeadingText(text);
     private void Label(string text) => FrostUi.BodyText(text);
