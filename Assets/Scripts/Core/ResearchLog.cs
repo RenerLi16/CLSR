@@ -9,7 +9,9 @@ namespace CLSR.Simulation
     public static class StudyProtocol
     {
         public const int Players = 3;
-        public const int ScenariosPerSession = 2;
+        public const int ScenariosPerSession = 1;
+        /// <summary>Rounds in the scored Cedar Valley run (one grant and one joint plan each).</summary>
+        public const int ScoredRounds = 6;
         public const int InitialDiscussionSeconds = 60;
         public const int InterventionReadingSeconds = 15;
         public const int FurtherDiscussionSeconds = 45;
