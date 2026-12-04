@@ -55,6 +55,8 @@ public sealed partial class ReviewStudyFlow
 
     private int LiteDraftMax(ExpeditionAssignment current)
     {
+        // Six-round rules: no per-team allocation; the whole balance is available to the plan.
+        if (SharedRounds) return game.GameOver ? 0 : game.LogisticsRemaining;
         if (current == null && draft.Count >= game.MaxExpeditionsPerDay) return 0;
         return Mathf.Max(0, Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining) -
             draft.Sum(leg => leg.assignedGroups) + (current?.assignedGroups ?? 0));
@@ -65,13 +67,20 @@ public sealed partial class ReviewStudyFlow
         if (liteDraftPoints < 1 || liteDraftPoints > max) return;
         if (current == null)
         {
-            int slot = liteRouteSlots.ContainsValue(0) ? 1 : 0;
-            liteRouteSlots[id] = slot;
+            liteRouteSlots[id] = NextRouteSlot();
             draft.Add(new ExpeditionAssignment { targetNodeId = id, assignedGroups = liteDraftPoints });
         }
         else current.assignedGroups = liteDraftPoints;
         error = null;
         CloseLiteDraft();
+    }
+
+    /// <summary>The lowest route number not used by the current draft (any number of dispatches).</summary>
+    private int NextRouteSlot()
+    {
+        int slot = 0;
+        while (liteRouteSlots.ContainsValue(slot)) slot++;
+        return slot;
     }
 
     private void DrawLiteReadableNote(Rect rect, string value)
@@ -104,15 +113,19 @@ public sealed partial class ReviewStudyFlow
                 if (Deploy()) Go(Phase.PracticeResult);
                 break;
             case Phase.PracticeResult: NextScenario(); break;
+            case Phase.Discuss when SharedRounds && PlanShortfallText() != null:
+            case Phase.FinalPlan when SharedRounds && PlanShortfallText() != null:
+                error = PlanShortfallText(); // stays editable; nothing is locked or sent
+                break;
             case Phase.Discuss:
                 provisional = CopyPlan();
-                LogEvent("provisional_plan_locked", "day", game.CurrentDay, "plan", (IReadOnlyList<CLSR.Simulation.Leg>)Legs(provisional));
+                LogPlanLocked("provisional_plan_locked", provisional);
                 StartIntervention();
                 break;
             case Phase.Reconsider: Go(Phase.FinalPlan); break;
             case Phase.FinalPlan:
                 finalPlan = CopyPlan();
-                LogEvent("final_plan_locked", "day", game.CurrentDay, "plan", (IReadOnlyList<CLSR.Simulation.Leg>)Legs(finalPlan));
+                LogPlanLocked("final_plan_locked", finalPlan);
                 BeginForms(Phase.PreOutcome);
                 break;
             case Phase.Result: BeginForms(Phase.PostOutcome); break;

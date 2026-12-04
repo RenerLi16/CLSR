@@ -26,8 +26,10 @@ public sealed partial class ReviewStudyFlow
         DrawLiteHeader();
         Rect side = LiteSideRect;
         FrostUi.Panel(side);
-        if (IsLitePlanning && liteDestination != null) DrawLiteDispatchEditor(side);
-        else if (IsLiteResult) DrawLiteOutcome(side);
+        bool shared = SharedRounds;
+        if (IsLitePlanning && liteDestination != null) { if (shared) DrawSharedInspector(side); else DrawLiteDispatchEditor(side); }
+        else if (IsLiteResult) { if (shared) DrawSharedOutcome(side); else DrawLiteOutcome(side); }
+        else if (shared) DrawSharedPlanSummary(side);
         else DrawLitePlanSummary(side);
         DrawLiteControls();
         FrostUi.ZoomGroup(LiteMapRect, GetMapCamera());
@@ -46,6 +48,37 @@ public sealed partial class ReviewStudyFlow
         float timerWidth = 170f * s;
         Rect block = new(p, p, Mathf.Min(560f * s, Screen.width - 3 * p - timerWidth), LiteTop - p - 6f * s);
         FrostUi.Panel(block);
+        if (SharedRounds) DrawSharedHeaderBlock(block);
+        else DrawLegacyHeaderBlock(block, today, pool, reserved, day);
+
+        // stage and timer, top right, always in the same place
+        Rect timer = new(Screen.width - p - timerWidth, p, timerWidth, 76f * s);
+        FrostUi.Panel(timer);
+        string stage = phase switch
+        {
+            Phase.Practice => "Practice",
+            Phase.Discuss => "Discuss",
+            Phase.Reconsider => "Reconsider",
+            Phase.FinalPlan => "Final plan",
+            _ => "Outcome"
+        };
+        FrostUi.Text(new Rect(timer.x + 14f * s, timer.y + 10f * s, timer.width - 28f * s, 16f * s), stage.ToUpperInvariant(), FrostUi.Caption);
+        int seconds = LiteSecondsRemaining;
+        if (phase == Phase.Discuss || phase == Phase.Reconsider)
+        {
+            var clock = new GUIStyle(FrostUi.Number) { fontSize = Mathf.RoundToInt(32f * s) };
+            FrostUi.Text(new Rect(timer.x + 14f * s, timer.y + 28f * s, timer.width - 28f * s, 40f * s), $"{seconds / 60}:{seconds % 60:00}",
+                clock, seconds is > 0 and <= 15 ? FrostUi.Oxide : FrostUi.Enamel);
+        }
+        else
+            FrostUi.Text(new Rect(timer.x + 14f * s, timer.y + 32f * s, timer.width - 28f * s, 36f * s),
+                IsLiteResult ? "Results are in" : SharedRounds ? "Choose destinations" : "Choose a route", FrostUi.Body);
+
+    }
+
+    private void DrawLegacyHeaderBlock(Rect block, int today, int pool, int reserved, int day)
+    {
+        float s = FrostUi.S;
         float ix = block.x + 14f * s, iy = block.y + 8f * s;
 
         // points available today: the large number
@@ -79,30 +112,6 @@ public sealed partial class ReviewStudyFlow
         lx2 = Legend(lx2, ly, FrostUiTheme.Enamel, "Unassigned in pool");
         lx2 = Legend(lx2, ly, FrostUiTheme.Amber, "Assigned in today's plan");
         Legend(lx2, ly, FrostUiTheme.Steel, "Spent");
-
-        // stage and timer, top right, always in the same place
-        Rect timer = new(Screen.width - p - timerWidth, p, timerWidth, 76f * s);
-        FrostUi.Panel(timer);
-        string stage = phase switch
-        {
-            Phase.Practice => "Practice",
-            Phase.Discuss => "Discuss",
-            Phase.Reconsider => "Reconsider",
-            Phase.FinalPlan => "Final plan",
-            _ => "Outcome"
-        };
-        FrostUi.Text(new Rect(timer.x + 14f * s, timer.y + 10f * s, timer.width - 28f * s, 16f * s), stage.ToUpperInvariant(), FrostUi.Caption);
-        int seconds = LiteSecondsRemaining;
-        if (phase == Phase.Discuss || phase == Phase.Reconsider)
-        {
-            var clock = new GUIStyle(FrostUi.Number) { fontSize = Mathf.RoundToInt(32f * s) };
-            FrostUi.Text(new Rect(timer.x + 14f * s, timer.y + 28f * s, timer.width - 28f * s, 40f * s), $"{seconds / 60}:{seconds % 60:00}",
-                clock, seconds is > 0 and <= 15 ? FrostUi.Oxide : FrostUi.Enamel);
-        }
-        else
-            FrostUi.Text(new Rect(timer.x + 14f * s, timer.y + 32f * s, timer.width - 28f * s, 36f * s),
-                IsLiteResult ? "Results are in" : "Choose a route", FrostUi.Body);
-
     }
 
     private float Legend(float x, float y, Color color, string label)
@@ -269,22 +278,26 @@ public sealed partial class ReviewStudyFlow
             Phase.FinalPlan => "Lock final plan",
             _ => "Continue"
         };
-        bool ready = (phase != Phase.Discuss && phase != Phase.Reconsider) || LiteSecondsRemaining == 0;
+        bool timed = (phase != Phase.Discuss && phase != Phase.Reconsider) || LiteSecondsRemaining == 0;
+        // Six-round rules: a plan over the balance stays editable but cannot be locked.
+        string shortfall = SharedRounds && (phase == Phase.Discuss || phase == Phase.FinalPlan) ? PlanShortfallText() : null;
+        bool ready = timed && shortfall == null;
         TintLiteTexture(arrow, liteArrowMask, FrostUiTheme.Coal);
         TintLiteTexture(arrow, liteArrowEtch, ready ? FrostUiTheme.Amber : FrostUiTheme.Steel);
         LabelLite(new Rect(arrow.x + 4 * s, arrow.y, arrow.width - 26 * s, arrow.height),
             action, liteArrowLabel, ready ? FrostUiTheme.Enamel : FrostUiTheme.Frost, outline: false);
         if (LiteArrowButton(arrow, ready)) AdvanceLiteBoard();
 
-        string status = error ?? (!ready ? "Available when the discussion time ends." : null);
+        string status = error ?? shortfall ?? (!ready ? "Available when the discussion time ends." : null);
         if (!string.IsNullOrEmpty(status))
         {
             float w = Mathf.Min(arrow.x - 2 * p, FrostUi.Body.CalcSize(new GUIContent(status)).x + 30f * s);
             Rect notice = new(arrow.x - w - 12f * s, arrow.y + 4f * s, w, arrow.height - 8f * s);
             FrostUi.Fill(notice, new Color(.06f, .09f, .11f, .92f));
-            FrostUi.Fill(new Rect(notice.x, notice.y, Mathf.Max(3f, 4f * s), notice.height), error != null ? FrostUi.Oxide : FrostUi.Frost);
+            bool warn = error != null || shortfall != null;
+            FrostUi.Fill(new Rect(notice.x, notice.y, Mathf.Max(3f, 4f * s), notice.height), warn ? FrostUi.Oxide : FrostUi.Frost);
             FrostUi.Text(new Rect(notice.x + 12f * s, notice.y + (notice.height - 20f * s) * .5f, notice.width - 16f * s, 22f * s),
-                status, FrostUi.Body, error != null ? FrostUi.Oxide : FrostUi.Enamel);
+                status, FrostUi.Body, warn ? FrostUi.Oxide : FrostUi.Enamel);
         }
     }
 }

@@ -238,6 +238,7 @@ namespace CLSR.Offline.Tests
             Assert.Null(sim.Submit(Go(), round), "an empty re-confirmation is refused too");
             Assert.Equal(2, sim.Day, "one round advanced");
             Assert.Equal(4 - 1 + 2, sim.Pool, "one charge, one grant");
+            sim.AcknowledgeBranchReports();
             Assert.Equal(PlanError.DuplicateTarget, sim.Validate(Go("W3", "W3")), "same destination twice");
             Assert.Equal(PlanError.UnknownTarget, sim.Validate(Go("Camp")), "camp is not a destination");
         }
@@ -271,7 +272,7 @@ namespace CLSR.Offline.Tests
                 Assert.Equal(4, Site("W4").GetProperty("route_quote").GetInt32(), "standalone quote");
                 Assert.Equal(3.5, Site("W1").GetProperty("average_remaining_quote").GetDouble(), "branch average");
                 Assert.Equal(JsonValueKind.Null, Site("C3").GetProperty("known_remaining_here").ValueKind, "unrevealed count");
-                Assert.True(!round2.Contains("upper pass") && !round2.Contains("missed a group"), "future report text withheld");
+                Assert.True(!round2.Contains("missed a group") && !round2.Contains("1 → 7"), "future report text withheld");
                 Assert.Equal("W3,W4,N1", string.Join(",", context.GetProperty("provisional_plan").EnumerateArray()
                     .Select(e => e.GetProperty("target").GetString())), "destination list");
             }

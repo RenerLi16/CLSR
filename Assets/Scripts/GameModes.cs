@@ -6,9 +6,9 @@ public enum GameMode
 {
     /// <summary>No menu selection (a gameplay scene was opened directly in the Editor). Behaves as Full Game.</summary>
     None,
-    /// <summary>The current game: setup, practice, Cedar Valley and Blackridge Storm in the existing order rules.</summary>
+    /// <summary>The standard game: setup, practice, then the six-round Cedar Valley run (the only scored map).</summary>
     FullGame,
-    /// <summary>The same standard game with the scored scenario list set to Cedar Valley only.</summary>
+    /// <summary>The same standard game (Cedar Valley is the only scored map in both standard modes).</summary>
     OneScene,
     /// <summary>Cedar Valley with the v16 rules: prepared three-day plans and one paid scouting decision.</summary>
     CedarV16,
@@ -24,7 +24,9 @@ public static class GameModes
     public const string CedarScene = "CedarValley";
     public const string BlackridgeScene = "BlackridgeStorm";
 
-    private static readonly string[] FullGameScenarios = { CedarScene, BlackridgeScene };
+    // Cedar Valley is the only scored map. The Blackridge scene and art stay in the project but are
+    // not part of any participant run, order randomization, transition or progress indicator.
+    private static readonly string[] FullGameScenarios = { CedarScene };
     private static readonly string[] OneSceneScenarios = { CedarScene };
 
     public static GameMode Current { get; private set; } = GameMode.None;
@@ -38,7 +40,7 @@ public static class GameModes
 
     public static bool IsStandard => Current != GameMode.CedarV16;
 
-    /// <summary>Scored scenarios for the standard modes, in authored order (the setup may reverse a two-scenario list).</summary>
+    /// <summary>Scored scenarios for the standard modes: Cedar Valley only.</summary>
     public static string[] StandardScenarios() =>
         (string[])(Current == GameMode.OneScene ? OneSceneScenarios : FullGameScenarios).Clone();
 

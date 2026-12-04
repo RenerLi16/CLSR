@@ -136,6 +136,9 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         scenario = GetComponent<ScenarioController>();
         phase = session == null ? Phase.Setup :
             session.ScenarioIndex < 0 ? Phase.Practice : Phase.Observe;
+        // The standard flow runs a map's six-round study rules wherever the map defines them
+        // (Cedar Valley). Practice keeps its own rules; the v16 flow never attaches here.
+        if (scenario != null && scenario.IsReady && scenario.HasSixRoundRun) scenario.UseSixRoundRules();
         if (game != null) game.DayResolved += LogDayResolved;
     }
 
@@ -312,9 +315,18 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     }
 
     // ----- Button actions (shared by the panel UI and the development self-test)
-    /// <summary>Header progress, derived from the active session's scenario list.</summary>
+    /// <summary>Header progress, derived from the active session's scenario list and the round.</summary>
     private string ScenarioProgressText => scenario.CurrentScenario.scenarioName + (session.ScenarioIndex < 0 ? " / practice" :
+        SharedRounds ? $" / round {Mathf.Min(DisplayRound, game.TotalDays)} of {game.TotalDays}" :
         session.Order.Length == 1 ? " / scored scenario" : $" / scenario {session.ScenarioIndex + 1} of {session.Order.Length}");
+
+    /// <summary>The six-round shared-path rules are in force on this map.</summary>
+    private bool SharedRounds => scenario != null && scenario.IsReady && scenario.Spec.SharedPathPricing;
+    /// <summary>"Round" under the six-round rules, "Day" elsewhere (practice).</summary>
+    private string RoundWord => SharedRounds ? "Round" : "Day";
+    /// <summary>The round the screen is about: after a result it is still the round just resolved.</summary>
+    private int DisplayRound => (phase == Phase.Result || phase == Phase.PostOutcome || phase == Phase.Reasoning ||
+        phase == Phase.ScenarioResult) && game.LastOutcome != null ? game.LastOutcome.Day : game.CurrentDay;
 
     private bool MoreScenarios => session.ScenarioIndex + 1 < session.Order.Length;
     private string ScenarioResultAction => MoreScenarios ? "Start the next scenario" : "Finish walkthrough";
@@ -339,8 +351,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
             Log = new ResearchLog("clsr-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" +
                 Guid.NewGuid().ToString("N").Substring(0, 6))
         };
-        // Existing order rule: a two-scenario run may start with either scenario.
-        if (session.Order.Length > 1 && UnityEngine.Random.Range(0, 2) == 1) Array.Reverse(session.Order);
         writtenLogPath = null;
         LogEvent("session_start", "game_mode", GameModes.Code(session.Mode),
             "condition", StudyProtocol.ConditionCode(session.Condition),
@@ -391,7 +401,8 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
 
     private void AcknowledgeBranchReport()
     {
-        LogEvent("branch_report_acknowledged", "day", game.CurrentDay,
+        LogEvent("branch_report_acknowledged", "day", game.CurrentDay, "round", game.CurrentDay,
+            "after_round", game.CurrentDay - 1,
             "reports", string.Join(" | ", scenario.PendingBranchReportMessages()));
         scenario.AcknowledgeBranchReports();
         Go(Phase.Observe);
@@ -411,18 +422,27 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     {
         if (!game.TrySetPlan(draft))
         {
-            error = "This plan cannot be dispatched. Recheck destinations and available points.";
+            error = SharedRounds ? PlanShortfallText() ?? "This plan cannot be dispatched. Recheck the destinations." :
+                "This plan cannot be dispatched. Recheck destinations and available points.";
             return false;
         }
-        game.ConfirmPlan();
+        // Bound to the round on screen: a repeated confirmation cannot resolve or grant another round.
+        if (!game.ConfirmPlan(game.CurrentDay))
+        {
+            error = "This round has already been dispatched.";
+            return false;
+        }
         draft.Clear();
         liteRouteSlots.Clear();
         return true;
     }
 
-    private static string Describe(List<ExpeditionAssignment> plan) =>
-        plan == null || plan.Count == 0 ? "No expeditions" :
-        string.Join("; ", plan.Select(r => $"{r.assignedGroups} LP to {r.targetNodeId}"));
+    private string Describe(List<ExpeditionAssignment> plan)
+    {
+        if (plan == null || plan.Count == 0) return SharedRounds ? "No dispatches (save the balance)" : "No expeditions";
+        if (!SharedRounds) return string.Join("; ", plan.Select(r => $"{r.assignedGroups} LP to {r.targetNodeId}"));
+        return string.Join(", ", plan.Select(r => r.targetNodeId)) + " — " + CLSR.Simulation.RoutePricing.FormatPoints(PlanCost(plan));
+    }
 
     private List<ExpeditionAssignment> CopyPlan() => draft.Select(r => new ExpeditionAssignment
         { targetNodeId = r.targetNodeId, assignedGroups = r.assignedGroups }).ToList();
@@ -512,7 +532,10 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         if (node.KnownRemainingHere.HasValue && childReports.Length > 0)
             branchText += "\nRemaining by next branch: " + string.Join(" | ", childReports);
         string note = scenario.GetDefinition(id)?.playerNote;
-        return $"HERE {Show(node.KnownRemainingHere)} | BEYOND {Show(node.KnownRemainingBeyond)} | DIFF {Show(node.KnownDifficulty)}" +
+        string cost = view.SharedPathPricing
+            ? $"COST {Show(node.SiteCost)} | ROUTE {view.StandalonePrice(id)}"
+            : $"DIFF {Show(node.KnownDifficulty)}";
+        return $"HERE {Show(node.KnownRemainingHere)} | BEYOND {Show(node.KnownRemainingBeyond)} | {cost}" +
             branchText + (string.IsNullOrEmpty(note) ? "" : "\n" + note);
     }
 
@@ -534,6 +557,11 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private string PublicBranches()
     {
         var map = scenario.CurrentScenario;
+        if (map.branches.Count != 0 && SharedRounds)
+        {
+            var view = scenario.View();
+            return string.Join("\n", map.branches.Select(report => BranchLine(view, report)));
+        }
         if (map.branches.Count != 0)
             return string.Join("\n", map.branches.Select(report =>
                 $"{report.branchName}: {scenario.GetBranchEstimate(report)} " +
@@ -546,4 +574,37 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     }
 
     private string Summary() => game.LastDaySummary.Replace("<b>", "").Replace("</b>", "");
+
+    // ----- Six-round planning: one pricing rule, read from the committed public view -----
+
+    private static IEnumerable<string> Targets(IEnumerable<ExpeditionAssignment> plan) =>
+        plan == null ? Enumerable.Empty<string>() : plan.Select(leg => leg.targetNodeId);
+
+    /// <summary>Joint price of a plan in the committed state (drafts never count as reached).</summary>
+    private int PlanCost(IEnumerable<ExpeditionAssignment> plan) => scenario.View().Quote(Targets(plan)).Total;
+
+    /// <summary>Null if the draft fits the balance, otherwise the shortfall message.</summary>
+    private string PlanShortfallText()
+    {
+        int cost = PlanCost(draft), balance = game.LogisticsRemaining;
+        return cost <= balance ? null :
+            $"This plan costs {CLSR.Simulation.RoutePricing.FormatPoints(cost)} but the team has {balance}. Short by {cost - balance}.";
+    }
+
+    /// <summary>Adds or removes one destination in the working draft (no state change in the game).</summary>
+    private void ToggleDestination(string id)
+    {
+        var current = draft.Find(leg => leg.targetNodeId == id);
+        if (current != null)
+        {
+            draft.Remove(current);
+            liteRouteSlots.Remove(id);
+        }
+        else
+        {
+            liteRouteSlots[id] = NextRouteSlot();
+            draft.Add(new ExpeditionAssignment { targetNodeId = id, assignedGroups = 0 });
+        }
+        error = null;
+    }
 }

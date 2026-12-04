@@ -13,6 +13,10 @@ internal static class FrostUiTheme
     internal static readonly Color32 Rescued = new(142, 190, 164, 255);
     internal static readonly Color32 RouteOrange = new(242, 166, 91, 255);
     internal static readonly Color32 RouteGreen = new(114, 216, 165, 255);
+    internal static readonly Color32 RouteBlue = new(118, 178, 242, 255);
+    internal static readonly Color32 RouteViolet = new(190, 152, 238, 255);
+    internal static readonly Color32 RouteRose = new(238, 132, 170, 255);
+    internal static readonly Color32 RouteSand = new(222, 208, 122, 255);
 
     // Native masks for the rescue game; no game art, fonts, or icons from Frostpunk.
     internal static bool ArrowInterior(int x, int y) =>

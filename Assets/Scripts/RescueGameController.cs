@@ -13,6 +13,8 @@ public class RescueGameController : MonoBehaviour
 {
     private const string StartingSummary =
         "Select destinations and assign logistics points.";
+    private const string SharedStartingSummary =
+        "Select destinations on the map. The plan's price updates as you add or remove them.";
 
     [Header("Required Components")]
     [SerializeField]
@@ -231,22 +233,33 @@ public class RescueGameController : MonoBehaviour
     /// Launches today's expeditions (an empty plan simply ends the day),
     /// spends the deployed points and advances to the next day.
     /// </summary>
-    public void ConfirmPlan()
+    public void ConfirmPlan() => Confirm(null);
+
+    /// <summary>
+    /// Confirms the plan set by <see cref="TrySetPlan"/> for <paramref name="expectedRound"/> only.
+    /// Returns false (and changes nothing) if that round has already been resolved, so a repeated
+    /// confirmation can never resolve, charge or grant a second round.
+    /// </summary>
+    public bool ConfirmPlan(int expectedRound) => Confirm(expectedRound);
+
+    private bool Confirm(int? expectedRound)
     {
         if (Sim.HasPendingBranchReports)
-            return;
+            return false;
 
         if (GameOver)
         {
             Debug.LogWarning("The search has already ended.");
-            return;
+            return false;
         }
 
-        DayOutcome outcome = Sim.Submit(ToLegs(plannedAssignments));
+        DayOutcome outcome = Sim.Submit(ToLegs(plannedAssignments), expectedRound);
         if (outcome == null)
         {
-            Debug.LogWarning("Plan rejected: " + Sim.Validate(ToLegs(plannedAssignments)));
-            return;
+            Debug.LogWarning(expectedRound.HasValue && expectedRound.Value != Sim.Day
+                ? "Plan ignored: round " + expectedRound.Value + " has already been dispatched."
+                : "Plan rejected: " + Sim.Validate(ToLegs(plannedAssignments)));
+            return false;
         }
 
         plannedAssignments.Clear();
@@ -256,8 +269,9 @@ public class RescueGameController : MonoBehaviour
             lastDayResults.Add(ExpeditionResult.From(expedition));
 
         scenarioController.SyncSceneFromSimulation();
-        LastDaySummary = BuildDaySummary(outcome, scenarioController.Spec.CumulativeCosts);
-        Debug.Log("Day " + outcome.Day + " result: " + LastDaySummary);
+        bool shared = scenarioController.Spec.SharedPathPricing;
+        LastDaySummary = shared ? BuildRoundSummary(outcome) : BuildDaySummary(outcome, scenarioController.Spec.CumulativeCosts);
+        Debug.Log((shared ? "Round " : "Day ") + outcome.Day + " result: " + LastDaySummary);
 
         if (outcome.GameOver)
         {
@@ -268,6 +282,13 @@ public class RescueGameController : MonoBehaviour
         {
             foreach (string report in outcome.RouteReports)
                 LastDaySummary += "\n<b>Intelligence report:</b> " + report;
+
+            if (outcome.PointsGranted > 0)
+            {
+                LastDaySummary +=
+                    "\nRound " + (outcome.Day + 1) + " opens with +" + outcome.PointsGranted +
+                    (outcome.PointsGranted == 1 ? " point" : " points") + ": balance " + Sim.Pool + ".";
+            }
 
             if (outcome.PointsArrived > 0)
             {
@@ -280,6 +301,7 @@ public class RescueGameController : MonoBehaviour
 
         PrintCurrentState();
         DayResolved?.Invoke(outcome);
+        return true;
     }
 
     public void RestartGame()
@@ -307,7 +329,7 @@ public class RescueGameController : MonoBehaviour
         plannedAssignments.Clear();
         lastDayResults.Clear();
         LastOutcome = null;
-        LastDaySummary = StartingSummary;
+        LastDaySummary = Sim.Scenario.SharedPathPricing ? SharedStartingSummary : StartingSummary;
 
         string briefing = scenarioController.CurrentScenario.briefing;
 
@@ -348,6 +370,39 @@ public class RescueGameController : MonoBehaviour
         return plannedAssignments.Find(
             assignment => assignment.targetNodeId == nodeId
         );
+    }
+
+    /// <summary>
+    /// One joint result for a shared-path round: the charge, then every dispatch with the sites it
+    /// reached first and anyone rescued there. Revisits are reported as free and finding no one new.
+    /// </summary>
+    public static string BuildRoundSummary(DayOutcome outcome)
+    {
+        if (outcome.Expeditions.Count == 0)
+            return "No teams were sent. The balance carries over.";
+
+        var lines = new List<string>
+        {
+            (outcome.Expeditions.Count == 1 ? "1 team" : outcome.Expeditions.Count + " teams") +
+            " dispatched for " + outcome.PointsSpent + (outcome.PointsSpent == 1 ? " point" : " points") +
+            "; balance after dispatch " + outcome.BalanceAfterDispatch + "."
+        };
+        foreach (ExpeditionOutcome result in outcome.Expeditions)
+        {
+            string line = "• " + result.Target + ": ";
+            if (result.Revisit)
+                line += "already reached; no cost, no one new found.";
+            else
+            {
+                line += "reached " + string.Join(", ", result.NewSites) + " (" + result.Points +
+                    (result.Points == 1 ? " point" : " points") + ")";
+                line += result.Rescued > 0
+                    ? ", rescued " + result.Rescued + (result.Rescued == 1 ? " person." : " people.")
+                    : ", no one found.";
+            }
+            lines.Add(line);
+        }
+        return string.Join("\n", lines);
     }
 
     public static string BuildDaySummary(DayOutcome outcome, bool cumulativeCosts = false)
@@ -414,6 +469,12 @@ public class RescueGameController : MonoBehaviour
 
     private void PrintCurrentState()
     {
+        if (Sim.Scenario.SharedPathPricing)
+        {
+            Debug.Log("Round " + CurrentDay + " of " + TotalDays + " | Balance: " + Sim.Pool +
+                (Sim.NextGrant > 0 ? " | Next round: +" + Sim.NextGrant : ""));
+            return;
+        }
         Debug.Log(
             "Day " + CurrentDay +
             " | Logistics left: " + LogisticsRemaining +
