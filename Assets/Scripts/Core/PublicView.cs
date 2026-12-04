@@ -101,6 +101,31 @@ namespace CLSR.Simulation
             return Quote(targets).Total - before;
         }
 
+        /// <summary>
+        /// The plan in map order, each destination with the points it would be charged when the
+        /// round resolves (each new site is paid by the first dispatch, in map order, that crosses
+        /// it). The shares sum to <see cref="Quote"/>. Used for logs and result displays.
+        /// </summary>
+        public List<Leg> PricedPlan(IEnumerable<string> targets)
+        {
+            var ordered = new List<string>();
+            if (targets != null)
+                foreach (string target in targets)
+                    if (Get(target) != null && !ordered.Contains(target)) ordered.Add(target);
+            ordered.Sort((a, b) => Nodes.IndexOf(Get(a)).CompareTo(Nodes.IndexOf(Get(b))));
+            var legs = new List<Leg>();
+            var prefix = new List<string>();
+            int before = 0;
+            foreach (string target in ordered)
+            {
+                prefix.Add(target);
+                int total = Quote(prefix).Total;
+                legs.Add(new Leg(target, total - before));
+                before = total;
+            }
+            return legs;
+        }
+
         /// <summary>Destinations with no trail beyond them, in map order.</summary>
         public bool IsLeaf(string id)
         {
