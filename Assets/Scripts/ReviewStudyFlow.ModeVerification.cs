@@ -1,5 +1,6 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 // Development hooks for the mode verification driver (Tools > CLSR Modes). They call the same
@@ -127,6 +128,93 @@ public sealed partial class ReviewStudyFlow
         SaveLiteDraft(id, current, LiteDraftMax(current));
     }
     public void DevAdvanceBoard() => AdvanceLiteBoard();
+
+    // ----- Six-round acceptance (Cedar Valley): the board's own actions, with timers skipped
+    public bool DevSharedRounds => SharedRounds;
+    public int DevRound => game == null ? 0 : game.CurrentDay;
+    public int DevBalance => game == null ? -1 : game.LogisticsRemaining;
+    public bool DevGameOver => game != null && game.GameOver;
+    public int DevTotalRescued => game == null ? 0 : game.TotalRescued;
+    public string DevError => error;
+    public string[] DevDraft => draft.Select(leg => leg.targetNodeId).ToArray();
+    public int DevDraftCost => PlanCost(draft);
+    public string DevShortfall => PlanShortfallText();
+    public int DevStandalone(string id) => scenario.View().StandalonePrice(id);
+    public int DevMarginal(string id) => scenario.View().MarginalPrice(DraftTargets, id);
+    public string DevAddButtonLabel(string id) => AddLabel(DevMarginal(id));
+    public string DevOutlook(string rootId) => scenario.View().Outlook(rootId).Text;
+    public int? DevEstimate(string rootId) => scenario.View().Get(rootId)?.BranchEstimate;
+    public string DevSummary => Summary();
+    public string DevSupportPayload(string condition) =>
+        ReviewSupportSnapshot.Build(condition, scenario, game, CopyPlan(), new[] {
+            new ReviewSupportSnapshot.Judgment { Plan = CopyPlan() }, new ReviewSupportSnapshot.Judgment { Plan = new List<ExpeditionAssignment>() },
+            new ReviewSupportSnapshot.Judgment { Plan = new List<ExpeditionAssignment>() } }, new HashSet<string>());
+    public string[] DevRouteChips => LiteShownRoutes().Select(r => r.target + "#" + (r.slot + 1)).ToArray();
+
+    /// <summary>Clicks a site on the board and presses its Add / Remove button (the inspector's action).</summary>
+    public void DevToggleDestination(string id)
+    {
+        if (!IsLitePlanning || !scenario.TryGetSceneNode(id, out var node)) return;
+        OpenLiteDraft(node);
+        ToggleDestination(id);
+        CloseLiteDraft();
+    }
+
+    /// <summary>Observe → team board for this round (private turns skipped).</summary>
+    public bool DevOpenRoundBoard()
+    {
+        if (phase != Phase.Observe) return false;
+        DevGoDiscuss();
+        return phase == Phase.Discuss;
+    }
+
+    /// <summary>
+    /// The rest of a round through the normal screens: lock the provisional plan, read the support
+    /// message, reconsider, lock the final plan, private ratings, the joint result, private
+    /// evaluations and, when one is waiting, the report acknowledgment. Returns the next phase.
+    /// </summary>
+    public string DevCompleteRound()
+    {
+        if (phase != Phase.Discuss) return "not-in-discussion";
+        AdvanceLiteBoard();                                    // lock provisional → support message
+        if (phase != Phase.Intervention) return "provisional-rejected:" + error;
+        ContinueAfterIntervention();
+        Go(Phase.FinalPlan);
+        AdvanceLiteBoard();                                    // lock final → private ratings
+        if (phase != Phase.Handoff && phase != Phase.PreOutcome) return "final-rejected:" + error;
+        DevFinishPreOutcomes();                                // last rating confirms the plan once
+        if (phase != Phase.Result) return "dispatch-rejected:" + error;
+        return phase.ToString();
+    }
+
+    /// <summary>Result → next round's Observe (or Reasoning), acknowledging a waiting report.</summary>
+    public string DevAfterResult(bool acknowledgeReport = true)
+    {
+        if (phase != Phase.Result) return phase.ToString();
+        AdvanceLiteBoard();
+        DevFinishPostOutcomes();
+        if (phase == Phase.BranchReport && acknowledgeReport) AcknowledgeBranchReport();
+        return phase.ToString();
+    }
+
+    public string[] DevPendingReports => scenario.PendingBranchReportMessages().ToArray();
+    public void DevAcknowledgeReport() { if (phase == Phase.BranchReport) AcknowledgeBranchReport(); }
+    public IReadOnlyList<string> DevReleasedReports => scenario.ReleasedRouteReports;
+
+    /// <summary>A second confirmation of the round just dispatched (a double click): must change nothing.</summary>
+    public bool DevConfirmRoundAgain(int round) => game.TrySetPlan(new List<ExpeditionAssignment>()) && game.ConfirmPlan(round);
+
+    /// <summary>Reasoning → scenario result → completion.</summary>
+    public string DevFinishRun()
+    {
+        for (int guard = 0; guard < 8 && (phase == Phase.Reasoning || (phase == Phase.Handoff && form == Phase.Reasoning)); guard++)
+        {
+            if (phase == Phase.Handoff) Go(form);
+            else FinishReasoning();
+        }
+        if (phase == Phase.ScenarioResult) FinishScenarioResult();
+        return phase.ToString();
+    }
     public void DevContinueIntervention() { if (phase == Phase.Intervention) ContinueAfterIntervention(); }
     public void DevToFinalPlan() { if (phase == Phase.Reconsider) Go(Phase.FinalPlan); }
     public void DevFinishPreOutcomes()

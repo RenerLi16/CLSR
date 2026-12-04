@@ -118,8 +118,8 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         Check(stacked && inside, "three vertically stacked buttons inside the window " + Screen.width + "x" + Screen.height);
         Check(FindAnyObjectByType<RescueGameController>() == null && FindAnyObjectByType<TelescopeLookout>() == null &&
               FindAnyObjectByType<ReviewStudyFlow>() == null, "no rescue map, telescope, HUD or study form in the start scene");
-        Check(Application.CanStreamedLevelBeLoaded(GameModes.CedarScene) && Application.CanStreamedLevelBeLoaded(GameModes.BlackridgeScene) &&
-              Application.CanStreamedLevelBeLoaded("PrototypeMap"), "Cedar, Blackridge and practice scenes are loadable");
+        Check(Application.CanStreamedLevelBeLoaded(GameModes.CedarScene) && Application.CanStreamedLevelBeLoaded("PrototypeMap"),
+            "Cedar and practice scenes are loadable");
         yield return Shot("01-menu");
 
         // ---------------------------------------------------------------- alternative mode
@@ -271,29 +271,30 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         ScenarioController cedar = FindAnyObjectByType<ScenarioController>();
         Check(standard != null && CedarV16Flow.Active == null, "standard review flow attached, v16 flow absent");
         Check(standard != null && standard.DevPhase == "Setup", "existing setup screen");
-        Check(cedar.Spec.TotalPoints == 10 && cedar.Spec.Reports.Count == 1 && cedar.Simulation.Pool == 10,
-            "standard Cedar resources restored: pool 10, day-1 intelligence update present");
+        Check(cedar.Spec.SharedPathPricing && cedar.Spec.TotalDays == 6 && cedar.Simulation.Pool == 4 && cedar.Spec.Reports.Count == 2,
+            "six-round Cedar rules after the v16 run: 6 rounds, 4 points, two separate reports");
+        Check(FindObjectsByType<StorageCampMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None).All(m => !m.enabled) &&
+              cedar.View().Get("N3").AvailableCacheReward == null && cedar.Spec.Get("N3").CacheReward == 0,
+            "N3 is a plain site: no reward, badge or storage tag");
         yield return Shot("06-one-scene-setup");
         standard.DevStartPractice(2);
         yield return Until(() => SceneManager.GetActiveScene().name == "PrototypeMap" && ReviewStudyFlow.ActiveFlow != null &&
                                  ReviewStudyFlow.ActiveFlow.DevPhase == "Practice");
         Check(ReviewStudyFlow.DevOrder.SequenceEqual(new[] { "CedarValley" }) && ReviewStudyFlow.DevSessionMode == "one_scene_game",
             "session scenario list is Cedar Valley only");
+        Check(!ReviewStudyFlow.ActiveFlow.DevSharedRounds && ReviewStudyFlow.ActiveFlow.DevFreeAllocationMax > 0,
+            "practice keeps its own point-allocation rules");
         Check(ReviewStudyFlow.ActiveFlow.DevRunPractice(), "existing practice dispatch runs");
         ReviewStudyFlow.ActiveFlow.DevStartScenario();
         yield return Until(() => SceneManager.GetActiveScene().name == GameModes.CedarScene && ReviewStudyFlow.ActiveFlow != null &&
                                  ReviewStudyFlow.ActiveFlow.DevPhase == "Observe");
         standard = ReviewStudyFlow.ActiveFlow;
         Note("header: " + standard.DevProgressText);
-        Check(standard.DevProgressText.Contains("scored scenario") && !standard.DevProgressText.Contains("of 2"), "no \"of 2\" text");
+        Check(standard.DevProgressText.Contains("round 1 of 6") && !standard.DevProgressText.Contains("of 2"), "round 1 of 6 in the header");
         Check(standard.DevUsesTelescope, "normal telescope flow in Cedar");
-        Check(FindAnyObjectByType<RescueGameController>().LogisticsRemaining == 10, "original 10 LP pool");
+        Check(standard.DevBalance == 4, "round 1 opens with 4 points");
         yield return Shot("07-one-scene-cedar");
-        int free = standard.DevOpenDiscussBoard();
-        Check(free == 5, "free allocation available on the standard board (" + free + " LP assignable today)");
-        yield return null;
-        yield return Shot("08-one-scene-free-allocation");
-        Check(standard.DevFinishScenario(SimplePlans()), "three daily dispatches resolve with daily progression");
+        Check(standard.DevFinishScenario(SimplePlans(6)), "six rounds resolve with round progression");
         Check(standard.DevScenarioResultAction == "Finish walkthrough", "scenario result offers only \"" + standard.DevScenarioResultAction + "\"");
         standard.DevContinueAfterScenario();
         yield return null;
@@ -302,32 +303,15 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         yield return Shot("09-one-scene-complete");
         yield return ToMenu();
 
-        // ---------------------------------------------------------------- Full Game
-        report.AppendLine("== Full Game");
-        loaded.Clear();
-        yield return Launch(0);
-        standard = ReviewStudyFlow.ActiveFlow;
-        standard.DevStartPractice(3);
-        yield return Until(() => SceneManager.GetActiveScene().name == "PrototypeMap" && ReviewStudyFlow.ActiveFlow?.DevPhase == "Practice");
-        string[] order = ReviewStudyFlow.DevOrder;
-        Note("scenario order: " + string.Join(",", order));
-        Check(order.Length == 2 && order.Contains("CedarValley") && order.Contains("BlackridgeStorm"), "both scored scenarios in the session");
-        ReviewStudyFlow.ActiveFlow.DevRunPractice();
-        ReviewStudyFlow.ActiveFlow.DevStartScenario();
-        for (int i = 0; i < 2; i++)
-        {
-            string expected = order[i];
-            yield return Until(() => SceneManager.GetActiveScene().name == expected && ReviewStudyFlow.ActiveFlow?.DevPhase == "Observe");
-            standard = ReviewStudyFlow.ActiveFlow;
-            Note("header: " + standard.DevProgressText);
-            Check(standard != null && standard.DevProgressText.Contains("scenario " + (i + 1) + " of 2"), expected + " reached as scenario " + (i + 1) + " of 2");
-            if (i == 0) yield return Shot("10-full-game-first-scenario");
-            Check(standard.DevFinishScenario(SimplePlans()), expected + " plays its three days");
-            Check(standard.DevScenarioResultAction == (i == 0 ? "Start the next scenario" : "Finish walkthrough"), "result button: " + standard.DevScenarioResultAction);
-            standard.DevContinueAfterScenario();
-        }
-        yield return null;
-        Check(ReviewStudyFlow.ActiveFlow?.DevPhase == "Complete", "Full Game completes after both scenarios");
+        // ---------------------------------------------------------------- Full Game: the six-round acceptance cases
+        report.AppendLine("== Full Game (normal participant start): six-round Cedar Valley");
+        yield return SixRoundAcceptance(index: 0, label: "first run");
+        yield return ToMenu();
+        report.AppendLine("== Full Game again: a fresh run resets balance, visits and reports (banking, three dispatches)");
+        yield return SixRoundAcceptance(index: 0, label: "second run");
+        yield return ToMenu();
+        report.AppendLine("== Full Game, third run: save every round");
+        yield return SixRoundAcceptance(index: 0, label: "third run");
         yield return ToMenu();
         yield return Shot("11-menu-again");
 
@@ -341,15 +325,175 @@ public sealed class ModeVerificationDriver : MonoBehaviour
 #endif
     }
 
+    // ------------------------------------------------------------------ six-round acceptance
+    private ReviewStudyFlow Flow => ReviewStudyFlow.ActiveFlow;
+
+    private IEnumerator SixRoundAcceptance(int index, string label)
+    {
+        loaded.Clear();
+        yield return Launch(index);
+        Check(CedarV16Flow.Active == null, label + ": the free-form game, no prepared-plan screen");
+        Flow.DevStartPractice(3);
+        yield return Until(() => SceneManager.GetActiveScene().name == "PrototypeMap" && Flow?.DevPhase == "Practice");
+        Check(ReviewStudyFlow.DevOrder.SequenceEqual(new[] { GameModes.CedarScene }), label + ": Cedar Valley is the only scored map");
+        Flow.DevRunPractice();
+        Flow.DevStartScenario();
+        yield return Until(() => SceneManager.GetActiveScene().name == GameModes.CedarScene && Flow?.DevPhase == "Observe");
+        yield return null;
+        Check(Flow.DevSharedRounds && Flow.DevRound == 1 && Flow.DevBalance == 4, label + ": practice leads into Cedar round 1 with 4 points");
+        Check(Flow.DevEstimate("R1") == 6 && Flow.DevEstimate("C1") == 1 && Flow.DevReleasedReports.Count == 0,
+            label + ": fresh public estimates and no released reports");
+        Check(Flow.DevOutlook("W1") == "2 destinations left · average 3.5 points.", label + ": fresh West Woods outlook (" + Flow.DevOutlook("W1") + ")");
+        Check(Flow.DevStandalone("W3") == 3 && Flow.DevStandalone("W4") == 4, label + ": no previously reached sites");
+
+        if (label == "first run") yield return EditsRevisitsAndReports();
+        else if (label == "second run") yield return BankingAndSavings();
+        else yield return SaveEveryRound();
+
+        Check(!loaded.Contains(GameModes.BlackridgeScene), label + ": Blackridge never loaded (" + string.Join(",", loaded) + ")");
+    }
+
+    private IEnumerator PlayRound(string[] targets, string shot = null)
+    {
+        Check(Flow.DevOpenRoundBoard(), "round " + Flow.DevRound + ": team board opens");
+        foreach (string id in targets) Flow.DevToggleDestination(id);
+        yield return null;
+        if (shot != null) yield return Shot(shot);
+        int rescued = Flow.DevTotalRescued;
+        string after = Flow.DevCompleteRound();
+        Check(after == "Result", "round plan " + string.Join("+", targets) + " dispatched (" + after + ")");
+        Check(Flow.DevTotalRescued >= rescued, "rescues appear only in the joint result");
+    }
+
+    private IEnumerator EditsRevisitsAndReports()
+    {
+        // Over-budget edit, both selection orders, nothing resolved while editing.
+        foreach (bool reversed in new[] { false, true })
+        {
+            Check(Flow.DevOpenRoundBoard() || Flow.DevPhase == "Discuss", "round 1 board");
+            string first = reversed ? "W4" : "W3", second = reversed ? "W3" : "W4";
+            Flow.DevToggleDestination(first);
+            if (!reversed) Check(Flow.DevAddButtonLabel("W4") == "Add for 2 points", "with W3 drafted, W4 shows \"" + Flow.DevAddButtonLabel("W4") + "\"");
+            else Check(Flow.DevAddButtonLabel("W3") == "Add for 1 point", "with W4 drafted, W3 shows \"" + Flow.DevAddButtonLabel("W3") + "\"");
+            Flow.DevToggleDestination(second);
+            Check(Flow.DevDraftCost == 5 && (Flow.DevShortfall ?? "").Contains("Short by 1"), "draft W3+W4 totals 5 with a 1-point shortfall (" + Flow.DevShortfall + ")");
+            yield return null;
+            if (!reversed) yield return Shot("12-six-round-over-budget");
+            Flow.DevAdvanceBoard();
+            Check(Flow.DevPhase == "Discuss" && Flow.DevTotalRescued == 0 && Flow.DevBalance == 4 && Flow.DevRound == 1,
+                "over-budget plan stays editable: nothing spent, rescued or advanced");
+            Flow.DevToggleDestination("W3");
+            Check(Flow.DevDraft.SequenceEqual(new[] { "W4" }) && Flow.DevDraftCost == 4 && Flow.DevStandalone("W3") == 3,
+                "removing W3 leaves W4 for 4 and the map unexplored");
+            if (!reversed) Flow.DevToggleDestination("W4");
+        }
+        string done = Flow.DevCompleteRound();
+        Check(done == "Result", "round 1: W4 committed (" + done + ")");
+        yield return null;
+        yield return Shot("13-six-round-result");
+        Check(Flow.DevConfirmRoundAgain(1) == false && Flow.DevRound == 2, "a second confirmation cannot advance another round");
+        Note("round 1 result: " + Flow.DevSummary.Replace("\n", " / "));
+        Check(Flow.DevStandalone("W3") == 1 && Flow.DevBalance == 2, "after W4: W3 costs 1; round 2 opens with 0 + 2");
+        Flow.DevAfterResult(acknowledgeReport: false);
+        Check(Flow.DevPhase == "BranchReport" && Flow.DevPendingReports.Length == 1 && Flow.DevPendingReports[0].Contains("River Road: 6 → 4") &&
+              !Flow.DevPendingReports[0].Contains("Cliff"), "after round 1: River Road correction only (" + string.Join(" | ", Flow.DevPendingReports) + ")");
+        yield return Shot("14-six-round-report-1");
+        Flow.DevAcknowledgeReport();
+        Check(Flow.DevEstimate("R1") == 4 && Flow.DevEstimate("C1") == 1, "round 2 board: River Road 4, Cliff Pass still 1");
+        Check(Flow.DevSupportPayload("direct_recommendation").Contains("\"id\":\"C1\",\"parent\":\"Camp\"") &&
+              CliffEstimateInPayload(Flow.DevSupportPayload("direct_recommendation")) == 1, "round 2 support still sees Cliff Pass at 1");
+
+        // Revisit: zero spend, zero new rescues.
+        int rescued = Flow.DevTotalRescued, balance = Flow.DevBalance;
+        yield return PlayRound(new[] { "W4" });
+        Check(Flow.DevTotalRescued == rescued && Flow.DevBalance == balance + 2, "revisiting W4 spends 0 and rescues no one new");
+        Flow.DevAfterResult();
+
+        yield return PlayRound(new[] { "W3" });
+        Flow.DevAfterResult(acknowledgeReport: false);
+        Check(Flow.DevPhase == "BranchReport" && Flow.DevPendingReports.Length == 1 && Flow.DevPendingReports[0].Contains("Cliff Pass: 1 → 7"),
+            "after round 3: Cliff Pass correction");
+        Flow.DevAcknowledgeReport();
+        Check(Flow.DevOutlook("W1") == "All destinations reached.", "West Woods: all destinations reached");
+        Check(Flow.DevEstimate("C1") == 7 && CliffEstimateInPayload(Flow.DevSupportPayload("constructive_dissent")) == 7,
+            "round 4 board and support see Cliff Pass at 7");
+
+        // Overlapping routes in one joint result.
+        Check(Flow.DevRound == 4 && Flow.DevBalance == 5, "round 4 balance 5 (" + Flow.DevBalance + ")");
+        yield return PlayRound(new[] { "R3", "R4" }, "15-six-round-overlap-draft");
+        Note("round 4 result: " + Flow.DevSummary.Replace("\n", " / "));
+        Check(Flow.DevBalance == 1 + 2, "R3 + R4 share R1-R2 and cost 4 together");
+        Check(Flow.DevRouteChips.Length == 2, "result map shows both routes (" + string.Join(",", Flow.DevRouteChips) + ")");
+        Flow.DevAfterResult();
+        yield return PlayRound(new string[0]);
+        Flow.DevAfterResult();
+        yield return PlayRound(new string[0]);
+        Check(Flow.DevGameOver && Flow.DevBalance == 5, "round 6 ends the run with no seventh grant (balance " + Flow.DevBalance + ")");
+        Flow.DevAfterResult();
+        Check(Flow.DevFinishRun() == "Complete", "six round results lead to completion");
+    }
+
+    private IEnumerator BankingAndSavings()
+    {
+        yield return PlayRound(new string[0]);
+        Flow.DevAfterResult();
+        Check(Flow.DevRound == 2 && Flow.DevBalance == 6, "skipping round 1: round 2 opens with 6");
+        Check(Flow.DevOpenRoundBoard(), "round 2 board");
+        foreach (string id in new[] { "W3", "W4", "N1" }) Flow.DevToggleDestination(id);
+        Check(Flow.DevDraftCost == 6 && Flow.DevShortfall == null, "W3 + W4 + N1 together cost exactly 6");
+        Check(Flow.DevRouteChips.Distinct().Count() == 3, "three distinct routes on the map (" + string.Join(",", Flow.DevRouteChips) + ")");
+        yield return null;
+        yield return Shot("16-six-round-three-dispatches");
+        Check(Flow.DevCompleteRound() == "Result", "three dispatches confirmed together");
+        Note("round 2 result: " + Flow.DevSummary.Replace("\n", " / "));
+        Check(Flow.DevTotalRescued == 5 && Flow.DevBalance == 2, "all three resolve (5 rescued); round 3 starts with 2");
+        Flow.DevAfterResult();
+        int[] opening = { 2, 4, 6, 8 };
+        for (int round = 3; round <= 6; round++)
+        {
+            Check(Flow.DevRound == round && Flow.DevBalance == opening[round - 3], "round " + round + " opens with " + Flow.DevBalance);
+            yield return PlayRound(new string[0]);
+            Flow.DevAfterResult();
+        }
+        Check(Flow.DevGameOver && Flow.DevBalance == 8 && Flow.DevReleasedReports.Count == 2, "saved points kept to the end; each report once");
+        Check(Flow.DevFinishRun() == "Complete", "run completes");
+    }
+
+    private IEnumerator SaveEveryRound()
+    {
+        int[] opening = { 4, 6, 8, 10, 12, 14 };
+        for (int round = 1; round <= 6; round++)
+        {
+            Check(Flow.DevRound == round && Flow.DevBalance == opening[round - 1], "saving: round " + round + " opens with " + Flow.DevBalance);
+            Check(Flow.DevEstimate("C1") == (round >= 4 ? 7 : 1) && Flow.DevEstimate("R1") == (round >= 2 ? 4 : 6),
+                "saving: public estimates on schedule in round " + round);
+            yield return PlayRound(new string[0]);
+            Flow.DevAfterResult();
+        }
+        Check(Flow.DevGameOver && Flow.DevBalance == 14 && Flow.DevTotalRescued == 0 && Flow.DevReleasedReports.Count == 2,
+            "saving every round ends with 14 points, two reports and no seventh grant");
+        Check(Flow.DevFinishRun() == "Complete", "run completes");
+    }
+
+    private static int CliffEstimateInPayload(string payload)
+    {
+        int at = payload.IndexOf("\"id\":\"C1\"", StringComparison.Ordinal);
+        int key = payload.IndexOf("\"branch_estimate\":", at, StringComparison.Ordinal);
+        if (at < 0 || key < 0) return -1;
+        int start = key + "\"branch_estimate\":".Length, end = start;
+        while (end < payload.Length && char.IsDigit(payload[end])) end++;
+        return int.TryParse(payload.Substring(start, end - start), out int value) ? value : -1;
+    }
+
     private static CedarV16Flow.SelfTestVote V(string tag, bool scout, int confidence = 60) =>
         new CedarV16Flow.SelfTestVote(tag, scout, confidence);
 
-    private static List<List<ExpeditionAssignment>> SimplePlans()
+    private static List<List<ExpeditionAssignment>> SimplePlans(int rounds = 3)
     {
         var scenario = FindAnyObjectByType<ScenarioController>();
         string root = scenario.CurrentScenario.nodes.First(n => n.parentNodeId == "Camp").nodeId;
         var plans = new List<List<ExpeditionAssignment>>();
-        for (int day = 0; day < 3; day++)
+        for (int day = 0; day < rounds; day++)
             plans.Add(new List<ExpeditionAssignment> { new ExpeditionAssignment { targetNodeId = root, assignedGroups = 1 } });
         return plans;
     }
