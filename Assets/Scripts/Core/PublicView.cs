@@ -41,6 +41,9 @@ namespace CLSR.Simulation
         public int? InitialBranchReport;
         /// <summary>First-level nodes only: survivors already rescued in this branch.</summary>
         public int RescuedInBranch;
+        /// <summary>Shared-path rounds: authored cost of this site (public route information); null on legacy maps.</summary>
+        public int? SiteCost;
+        public bool IsReached => Discovery == NodeDiscovery.Reached;
     }
 
     /// <summary>
@@ -58,6 +61,12 @@ namespace CLSR.Simulation
         public int DailyCap;
         public int MaxExpeditions;
         public bool CumulativeCosts;
+        /// <summary>Shared-path rounds: joint destination pricing, round grants, no cap or point allocation.</summary>
+        public bool SharedPathPricing;
+        /// <summary>Shared-path rounds: the grant schedule (round 1 first). Empty on legacy maps.</summary>
+        public readonly List<int> RoundGrants = new List<int>();
+        /// <summary>Shared-path rounds: the grant that opens the next round, 0 in the last round.</summary>
+        public int NextGrant;
         public int PendingPoints;
         public int PointsGranted;
         public int TotalRescued;
@@ -68,7 +77,60 @@ namespace CLSR.Simulation
         public readonly List<PublicNode> Nodes = new List<PublicNode>();
         public readonly List<string> ReleasedReports = new List<string>();
 
-        public int TodayBudget => GameOver ? 0 : System.Math.Min(DailyCap, Pool);
+        public int TodayBudget => GameOver ? 0 : SharedPathPricing ? Pool : System.Math.Min(DailyCap, Pool);
+
+        // ----- Shared-path quotes. Committed visits only: a draft never counts as reached. -----
+
+        private string ParentOf(string id) => Get(id)?.ParentId;
+        private int CostOf(string id) => Get(id)?.SiteCost ?? 0;
+        private bool Paid(string id) => Get(id)?.IsReached ?? false;
+
+        /// <summary>Price of the whole plan: each unpaid site on the selected paths, once.</summary>
+        public RouteQuote Quote(IEnumerable<string> targets) => RoutePricing.Quote(targets, ParentOf, CostOf, Paid);
+
+        /// <summary>What this destination costs by itself (0 once it has been reached).</summary>
+        public int StandalonePrice(string id) => Quote(new[] { id }).Total;
+
+        /// <summary>The increase over the current draft if <paramref name="id"/> were added (0 if it is already in it).</summary>
+        public int MarginalPrice(IEnumerable<string> draft, string id)
+        {
+            var targets = new List<string>();
+            if (draft != null) targets.AddRange(draft);
+            int before = Quote(targets).Total;
+            if (!targets.Contains(id)) targets.Add(id);
+            return Quote(targets).Total - before;
+        }
+
+        /// <summary>Destinations with no trail beyond them, in map order.</summary>
+        public bool IsLeaf(string id)
+        {
+            if (Get(id) == null) return false;
+            foreach (PublicNode node in Nodes)
+                if (node.ParentId == id) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Remaining leaves of a first-level branch and the equal-weight average of their
+        /// standalone remaining prices. Shared trail counts in each leaf's own price.
+        /// </summary>
+        public BranchOutlook Outlook(string rootId)
+        {
+            var outlook = new BranchOutlook { RootId = rootId };
+            int sum = 0;
+            foreach (PublicNode node in Nodes)
+            {
+                if (!IsLeaf(node.Id)) continue;
+                List<PublicNode> path = PathFromCamp(node.Id);
+                if (path.Count == 0 || path[0].Id != rootId) continue;
+                outlook.LeavesTotal++;
+                if (node.IsReached) continue;
+                outlook.LeavesLeft++;
+                sum += StandalonePrice(node.Id);
+            }
+            outlook.AveragePrice = outlook.LeavesLeft == 0 ? 0 : (double)sum / outlook.LeavesLeft;
+            return outlook;
+        }
 
         public PublicNode Get(string id) => id != null && byId.TryGetValue(id, out PublicNode node) ? node : null;
 
@@ -109,6 +171,8 @@ namespace CLSR.Simulation
                 DailyCap = spec.DailyCap,
                 MaxExpeditions = spec.MaxExpeditions,
                 CumulativeCosts = spec.CumulativeCosts,
+                SharedPathPricing = spec.SharedPathPricing,
+                NextGrant = sim.NextGrant,
                 PendingPoints = sim.PendingPoints,
                 PointsGranted = sim.PointsGranted,
                 TotalRescued = sim.TotalRescued,
@@ -117,6 +181,7 @@ namespace CLSR.Simulation
                 FinalTotalSurvivors = sim.GameOver ? spec.TotalSurvivors : (int?)null,
             };
             view.ReleasedReports.AddRange(sim.ReleasedReports);
+            view.RoundGrants.AddRange(spec.RoundGrants);
 
             foreach (NodeSpec def in spec.Nodes)
             {
@@ -133,7 +198,8 @@ namespace CLSR.Simulation
                     Discovery = passed ? NodeDiscovery.Reached :
                         sim.IsExplored(id) ? NodeDiscovery.Blocked : NodeDiscovery.Unexplored,
                     SurvivorsRescuedHere = sim.IsRescued(id),
-                    KnownDifficulty = sim.IsExplored(id) ? sim.CurrentDifficulty(id) : (int?)null,
+                    KnownDifficulty = sim.PublicSiteCost(id),
+                    SiteCost = spec.SharedPathPricing ? sim.CurrentDifficulty(id) : (int?)null,
                     KnownRemainingHere = passed ? sim.RemainingHere(id) : (int?)null,
                     KnownRemainingBeyond = passed ? sim.RemainingBeyond(id) : (int?)null,
                     KnownBranchRemaining = parentPassed || (firstLevel && spec.ExactRootTotalsPublic)

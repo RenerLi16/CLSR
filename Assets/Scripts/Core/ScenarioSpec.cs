@@ -89,9 +89,11 @@ namespace CLSR.Simulation
 
         public ScenarioSpec(string name, int totalDays, int totalPoints, int dailyCap, int maxExpeditions,
             string briefing, IReadOnlyList<NodeSpec> nodes, IReadOnlyList<BranchReportSpec> branches,
-            IReadOnlyList<IntelReportSpec> reports, bool cumulativeCosts = false)
+            IReadOnlyList<IntelReportSpec> reports, bool cumulativeCosts = false,
+            IReadOnlyList<int> roundGrants = null)
         {
             Name = name ?? "";
+            RoundGrants = roundGrants ?? Array.Empty<int>();
             CumulativeCosts = cumulativeCosts;
             TotalDays = totalDays;
             TotalPoints = totalPoints;
@@ -117,6 +119,17 @@ namespace CLSR.Simulation
         }
 
         public string Name { get; }
+        /// <summary>
+        /// Points granted at the start of each round (round 1 first). Empty on the legacy maps,
+        /// where the pool, daily cap and per-expedition point allocation apply instead.
+        /// </summary>
+        public IReadOnlyList<int> RoundGrants { get; }
+        /// <summary>
+        /// Shared-path rules (the six-round Cedar Valley run): a plan is a set of destinations,
+        /// each site costs its authored points the first time any team reaches it, a joint plan
+        /// pays every newly reached site once, and the round grants are the only source of points.
+        /// </summary>
+        public bool SharedPathPricing => RoundGrants.Count > 0;
         public int TotalDays { get; }
         public int TotalPoints { get; }
         public bool CumulativeCosts { get; }
@@ -135,6 +148,44 @@ namespace CLSR.Simulation
         public bool ExactRootTotalsPublic => Branches.Count == 0;
 
         public bool Contains(string id) => id != null && byId.ContainsKey(id);
+
+        /// <summary>A destination with no further trail beyond it.</summary>
+        public bool IsLeaf(string id) => Contains(id) && id != CampId && ChildrenOf(id).Count == 0;
+
+        /// <summary>Leaves of the branch rooted at <paramref name="rootId"/>, in authored order.</summary>
+        public List<string> LeavesOf(string rootId)
+        {
+            var leaves = new List<string>();
+            foreach (NodeSpec node in Nodes)
+            {
+                if (!IsLeaf(node.Id)) continue;
+                List<NodeSpec> path = PathFromCamp(node.Id);
+                if (path.Count > 0 && path[0].Id == rootId) leaves.Add(node.Id);
+            }
+            return leaves;
+        }
+
+        /// <summary>
+        /// The same terrain under shared-path round rules: same nodes, site costs and survivor
+        /// placements, no storage rewards, and the given round grants, public branch text and
+        /// reports. The authored legacy specification is not changed.
+        /// </summary>
+        public ScenarioSpec WithSharedRounds(IReadOnlyList<int> roundGrants, string briefing,
+            IReadOnlyList<BranchReportSpec> branches, IReadOnlyList<IntelReportSpec> reports)
+        {
+            if (roundGrants == null || roundGrants.Count == 0)
+                throw new ArgumentException("Shared-path rounds need at least one round grant.", nameof(roundGrants));
+            var nodes = new List<NodeSpec>();
+            foreach (NodeSpec node in Nodes)
+                nodes.Add(new NodeSpec(node.Id, node.ParentId, node.Depth, node.Difficulty, node.Survivors, 0));
+            int total = 0;
+            foreach (int grant in roundGrants) total += grant;
+            // DailyCap and MaxExpeditions do not apply under shared pricing; they are set to
+            // values that can never bind so legacy readers see no artificial limit.
+            return new ScenarioSpec(Name, roundGrants.Count, roundGrants[0], Math.Max(1, total),
+                Math.Max(1, Nodes.Count), briefing ?? Briefing, nodes, branches ?? Branches, reports ?? Reports,
+                CumulativeCosts, roundGrants);
+        }
 
         public NodeSpec Get(string id) => id != null && byId.TryGetValue(id, out NodeSpec node) ? node : null;
 
@@ -183,6 +234,15 @@ namespace CLSR.Simulation
             if (DailyCap < 1 || MaxExpeditions < 1)
                 errors.Add("Scenario must allow at least one logistics point and one expedition per day.");
             if (TotalPoints < 0) errors.Add("Scenario logistics pool cannot be negative.");
+            if (SharedPathPricing)
+            {
+                if (RoundGrants.Count != TotalDays) errors.Add("Shared-path rounds need one grant per round.");
+                foreach (int grant in RoundGrants)
+                    if (grant < 0) errors.Add("Round grants cannot be negative.");
+                foreach (NodeSpec node in Nodes)
+                    if (node.CacheReward > 0)
+                        errors.Add("Node " + node.Id + " has a storage reward; round grants are the only source of points.");
+            }
 
             var seen = new HashSet<string>();
             foreach (NodeSpec node in Nodes)

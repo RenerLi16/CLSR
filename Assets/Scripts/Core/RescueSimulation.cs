@@ -29,6 +29,8 @@ namespace CLSR.Simulation
         UnknownTarget,
         OverDailyCap,
         OverPool,
+        /// <summary>The plan was confirmed for a round that has already been resolved.</summary>
+        StaleRound,
     }
 
     public sealed class ExpeditionOutcome
@@ -46,6 +48,10 @@ namespace CLSR.Simulation
         public readonly List<string> Reached = new List<string>();
         public readonly List<string> RescuedAt = new List<string>();
         public readonly List<string> Caches = new List<string>();
+        /// <summary>Shared-path rounds: sites this dispatch reached for the first time (and paid for).</summary>
+        public readonly List<string> NewSites = new List<string>();
+        /// <summary>Shared-path rounds: the dispatch only crossed ground already reached.</summary>
+        public bool Revisit => ReachedTarget && NewSites.Count == 0;
     }
 
     public sealed class DayOutcome
@@ -58,6 +64,12 @@ namespace CLSR.Simulation
         public readonly List<string> RouteReports = new List<string>();
         public bool BranchReportsPending;
         public bool GameOver;
+        /// <summary>Shared-path rounds: points granted at the start of the next round (0 after the last round).</summary>
+        public int PointsGranted;
+        /// <summary>Shared-path rounds: balance after paying this round's plan, before the next grant.</summary>
+        public int BalanceAfterDispatch;
+        /// <summary>Shared-path rounds: every site reached for the first time this round, each once.</summary>
+        public readonly List<string> NewSites = new List<string>();
     }
 
     /// <summary>
@@ -97,7 +109,10 @@ namespace CLSR.Simulation
         public bool HasPendingBranchReports => pendingBranchReports.Count > 0;
         public IReadOnlyList<string> ReleasedReports => releasedReports;
         public IReadOnlyList<DayOutcome> History => history;
-        public int TodayBudget => GameOver ? 0 : Math.Min(Scenario.DailyCap, Pool);
+        public int TodayBudget => GameOver ? 0 : Scenario.SharedPathPricing ? Pool : Math.Min(Scenario.DailyCap, Pool);
+        /// <summary>Shared-path rounds: the grant that opens the next round, or 0 in the last round.</summary>
+        public int NextGrant => Scenario.SharedPathPricing && !GameOver && Day < Scenario.RoundGrants.Count
+            ? Scenario.RoundGrants[Day] : 0;
 
         public void Reset()
         {
@@ -114,7 +129,9 @@ namespace CLSR.Simulation
             foreach (NodeSpec node in Scenario.Nodes)
                 difficulty[node.Id] = node.Difficulty;
             Day = 1;
-            Pool = Scenario.TotalPoints;
+            // Shared-path rounds: the first grant opens round 1; each later grant is paid once, when
+            // the previous round resolves. Nothing else adds points.
+            Pool = Scenario.SharedPathPricing ? Scenario.RoundGrants[0] : Scenario.TotalPoints;
             PointsGranted = Pool;
             PendingPoints = 0;
             TotalRescued = 0;
@@ -162,11 +179,40 @@ namespace CLSR.Simulation
 
         // ----- Actions -----
 
+        /// <summary>
+        /// Shared-path price of a set of destinations in the committed state: every unpaid site on
+        /// the selected paths, each once. Drafts, selections and sightings never change it.
+        /// </summary>
+        public RouteQuote Quote(IEnumerable<string> targets) =>
+            RoutePricing.Quote(targets, ParentOf, CurrentDifficulty, IsReached);
+
+        private string ParentOf(string id)
+        {
+            NodeSpec node = Scenario.Get(id);
+            return node == null || node.Id == ScenarioSpec.CampId ? null : node.ParentId;
+        }
+
+        private static List<string> Targets(IReadOnlyList<Leg> plan)
+        {
+            var targets = new List<string>();
+            if (plan != null) foreach (Leg leg in plan) targets.Add(leg.Target);
+            return targets;
+        }
+
         public PlanError Validate(IReadOnlyList<Leg> plan)
         {
             if (GameOver) return PlanError.GameOver;
             if (HasPendingBranchReports) return PlanError.PendingBranchReports;
             if (plan == null) return PlanError.None;
+            if (Scenario.SharedPathPricing)
+            {
+                // Any number of distinct destinations; leg points are not used. The whole plan
+                // costs its joint quote, which must fit the current balance.
+                RouteQuote quote = Quote(Targets(plan));
+                if (quote.InvalidTarget != null) return PlanError.UnknownTarget;
+                if (quote.DuplicateTarget != null) return PlanError.DuplicateTarget;
+                return quote.Total > Pool ? PlanError.OverPool : PlanError.None;
+            }
             if (plan.Count > Scenario.MaxExpeditions) return PlanError.TooManyExpeditions;
             int spent = 0;
             var targets = new HashSet<string>();
@@ -189,21 +235,33 @@ namespace CLSR.Simulation
         /// Resolves the whole day at once. An empty plan ends the day. Returns
         /// null (and changes nothing) for an illegal plan.
         /// </summary>
-        public DayOutcome Submit(IReadOnlyList<Leg> plan)
+        public DayOutcome Submit(IReadOnlyList<Leg> plan) => Submit(plan, null);
+
+        /// <summary>
+        /// As <see cref="Submit(IReadOnlyList{Leg})"/>. When <paramref name="expectedRound"/> is
+        /// given, the plan is only accepted for that round, so a repeated confirmation of the same
+        /// plan (a double click, a re-entered screen) can never resolve or grant a second round.
+        /// </summary>
+        public DayOutcome Submit(IReadOnlyList<Leg> plan, int? expectedRound)
         {
+            if (expectedRound.HasValue && expectedRound.Value != Day) return null;
             if (Validate(plan) != PlanError.None) return null;
             plan = plan ?? Array.Empty<Leg>();
 
             var outcome = new DayOutcome { Day = Day };
-            foreach (Leg leg in plan) outcome.PointsSpent += leg.Points;
-            Pool -= outcome.PointsSpent;
-
-            // Every expedition travels against the thresholds in force today.
-            foreach (Leg leg in plan)
+            if (Scenario.SharedPathPricing) ResolveShared(plan, outcome);
+            else
             {
-                ExpeditionOutcome expedition = Resolve(leg);
-                outcome.Expeditions.Add(expedition);
-                outcome.Rescued += expedition.Rescued;
+                foreach (Leg leg in plan) outcome.PointsSpent += leg.Points;
+                Pool -= outcome.PointsSpent;
+
+                // Every expedition travels against the thresholds in force today.
+                foreach (Leg leg in plan)
+                {
+                    ExpeditionOutcome expedition = Resolve(leg);
+                    outcome.Expeditions.Add(expedition);
+                    outcome.Rescued += expedition.Rescued;
+                }
             }
 
             history.Add(outcome);
@@ -216,6 +274,14 @@ namespace CLSR.Simulation
 
             int finished = Day;
             Day++;
+            if (Scenario.SharedPathPricing)
+            {
+                // The grant that opens the new round, paid exactly once (only Submit advances Day).
+                int grant = Scenario.RoundGrants[Day - 1];
+                Pool += grant;
+                PointsGranted += grant;
+                outcome.PointsGranted = grant;
+            }
             foreach (IntelReportSpec report in Scenario.Reports)
             {
                 if (report.AfterDay != finished) continue;
@@ -242,6 +308,57 @@ namespace CLSR.Simulation
                 PendingPoints = 0;
             }
             return outcome;
+        }
+
+        /// <summary>
+        /// Shared-path resolution: charge the joint quote once, then send every dispatch along its
+        /// path. Dispatches are resolved in authored site order, not in the order they were added,
+        /// so the charge, discoveries, rescues and their attribution do not depend on how the plan
+        /// was built. Each newly reached site is counted once, by the first dispatch to cross it.
+        /// </summary>
+        private void ResolveShared(IReadOnlyList<Leg> plan, DayOutcome outcome)
+        {
+            var targets = Targets(plan);
+            RouteQuote quote = Quote(targets);
+            outcome.PointsSpent = quote.Total;
+            Pool -= quote.Total;
+            outcome.BalanceAfterDispatch = Pool;
+
+            var order = new Dictionary<string, int>();
+            for (int i = 0; i < Scenario.Nodes.Count; i++) order[Scenario.Nodes[i].Id] = i;
+            targets.Sort((a, b) => order[a].CompareTo(order[b]));
+
+            int charged = 0;
+            foreach (string target in targets)
+            {
+                var result = new ExpeditionOutcome { Target = target };
+                List<NodeSpec> path = Scenario.PathFromCamp(target);
+                string root = path[0].Id;
+                foreach (NodeSpec node in path)
+                {
+                    explored.Add(node.Id);
+                    result.Encountered.Add(node.Id);
+                    result.Reached.Add(node.Id);
+                    if (!reached.Add(node.Id)) continue; // already open: free, nothing new here
+                    result.NewSites.Add(node.Id);
+                    outcome.NewSites.Add(node.Id);
+                    result.Points += CurrentDifficulty(node.Id);
+                    if (node.Survivors > 0 && rescued.Add(node.Id))
+                    {
+                        result.Rescued += node.Survivors;
+                        result.RescuedAt.Add(node.Id);
+                        TotalRescued += node.Survivors;
+                        rescuedByBranch.TryGetValue(root, out int soFar);
+                        rescuedByBranch[root] = soFar + node.Survivors;
+                    }
+                }
+                result.ReachedTarget = true;
+                charged += result.Points;
+                outcome.Rescued += result.Rescued;
+                outcome.Expeditions.Add(result);
+            }
+            if (charged != quote.Total)
+                throw new InvalidOperationException("Shared-path charge " + charged + " differs from quote " + quote.Total + ".");
         }
 
         private ExpeditionOutcome Resolve(Leg leg)
@@ -318,5 +435,12 @@ namespace CLSR.Simulation
         /// treat every authored cache as public.
         /// </summary>
         public PublicView View(ICollection<string> publicCaches = null) => PublicView.From(this, publicCaches);
+
+        /// <summary>
+        /// The site cost players may see. Under shared-path rules every authored cost is public
+        /// route information; on legacy maps it is known only once a team has reached the site.
+        /// </summary>
+        public int? PublicSiteCost(string id) =>
+            Scenario.SharedPathPricing || IsExplored(id) ? CurrentDifficulty(id) : (int?)null;
     }
 }
