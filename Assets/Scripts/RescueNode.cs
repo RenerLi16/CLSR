@@ -16,7 +16,6 @@ public class RescueNode : MonoBehaviour
     [Header("Interaction Colors")]
     public Color hoverColor = new Color(0.5f, 0.84f, 0.74f);
     public Color selectedColor = new Color(0.094f, 0.702f, 0.541f);
-    public Color exploredColor = new Color(0.07f, 0.52f, 0.4f);
     public Color blockedColor = new Color(0.45f, 0.45f, 0.45f);
 
     private Renderer nodeRenderer;
@@ -107,7 +106,7 @@ public class RescueNode : MonoBehaviour
     {
         explored = true;
         reached = reached || passed;
-        normalColor = reached ? exploredColor : blockedColor;
+        normalColor = reached ? (Color)FrostUiTheme.VisitedSite : blockedColor;
 
         if (!selected)
         {

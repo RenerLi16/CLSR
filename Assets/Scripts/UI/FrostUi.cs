@@ -36,7 +36,9 @@ internal static class FrostUi
     internal enum Kind { Primary, Secondary, Quiet }
 
     // ------------------------------------------------------------------ scale and spacing
-    internal static float S => Mathf.Clamp(Mathf.Min(Screen.width / 1060f, Screen.height / 620f), .62f, 1.35f);
+    internal static float S => ScaleForScreen(.62f);
+    internal static float ScaleForScreen(float minimum) =>
+        Mathf.Max(minimum, Mathf.Min(Screen.width / 1060f, Screen.height / 620f));
     internal static float Pad => Mathf.Round(16f * S);
     internal static float Gap => Mathf.Round(8f * S);
     internal static float ControlHeight => Mathf.Max(34f, Mathf.Round(38f * S));

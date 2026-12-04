@@ -191,7 +191,7 @@ public class MapOverlayScaler : MonoBehaviour
         // perspective: a marker keeps the on-screen size it would have at the fitted view's focus,
         // so distant sites stay as legible as near ones and nothing grows as the camera dollies in
         float refPpm = framing != null ? framing.ReferencePixelsPerMeter : ppm;
-        float ui = Mathf.Clamp(Mathf.Min(Screen.width / 1060f, Screen.height / 620f), .55f, 1.35f);
+        float ui = FrostUi.ScaleForScreen(.55f);
 
         bool resizedCollider = false;
         foreach (Marker m in markers)

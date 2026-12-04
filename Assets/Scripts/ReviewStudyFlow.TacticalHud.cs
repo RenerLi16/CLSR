@@ -321,7 +321,8 @@ public sealed partial class ReviewStudyFlow
             {
                 if (!scenario.TryGetSceneNode(definition.nodeId, out RescueNode node) ||
                     !TryGetTacticalScenePoint(definition.parentNodeId, out Vector3 parent)) continue;
-                DrawLiteLine(ToMap(parent), ToMap(node.transform.position), TacticalDivider, Mathf.Max(1f, s));
+                Color trail = node.reached ? (Color)FrostUiTheme.VisitedSite : TacticalDivider;
+                DrawLiteLine(ToMap(parent), ToMap(node.transform.position), trail, Mathf.Max(1f, s));
             }
 
             RescueNode selected = TacticalSelectedNode();
@@ -331,7 +332,7 @@ public sealed partial class ReviewStudyFlow
                 if (!scenario.TryGetSceneNode(known.Id, out RescueNode node)) continue;
                 Vector2 p = ToMap(node.transform.position);
                 Color color = node == selected ? TacticalGoldBright :
-                    known.Discovery == NodeDiscovery.Reached ? TacticalSuccess :
+                    known.IsReached ? (Color)FrostUiTheme.VisitedSite :
                     known.Discovery == NodeDiscovery.Blocked ? TacticalWarning : TacticalMuted;
                 float size = node == selected ? 5f * s : 3f * s;
                 FillLite(new Rect(p.x - size * .5f, p.y - size * .5f, size, size), color);

@@ -11,6 +11,7 @@ internal static class FrostUiTheme
     internal static readonly Color32 Amber = new(231, 174, 97, 255);
     internal static readonly Color32 Oxide = new(211, 117, 108, 255);
     internal static readonly Color32 Rescued = new(142, 190, 164, 255);
+    internal static readonly Color32 VisitedSite = new(249, 229, 151, 255);
     internal static readonly Color32 RouteOrange = new(242, 166, 91, 255);
     internal static readonly Color32 RouteGreen = new(114, 216, 165, 255);
     internal static readonly Color32 RouteBlue = new(118, 178, 242, 255);

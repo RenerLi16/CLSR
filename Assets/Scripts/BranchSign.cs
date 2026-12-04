@@ -119,7 +119,7 @@ public class BranchSign : MonoBehaviour
         if (camera == null || !Application.isFocused) return false;
         Vector3 p = camera.WorldToScreenPoint(transform.position);
         if (p.z <= 0f) return false;
-        float s = Mathf.Clamp(Mathf.Min(Screen.width / 1060f, Screen.height / 620f), .62f, 1.35f);
+        float s = FrostUi.S;
         Vector3 m = Input.mousePosition;
         return m.x >= p.x - 8f * s && m.x <= p.x + 190f * s && Mathf.Abs(m.y - p.y) <= 36f * s;
     }

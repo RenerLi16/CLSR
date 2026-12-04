@@ -17,7 +17,7 @@ public sealed partial class ReviewStudyFlow
         phase == Phase.Reconsider || phase == Phase.FinalPlan;
     private bool IsLiteResult => phase == Phase.PracticeResult || phase == Phase.Result;
     private bool UsesLiteBoard => IsLitePlanning || IsLiteResult;
-    private float LiteScale => Mathf.Clamp(Mathf.Min(Screen.width / 1060f, Screen.height / 620f), .55f, 1.35f);
+    private float LiteScale => FrostUi.ScaleForScreen(.55f);
     private float LitePad => 14f * LiteScale;
     private float LiteTop => 139f * LiteScale;
     private float LiteBottom => 65f * LiteScale;

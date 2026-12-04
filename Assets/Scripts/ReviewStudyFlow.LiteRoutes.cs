@@ -36,9 +36,13 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
             Camera.main is not Camera camera)
             return;
         var routes = LiteShownRoutes();
-        if (routes.Count == 0) return;
 
         liteRouteEdges.Clear();
+        const int visitedLane = -1;
+        // Each reached site owns its incoming trail. Shared prefixes appear just once.
+        foreach (var node in scenario.CurrentScenario.nodes)
+            if (scenario.Simulation.IsReached(node.nodeId))
+                liteRouteEdges[node.nodeId] = new List<int> { visitedLane };
         foreach (var (target, slot) in routes)
         {
             foreach (var node in scenario.GetPathFromCamp(target))
@@ -71,7 +75,8 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
                 for (int lane = 0; lane < lanes.Count; lane++)
                 {
                     Vector2 offset = normal * ((lane - (lanes.Count - 1) * .5f) * spacing);
-                    DrawLiteRouteStroke(a + offset, b + offset, LiteRouteColor(lanes[lane]), size);
+                    Color color = lanes[lane] == visitedLane ? (Color)FrostUiTheme.VisitedSite : LiteRouteColor(lanes[lane]);
+                    DrawLiteRouteStroke(a + offset, b + offset, color, size);
                 }
             }
         }
