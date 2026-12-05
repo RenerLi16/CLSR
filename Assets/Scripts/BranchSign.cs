@@ -64,7 +64,7 @@ public class BranchSign : MonoBehaviour
             return;
         }
 
-        // Overview: short name and the essential public status. Full description when the
+        // Emphasize the key figures when the
         // pointer is on the sign, when a site of this branch is selected, or when all are shown.
         bool expanded = ShowAllDetails || IsHovered() || BranchSelected();
         if (ContentOverride != null)
@@ -75,7 +75,7 @@ public class BranchSign : MonoBehaviour
 
         int estimate = scenarioController.GetBranchEstimate(branch);
         string report = (scenarioController.HasRevisedBranchEstimate(branch) ? "Revised: " : "Report: ") +
-            estimate + (estimate == 1 ? " survivor" : " survivors");
+            Figure(estimate.ToString(), expanded) + (estimate == 1 ? " survivor" : " survivors");
 
         if (
             DesignerView.TruthVisible &&
@@ -90,20 +90,31 @@ public class BranchSign : MonoBehaviour
         }
 
         // Six-round rules: the estimate stays the original number on the branch, so people already
-        // rescued are shown beside it, and the expanded sign adds the remaining-destination outlook.
+        // rescued are shown beside it. Both sizes show the price of remaining destinations.
         string outlook = "";
         if (scenarioController.Spec != null && scenarioController.Spec.SharedPathPricing)
         {
             CLSR.Simulation.PublicView view = scenarioController.View();
             int rescued = view.Get(branch.rootNodeId)?.RescuedInBranch ?? 0;
             if (rescued > 0) report += " · " + rescued + " rescued";
-            if (expanded) outlook = "\n<color=#C8C8C8>" + view.Outlook(branch.rootNodeId).Text + "</color>";
+            var remaining = view.Outlook(branch.rootNodeId);
+            if (remaining.AllReached) outlook = "\nAll destinations reached";
+            else
+            {
+                string price = CLSR.Simulation.RoutePricing.FormatPoints(remaining.AveragePrice);
+                int space = price.IndexOf(' ');
+                outlook = "\nAvg. cost: " + Figure(price.Substring(0, space), expanded) + price.Substring(space);
+                if (expanded) outlook += "\n" + remaining.LeavesLeft +
+                    (remaining.LeavesLeft == 1 ? " destination left" : " destinations left");
+            }
         }
 
         label.Content =
-            "<b>" + branch.branchName.ToUpper() + "</b>\n" + report +
-            (expanded ? "\n<color=#C8C8C8>" + (branch.note ?? "").Replace(" · ", "\n") + "</color>" : "") + outlook;
+            "<b>" + branch.branchName.ToUpper() + "</b>\n" + report + outlook;
     }
+
+    private static string Figure(string number, bool expanded) =>
+        expanded ? "<size=58><b>" + number + "</b></size>" : number;
 
     private bool BranchSelected()
     {

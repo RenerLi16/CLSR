@@ -442,5 +442,15 @@ namespace CLSR.Simulation
         /// </summary>
         public int? PublicSiteCost(string id) =>
             Scenario.SharedPathPricing || IsExplored(id) ? CurrentDifficulty(id) : (int?)null;
+
+        /// <summary>Map label for the first unpaid site on a trail from camp.</summary>
+        public int? FrontierSiteCost(string id)
+        {
+            NodeSpec site = Scenario.Get(id);
+            if (!Scenario.SharedPathPricing || site == null || id == ScenarioSpec.CampId || IsReached(id))
+                return null;
+            // Every reached site on the tree has a reached path back to camp.
+            return site.ParentId == ScenarioSpec.CampId || IsReached(site.ParentId) ? PublicSiteCost(id) : null;
+        }
     }
 }

@@ -57,6 +57,33 @@ public sealed partial class ReviewStudyFlow
                 Mathf.Abs(x - 15.5f) < (y + 1) * 1.33f ? (byte)237 : (byte)0);
     }
 
+    private void DrawFrontierSiteCosts()
+    {
+        if (!SharedRounds || Event.current.type != EventType.Repaint ||
+            session == null || session.ScenarioIndex < 0 || Camera.main is not Camera camera) return;
+
+        Rect map = UsesLiteBoard ? LiteMapRect : StandardMapRect;
+        if (map.width <= 0f || map.height <= 0f) return;
+        float s = FrostUi.S;
+        GUI.BeginGroup(map);
+        foreach (var site in scenario.CurrentScenario.nodes)
+        {
+            if (scenario.Simulation.FrontierSiteCost(site.nodeId) is not int cost ||
+                !scenario.TryGetSceneNode(site.nodeId, out var node)) continue;
+            Vector3 projected = camera.WorldToScreenPoint(node.transform.position);
+            Vector2 point = new(projected.x, Screen.height - projected.y);
+            if (projected.z <= 0f || !map.Contains(point)) continue;
+
+            string label = $"{site.nodeId} · {Pts(cost)}";
+            Vector2 size = FrostUi.Caption.CalcSize(new GUIContent(label));
+            float x = Mathf.Clamp(point.x - map.x + 8f * s, 0f, Mathf.Max(0f, map.width - size.x - 14f * s));
+            float y = point.y - map.y + 8f * s;
+            if (y + size.y + 6f * s > map.height) y = Mathf.Max(0f, point.y - map.y - size.y - 14f * s);
+            FrostUi.Chip(new Vector2(x, y), label, FrostUiTheme.Frost);
+        }
+        GUI.EndGroup();
+    }
+
     private void DrawFrostNodePopup()
     {
         if (Event.current.type != EventType.Repaint || mapDragging ||
@@ -75,7 +102,7 @@ public sealed partial class ReviewStudyFlow
             Rect.MinMaxRect(PanelWidth + LitePad, LitePad, Screen.width - LitePad, Screen.height - LiteBottom);
         float width = Mathf.Min(254 * s, bounds.width);
         bool shared = SharedRounds;
-        float height = (shared ? 168 : 143) * s;
+        float height = 143 * s;
         if (width < 155 * s || bounds.height < height) return;
 
         // Anchor in screen space, flip near the top edge, and keep the plate off the node.
@@ -120,11 +147,7 @@ public sealed partial class ReviewStudyFlow
         DrawFrostStat(box, 48 * s, "Survivors here", here);
         DrawFrostStat(box, 73 * s, frontier ? "Branch total" : "Survivors beyond", beyond);
         if (shared)
-        {
-            // Public route information: the site's own cost and the unpaid route to it from camp.
-            DrawFrostStat(box, 98 * s, "Site cost", known?.SiteCost);
-            DrawFrostStat(box, 123 * s, known != null && known.IsReached ? "Route (reached)" : "Route from camp", view.StandalonePrice(id));
-        }
+            DrawFrostStat(box, 98 * s, "Distance from camp", known?.Depth);
         else
             DrawFrostStat(box, 98 * s, scenario.Spec.CumulativeCosts ? "Crossing cost" : "Minimum LP to pass", difficulty);
     }

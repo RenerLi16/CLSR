@@ -25,6 +25,24 @@ namespace CLSR.Offline.Tests
         }
 
         [Test]
+        public static void FrontierLabelsFollowCommittedVisits()
+        {
+            var sim = new RescueSimulation(Cedar6());
+            string Labels() => string.Join(",", sim.Scenario.Nodes
+                .Where(n => sim.FrontierSiteCost(n.Id).HasValue).Select(n => n.Id).OrderBy(id => id));
+
+            Assert.Equal("C1,N1,R1,W1", Labels(), "start with just camp's neighbors");
+            sim.View().Quote(new[] { "W2" });
+            Assert.Equal("C1,N1,R1,W1", Labels(), "previewing a route reveals no new labels");
+            Commit(sim, "W2");
+            Assert.Equal("C1,N1,R1,W3,W4", Labels(), "show both forks and the other camp neighbors");
+            Assert.Equal<int?>(1, sim.FrontierSiteCost("W3"), "W3 site price");
+            Assert.Equal<int?>(2, sim.FrontierSiteCost("W4"), "W4 site price");
+            Commit(sim, "W3");
+            Assert.Equal("C1,N1,R1,W4", Labels(), "the unpaid sibling stays labeled");
+        }
+
+        [Test]
         public static void SixRoundRunKeepsTheTerrainAndDropsTheCache()
         {
             ScenarioSpec legacy = Scenarios.Cedar();

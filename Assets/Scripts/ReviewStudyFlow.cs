@@ -264,6 +264,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         if (phase == Phase.Handoff) { DrawHandoffScreen(); return; }
         if (phase == Phase.TelescopeView) { DrawTelescopeView(); return; }
         HandleMapPointer();
+        DrawFrontierSiteCosts();
 
         if (UsesLiteBoard)
         {
