@@ -73,3 +73,95 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Private workspaces and archives
+/process work/
+/process work.*
+/[Pp]rompts/
+/[Pp]rompts.*
+/[Pp]rompt*.md
+/[Pp]rompt*.txt
+/[Pp]rocess[ _-][Ww]ork*/
+/[Pp]rocess[ _-][Ww]ork*.zip
+/.claude-backup/
+/.preview_tmp/
+/Claude outputs/
+/.claude/
+/.codex/
+/.cursor/
+/.mcp.json
+/.history/
+/.playwright-mcp/
+/[Ss]creenshots/
+/[Cc]heckpoints/
+/[Cc]hecklogs/
+/[Cc]hecklists/
+/[Tt]races/
+/[Tt]est[Rr]esults/
+/[Pp]laywright-report/
+/[Tt]est-results/
+/[Ss]creenshot*.png
+/[Ss]creenshot*.jpg
+/[Ss]creenshot*.webp
+/SCR-*.png
+/transposed_to_C/
+/Tools/transpose_score_to_c.py
+/Tools/render_flat.swift
+/[Cc]heckpoint*.*
+/[Cc]hecklog*.*
+/[Cc]hecklist*.*
+*.log.*
+*.har
+*.bak
+.DS_Store
+
+# Local design, review and handoff documents
+/issueslog.*
+/REVIEW.md
+/GAME_MECHANICS_PLAN.md
+/CEDAR_RESEARCH_CSV.md
+/CEDAR_SURVEY_REVIEW.md
+/backend/AI_INTERVENTION_PLAN.md
+/backend/stage5/docs/
+/backend/stage5/unity_overlay/
+/backend/stage5/resources/question_drafts_*.json
+/Assets/Art/Blackridge/Kit/Sample/BR_Close.png*
+/Assets/Art/Blackridge/Kit/Sample/BR_Overview.png*
+
+# Developer reports and generated simulation output
+/Tools/CLSR.Offline/results/
+/Tools/MapBalance/instructor-results.txt
+/Tools/MapBalance/CedarFour/proposal.json
+/Tools/MapBalance/**/results/
+/Tools/MapBalance/**/traces/
+/Tools/MapBalance/CedarFour/V3/*.csv
+/Tools/MapBalance/CedarFour/V3/*.txt
+/Tools/MapBalance/**/README.md
+/Tools/CLSR.Offline/README.md
+/backend/README.md
+/backend/stage5/README.md
+/backend/stage5/deploy/README.md
+
+# Local credentials, session data and exports
+.env
+.env.*
+!.env.example
+/.aws/
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.db
+*.db-*
+/[Rr]esearch[Ee]xports/
+/[Rr]esearch[Dd]ata/
+/[Ss]ession[Ll]ogs/
+/clsr-research/
+cedar_research*.csv
+clsr_research*.csv
+CLSR-research*.csv
+__pycache__/
+*.pyc
