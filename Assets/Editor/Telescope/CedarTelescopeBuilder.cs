@@ -28,6 +28,21 @@ internal static class CedarTelescopeBuilder
     internal static string Out => Path.Combine(Directory.GetCurrentDirectory(), "Temp", "CedarValleyBuild", "telescope");
     private static readonly StringBuilder Log = new StringBuilder();
 
+    // The training scene gets the same lookout and site dressing on its own small graph.
+    private const string PracticeScenePath = "Assets/Scenes/PrototypeMap.unity";
+    private static bool practice;
+    private static string SiteId(RescueNode n) => practice ? n.nodeId : n.gameObject.name.Replace("Node_", "");
+
+    /// <summary>Lookout and sites for the open practice scene (called by the practice valley builder; it saves).</summary>
+    internal static void BuildPractice()
+    {
+        practice = true;
+        try { Build(); }
+        finally { practice = false; EndGround(); }
+    }
+
+    internal static string TakeLog() { string s = Log.ToString(); Log.Clear(); return s; }
+
     private const float EyeAboveDeck = 1.55f;
     private const float AimHeight = 1.0f;
 
@@ -37,6 +52,10 @@ internal static class CedarTelescopeBuilder
 
     [MenuItem("Tools/Cedar Valley/Telescope/Build Lookout And Sites", false, 60)]
     private static void BuildMenu() => Run("build.txt", Build);
+
+    /// <summary>The same lookout, dressing and figures on the training map; its valley is not rebuilt.</summary>
+    [MenuItem("Tools/Cedar Valley/Practice/Build Practice Lookout And Sites", false, 71)]
+    private static void PracticeMenu() => Run("build-practice.txt", BuildPractice);
 
     [MenuItem("Tools/Cedar Valley/Telescope/Check Shaders", false, 61)]
     private static void ShadersMenu() => Run("shaders.txt", CheckShaders);
@@ -170,14 +189,6 @@ internal static class CedarTelescopeBuilder
         Physics.SyncTransforms();
     }
 
-    private static Bounds CedarBounds(Transform t)
-    {
-        var rs = t.GetComponentsInChildren<Renderer>();
-        Bounds b = rs.Length > 0 ? rs[0].bounds : new Bounds(t.position, Vector3.zero);
-        foreach (Renderer r in rs) b.Encapsulate(r.bounds);
-        return b;
-    }
-
     // ================================================================== site layout
     private sealed class Layout
     {
@@ -222,7 +233,8 @@ internal static class CedarTelescopeBuilder
     private static void Build()
     {
         var scene = EditorSceneManager.GetActiveScene();
-        if (scene.path != ScenePath) throw new InvalidOperationException("Open Assets/Scenes/CedarValley.unity first (active: " + scene.path + ")");
+        string wanted = practice ? PracticeScenePath : ScenePath;
+        if (scene.path != wanted) throw new InvalidOperationException("Open " + wanted + " first (active: " + scene.path + ")");
         Directory.CreateDirectory(Dir + "/Materials");
         Directory.CreateDirectory(Dir + "/Meshes");
         AssetDatabase.Refresh();
@@ -241,13 +253,13 @@ internal static class CedarTelescopeBuilder
         Info($"camp ground {camp}, tower base {towerBase}");
 
         var nodes = GameObject.Find("Graph/Nodes").GetComponentsInChildren<RescueNode>(true)
-            .Where(n => n.gameObject.name != "N00_Camp" && n.nodeId != "Camp").OrderBy(n => n.gameObject.name).ToList();
+            .Where(n => n.gameObject.name != "N00_Camp" && n.nodeId != "Camp" && (!practice || n.gameObject.activeInHierarchy)).OrderBy(n => n.gameObject.name).ToList();
 
         Layout MakeLayout(RescueNode n, Vector3 eye)
         {
             Vector3 c = OnGround(n.transform.position);
             Vector3 f = c - eye; f.y = 0f; f.Normalize();
-            return new Layout { Id = n.gameObject.name.Replace("Node_", ""), Center = c, Forward = f,
+            return new Layout { Id = SiteId(n), Center = c, Forward = f,
                 Right = Vector3.Cross(Vector3.up, f), Mirror = Hash(n.gameObject.name) % 2 == 0 ? 1f : -1f };
         }
 
@@ -280,7 +292,7 @@ internal static class CedarTelescopeBuilder
         for (float deck = 6f; deck <= 30f; deck += 2f)
         {
             Vector3 e = towerBase + Vector3.up * (deck + EyeAboveDeck);
-            var failing = nodes.Where(n => ClearScale(n, e) < 0f).Select(n => n.gameObject.name.Replace("Node_", "")).ToList();
+            var failing = nodes.Where(n => ClearScale(n, e) < 0f).Select(SiteId).ToList();
             table.Append($" {deck}m:{(failing.Count == 0 ? "none" : string.Join("/", failing))}");
             if (failing.Count < bestFailing) { bestFailing = failing.Count; bestDeck = deck; }
             if (failing.Count == 0) break;
@@ -291,6 +303,7 @@ internal static class CedarTelescopeBuilder
 
         // ---- materials and meshes
         var m = new Mats();
+        Info(SurvivorModel.Prepare(m.Snow));
         Mesh tentMesh = TentMesh();
         Mesh blob = BlobMesh();
         var shadowMat = AssetDatabase.LoadAssetAtPath<Material>(KitMats + "CVW_CastShadow.mat");
@@ -322,7 +335,6 @@ internal static class CedarTelescopeBuilder
         // ---- sites
         Transform sitesRoot = new GameObject("Sites").transform;
         sitesRoot.SetParent(root, false);
-        var jackets = new[] { m.Orange, m.Red, m.Blue, m.Yellow, m.Teal };
         foreach (RescueNode n in nodes)
         {
             Layout l = MakeLayout(n, eyePos);
@@ -441,6 +453,8 @@ internal static class CedarTelescopeBuilder
                 Info($"  {l.Id}: walk loop partly blocked from the lookout");
             }
 
+            walk = SmoothLoop(walk);
+
             var kinds = new List<SurvivorFigure.Pose> { SurvivorFigure.Pose.Seated, SurvivorFigure.Pose.Walking, SurvivorFigure.Pose.Standing, SurvivorFigure.Pose.Standing };
             var spotsFor = new List<int> { 0, 1, 2, 3 };
             // per-site fill order: which slot appears first when only one or two survivors remain
@@ -451,25 +465,34 @@ internal static class CedarTelescopeBuilder
             }
             foreach (int slot in spotsFor)
             {
-                Material jacket = jackets[(hash + slot * 2) % jackets.Length];
+                // by site and slot only, so four people never share an outfit and none depends on the count
+                SurvivorModel.Outfit outfit = SurvivorModel.Outfits[(hash + slot * 2) % SurvivorModel.Outfits.Length];
                 SurvivorFigure fig;
                 switch (slot)
                 {
                     case 0:
-                        fig = Figure(survivorsRoot, "Seated in tent", SurvivorFigure.Pose.Seated, seatedAt, Quaternion.LookRotation(-l.Forward), jacket, m, hash);
+                        fig = SurvivorModel.Create(survivorsRoot, "Seated in tent", SurvivorFigure.Pose.Seated, seatedAt, Quaternion.LookRotation(-l.Forward), outfit);
                         break;
                     case 1:
-                        fig = Figure(survivorsRoot, "Walking in clearing", SurvivorFigure.Pose.Walking, walk[0], Quaternion.LookRotation(walk[1] - walk[0]), jacket, m, hash);
+                        fig = SurvivorModel.Create(survivorsRoot, "Walking in clearing", SurvivorFigure.Pose.Walking, walk[0], Quaternion.LookRotation(walk[1] - walk[0]), outfit);
                         fig.path = walk;
+                        Vector3[] Beside(float side) => walk.Select((p, i) =>
+                        {
+                            Vector3 along = walk[(i + 1) % walk.Length] - walk[(i + walk.Length - 1) % walk.Length];
+                            along.y = 0f;
+                            return OnGround(p + Vector3.Cross(Vector3.up, along.normalized) * side, 0f);
+                        }).ToArray();
+                        fig.pathLeft = Beside(-.08f);
+                        fig.pathRight = Beside(.08f);
                         break;
                     case 2:
                         Vector3 toFire = fc - fireAt; toFire.y = 0;
-                        fig = Figure(survivorsRoot, "Standing by fire", SurvivorFigure.Pose.Standing, fireAt,
-                            Quaternion.LookRotation(Vector3.Slerp(toFire.normalized, -l.Forward, 0.35f)), jacket, m, hash);
+                        fig = SurvivorModel.Create(survivorsRoot, "Standing by fire", SurvivorFigure.Pose.Standing, fireAt,
+                            Quaternion.LookRotation(Vector3.Slerp(toFire.normalized, -l.Forward, 0.35f)), outfit);
                         break;
                     default:
-                        fig = Figure(survivorsRoot, "Standing by crates", SurvivorFigure.Pose.Standing, crateAt,
-                            Quaternion.LookRotation(Quaternion.Euler(0f, 35f * l.Mirror, 0f) * -l.Forward), jacket, m, hash);
+                        fig = SurvivorModel.Create(survivorsRoot, "Standing by crates", SurvivorFigure.Pose.Standing, crateAt,
+                            Quaternion.LookRotation(Quaternion.Euler(0f, 35f * l.Mirror, 0f) * -l.Forward), outfit);
                         break;
                 }
                 fig.phase = ((hash >> slot) % 97) / 97f;
@@ -483,33 +506,37 @@ internal static class CedarTelescopeBuilder
                 Blob(f.transform, f.transform.position + f.transform.forward * (sit ? 0.25f : 0f), f.transform.rotation, sit ? 1.0f : 0.7f, sit ? 0.75f : 0.6f);
             }
 
-            // framing: centre on everything that matters here and fit the narrowest supported
-            // screen shape (4:3) with a margin
+            // framing: every place a person can be, from soles to hood, inside the round picture. All slots
+            // count here whether or not anyone is there, so the view never hints at how many there are.
             var keys = new List<Vector3>();
             foreach (SurvivorFigure f in site.survivors)
             {
                 IEnumerable<Vector3> feet = f.pose == SurvivorFigure.Pose.Walking ? f.path : new[] { f.transform.position };
-                foreach (Vector3 q in feet) { keys.Add(q); keys.Add(q + Vector3.up * (f.pose == SurvivorFigure.Pose.Seated ? 1.05f : 1.85f)); }
+                // both sides of the body, from the soles to above the hood, wherever this person can be
+                foreach (Vector3 q in feet.Where((_, i) => i % 2 == 0))
+                    foreach (float side in new[] { -.42f, .42f })
+                    {
+                        keys.Add(q + l.Right * side);
+                        keys.Add(q + l.Right * side + Vector3.up * (f.pose == SurvivorFigure.Pose.Seated ? 1.10f : 1.80f));
+                    }
             }
-            foreach (float zEnd in new[] { -1.3f, 1.3f })
-                foreach (float side in new[] { -1.1f, 1.1f }) keys.Add(tent.TransformPoint(new Vector3(side, 0f, zEnd)));
-            keys.Add(tent.TransformPoint(new Vector3(0f, 1.5f, -1.3f)));
-            keys.Add(fp); keys.Add(fp + Vector3.up * 2.7f);
-            Bounds cb = CedarBounds(crates);
-            keys.Add(cb.min); keys.Add(cb.max);
-            site.frameHeight = FitFrame(eyePos, aim, keys);
+            // the tent mouth stays in the picture; the flag and the crates may meet its edge
+            keys.Add(tent.TransformPoint(new Vector3(-1.0f, .1f, -1.3f)));
+            keys.Add(tent.TransformPoint(new Vector3(1.0f, .1f, -1.3f)));
+            keys.Add(tent.TransformPoint(new Vector3(0f, 1.4f, -1.3f)));
+            site.frameHeight = FitSight(eyePos, aim, keys);
 
             ClearPropColliders();
             lookout.sites.Add(site);
             float dist = Vector3.Distance(eyePos, aim.position);
             float fov = CLSR.Presentation.TelescopeOptics.FovForFrame(site.frameHeight, dist);
-            Info($"site {l.Id}: aim {dist:0.0} m, frame {site.frameHeight:0.0} m, fov {fov:0.00} deg, person {1.72f / site.frameHeight * 1080f:0} px tall at 1080p, " +
+            Info($"site {l.Id}: aim {dist:0.0} m, frame {site.frameHeight:0.0} m, fov {fov:0.00} deg, person {1.72f / site.frameHeight * 2f * new CLSR.Presentation.BinocularSight(1920f, 1080f).Radius:0} px tall at 1080p, " +
                  $"clip at {dist - site.clipClearance:0.0} m, mirror {l.Mirror}, fill order {string.Join(",", spotsFor)}");
         }
 
         EndGround();
         EditorSceneManager.MarkSceneDirty(scene);
-        if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Cedar Valley.");
+        if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save " + scene.path);
         AssetDatabase.SaveAssets();
         Info("saved scene with lookout and " + lookout.sites.Count + " telescope sites");
         CheckShaders();
@@ -519,26 +546,16 @@ internal static class CedarTelescopeBuilder
     private sealed class Mats
     {
         public Material Canvas, DarkTimber, OldTimber, Slate, Oxide, GroundSheet, Bedroll;
-        public Material Orange, Red, Blue, Yellow, Teal, Trousers, Skin, Boots, Pack, Hat;
+        public Texture Snow;
 
         public Mats()
         {
             Canvas = Kit("Canvas"); DarkTimber = Kit("DarkTimber"); OldTimber = Kit("OldTimber");
             Slate = Kit("Slate"); Oxide = Kit("OxideRed");
-            Texture snow = Canvas != null ? Canvas.GetTexture("_SnowTex") : null;
+            Texture snow = Snow = Canvas != null ? Canvas.GetTexture("_SnowTex") : null;
             Material M(string n, Color c) => Make(n, c, snow);
             GroundSheet = M("GroundSheet", new Color(.22f, .27f, .22f));
             Bedroll = M("Bedroll", new Color(.42f, .30f, .22f));
-            Orange = M("JacketOrange", new Color(.86f, .40f, .12f));
-            Red = M("JacketRed", new Color(.70f, .13f, .12f));
-            Blue = M("JacketBlue", new Color(.15f, .32f, .62f));
-            Yellow = M("JacketYellow", new Color(.86f, .70f, .16f));
-            Teal = M("JacketTeal", new Color(.10f, .52f, .52f));
-            Trousers = M("Trousers", new Color(.16f, .17f, .21f));
-            Skin = M("Skin", new Color(.80f, .60f, .48f));
-            Boots = M("Boots", new Color(.10f, .08f, .07f));
-            Pack = M("Pack", new Color(.24f, .26f, .20f));
-            Hat = M("Hat", new Color(.20f, .20f, .24f));
         }
 
         private static Material Kit(string n) => AssetDatabase.LoadAssetAtPath<Material>(KitMats + "CVW_Kit_" + n + ".mat");
@@ -623,28 +640,66 @@ internal static class CedarTelescopeBuilder
         return go;
     }
 
-    // Re-aims at the angular centre of the key points and returns the frame height (m at the aim
-    // distance) that shows all of them on a 4:3 screen with a margin.
-    private static float FitFrame(Vector3 eye, Transform aim, List<Vector3> keys)
+    /// <summary>The same walk with rounded corners, sampled every 15 cm and laid on the ground, so nobody floats between its corners.</summary>
+    private static Vector3[] SmoothLoop(Vector3[] corners)
+    {
+        List<Vector3> loop = corners.ToList();
+        for (int pass = 0; pass < 3; pass++) // corner cutting on a closed line
+            loop = loop.SelectMany((p, i) => { Vector3 q = loop[(i + 1) % loop.Count]; return new[] { Vector3.Lerp(p, q, .25f), Vector3.Lerp(p, q, .75f) }; }).ToList();
+        float length = loop.Select((p, i) => Vector3.Distance(p, loop[(i + 1) % loop.Count])).Sum();
+        int count = Mathf.Max(8, Mathf.RoundToInt(length / .15f));
+        var points = new Vector3[count];
+        int at = 0;
+        float passed = 0f;
+        for (int k = 0; k < count; k++)
+        {
+            float target = length * k / count;
+            while (passed + Vector3.Distance(loop[at], loop[(at + 1) % loop.Count]) < target) { passed += Vector3.Distance(loop[at], loop[(at + 1) % loop.Count]); at++; }
+            points[k] = OnGround(Vector3.MoveTowards(loop[at], loop[(at + 1) % loop.Count], target - passed), 0f);
+        }
+        return points;
+    }
+
+    /// <summary>
+    /// Re-aims the telescope and returns the scene height (m at the aim distance) that the round picture
+    /// spans, as small as possible with every key point inside both the two-circle outline and the space
+    /// above its lower scale. Searches the aim by a shrinking grid; the size follows by bisection.
+    /// </summary>
+    private static float FitSight(Vector3 eye, Transform aim, List<Vector3> keys)
     {
         float d = Vector3.Distance(eye, aim.position);
-        float vExt = 0f, hExt = 0f;
-        for (int iter = 0; iter < 4; iter++)
+        Quaternion q = Quaternion.LookRotation(aim.position - eye, Vector3.up), inv = Quaternion.Inverse(q);
+        Vector2[] at = keys.Select(k => { Vector3 v = inv * (k - eye); return new Vector2(v.x, v.y) / v.z * d; }).ToArray();
+        bool Fits(Vector2 centre, float radius)
         {
-            Quaternion q = Quaternion.LookRotation(aim.position - eye, Vector3.up), inv = Quaternion.Inverse(q);
-            float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
-            foreach (Vector3 k in keys)
+            foreach (Vector2 k in at)
             {
-                Vector3 v = inv * (k - eye);
-                float ax = Mathf.Atan2(v.x, v.z), ay = Mathf.Atan2(v.y, v.z);
-                x0 = Mathf.Min(x0, ax); x1 = Mathf.Max(x1, ax); y0 = Mathf.Min(y0, ay); y1 = Mathf.Max(y1, ay);
+                Vector2 p = (k - centre) / radius; // y up, one unit = one circle radius
+                if (new Vector2(Mathf.Abs(p.x) - CLSR.Presentation.BinocularSight.Offset, p.y).magnitude > .94f && Mathf.Abs(p.x) > CLSR.Presentation.BinocularSight.Offset) return false;
+                if (Mathf.Min((p - Vector2.left * CLSR.Presentation.BinocularSight.Offset).magnitude, (p - Vector2.right * CLSR.Presentation.BinocularSight.Offset).magnitude) > .94f) return false;
+                if (p.y < -.69f || Mathf.Abs(p.x) > 1.32f) return false;
             }
-            float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
-            vExt = y1 - y0; hExt = x1 - x0;
-            aim.position = eye + q * new Vector3(Mathf.Tan(cx), Mathf.Tan(cy), 1f).normalized * d;
+            return true;
         }
-        float need = Mathf.Max(vExt, hExt / 1.3f) * 1.16f;
-        return Mathf.Max(6f, 2f * d * Mathf.Tan(need * 0.5f));
+        float Smallest(Vector2 centre)
+        {
+            float lo = 0f, hi = 40f;
+            if (!Fits(centre, hi)) return float.MaxValue;
+            for (int i = 0; i < 22; i++) { float mid = (lo + hi) * .5f; if (Fits(centre, mid)) hi = mid; else lo = mid; }
+            return hi;
+        }
+        var best = new Vector2((at.Min(p => p.x) + at.Max(p => p.x)) * .5f, (at.Min(p => p.y) + at.Max(p => p.y)) * .5f);
+        float size = Smallest(best);
+        for (float step = 1.2f; step > .01f; step *= .6f)
+            for (int i = -3; i <= 3; i++)
+                for (int j = -3; j <= 3; j++)
+                {
+                    Vector2 c = best + new Vector2(i, j) * step;
+                    float r = Smallest(c);
+                    if (r < size - 1e-4f) { size = r; best = c; }
+                }
+        aim.position = eye + q * new Vector3(best.x, best.y, d).normalized * d;
+        return Mathf.Max(6f, 2f * size);
     }
 
     // Flat contact-shadow quad for the Winter Cast Shadow material (smooth half of its atlas).
@@ -765,75 +820,5 @@ internal static class CedarTelescopeBuilder
             float t = y / deck;
             Beam(tower, "Rung", Vector3.Lerp(l0, l1, t), Vector3.Lerp(r0, r1, t), 0.022f, m.OldTimber);
         }
-    }
-
-    // A survivor: hooded parka, trousers, boots, mittens, small pack. Feet at the root, faces +Z.
-    private static SurvivorFigure Figure(Transform parent, string name, SurvivorFigure.Pose pose, Vector3 at, Quaternion facing,
-        Material jacket, Mats m, int hash)
-    {
-        var root = new GameObject(name).transform;
-        root.SetParent(parent, false);
-        root.SetPositionAndRotation(at, facing);
-        var fig = root.gameObject.AddComponent<SurvivorFigure>();
-        fig.pose = pose;
-        bool seated = pose == SurvivorFigure.Pose.Seated;
-
-        Transform Node(string n, Transform p, Vector3 local)
-        {
-            var t = new GameObject(n).transform;
-            t.SetParent(p, false);
-            t.localPosition = local;
-            return t;
-        }
-        void Part(Transform p, string n, PrimitiveType type, Vector3 local, Vector3 size, Material mat, Vector3? euler = null)
-        {
-            GameObject g = GameObject.CreatePrimitive(type);
-            UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>());
-            g.name = n;
-            g.transform.SetParent(p, false);
-            g.transform.localPosition = local;
-            g.transform.localRotation = Quaternion.Euler(euler ?? Vector3.zero);
-            g.transform.localScale = size;
-            g.GetComponent<MeshRenderer>().sharedMaterial = mat;
-        }
-
-        Transform pelvis = Node("Pelvis", root, new Vector3(0f, seated ? 0.24f : 0.95f, 0f));
-        Transform torso = Node("Torso", pelvis, new Vector3(0f, 0.02f, 0f));
-        Part(torso, "Parka", PrimitiveType.Capsule, new Vector3(0f, 0.33f, 0f), new Vector3(0.44f, 0.36f, 0.30f), jacket);
-        Part(torso, "Parka hem", PrimitiveType.Cylinder, new Vector3(0f, 0.02f, 0f), new Vector3(0.42f, 0.06f, 0.30f), jacket);
-        if (hash % 3 != 0) Part(torso, "Pack", PrimitiveType.Cube, new Vector3(0f, 0.38f, -0.2f), new Vector3(0.30f, 0.40f, 0.15f), m.Pack);
-        Transform head = Node("Head", torso, new Vector3(0f, 0.68f, 0f));
-        Part(head, "Face", PrimitiveType.Sphere, new Vector3(0f, 0.12f, 0.01f), new Vector3(0.21f, 0.24f, 0.21f), m.Skin);
-        Part(head, "Hood", PrimitiveType.Sphere, new Vector3(0f, 0.15f, -0.035f), new Vector3(0.27f, 0.29f, 0.26f), jacket);
-        Part(head, "Hat", PrimitiveType.Sphere, new Vector3(0f, 0.25f, 0f), new Vector3(0.2f, 0.12f, 0.2f), m.Hat);
-        Transform armL = Node("Arm L", torso, new Vector3(-0.25f, 0.56f, 0f));
-        Transform armR = Node("Arm R", torso, new Vector3(0.25f, 0.56f, 0f));
-        foreach (Transform arm in new[] { armL, armR })
-        {
-            Part(arm, "Sleeve", PrimitiveType.Capsule, new Vector3(0f, -0.29f, 0f), new Vector3(0.13f, 0.31f, 0.13f), jacket);
-            Part(arm, "Mitten", PrimitiveType.Sphere, new Vector3(0f, -0.6f, 0.01f), new Vector3(0.11f, 0.12f, 0.11f), m.Boots);
-        }
-        Transform legL = Node("Leg L", pelvis, new Vector3(-0.1f, 0f, 0f));
-        Transform legR = Node("Leg R", pelvis, new Vector3(0.1f, 0f, 0f));
-        foreach (Transform leg in new[] { legL, legR })
-        {
-            Part(leg, "Trouser", PrimitiveType.Capsule, new Vector3(0f, -0.45f, 0f), new Vector3(0.16f, 0.46f, 0.16f), m.Trousers);
-            Part(leg, "Boot", PrimitiveType.Cube, new Vector3(0f, -0.89f, 0.05f), new Vector3(0.14f, 0.12f, 0.26f), m.Boots);
-        }
-        if (seated)
-        {
-            legL.localRotation = Quaternion.Euler(-84f, -6f, 0f);
-            legR.localRotation = Quaternion.Euler(-80f, 7f, 0f);
-            armL.localRotation = Quaternion.Euler(-38f, 0f, 8f);
-            armR.localRotation = Quaternion.Euler(-34f, 0f, -8f);
-        }
-        else if (pose == SurvivorFigure.Pose.Standing)
-        {
-            armL.localRotation = Quaternion.Euler(-18f, 0f, 6f);
-            armR.localRotation = Quaternion.Euler(-18f, 0f, -6f);
-        }
-        fig.pelvis = pelvis; fig.torso = torso; fig.head = head;
-        fig.armL = armL; fig.armR = armR; fig.legL = legL; fig.legR = legR;
-        return fig;
     }
 }

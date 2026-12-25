@@ -30,6 +30,17 @@ public class ScenarioController : MonoBehaviour
     public ScenarioSpec Spec { get; private set; }
     /// <summary>True once the scene runs the six-round shared-path rules (<see cref="UseSixRoundRules"/>).</summary>
     public bool UsesSixRoundRules { get; private set; }
+    /// <summary>True once the scene runs the four-round standard rules (<see cref="UseFourRoundRules"/>).</summary>
+    public bool UsesFourRoundRules { get; private set; }
+    /// <summary>The authored map defines the four-round standard run.</summary>
+    public bool HasFourRoundRun => (sourceScenario != null ? sourceScenario : scenario)?.fourRoundRun is FourRoundRun run &&
+        run.enabled && run.roundGrants != null && run.roundGrants.Count > 0;
+    /// <summary>The authored map defines a scored run (V3, or an archived one).</summary>
+    public bool HasStandardRun => HasObservationRun || HasFourRoundRun || HasSixRoundRun;
+    /// <summary>The authored map holds the scored V3 run (four rounds, no estimate before confirmation).</summary>
+    public bool HasObservationRun => (sourceScenario != null ? sourceScenario : scenario)?.observationRun?.IsAuthored == true;
+    /// <summary>Why the scored run could not start, for the screen; null when nothing is wrong.</summary>
+    public string LoadProblem { get; private set; }
     /// <summary>The authored map defines a six-round study run.</summary>
     public bool HasSixRoundRun => (sourceScenario != null ? sourceScenario : scenario)?.sixRoundRun is SixRoundRun run &&
         run.enabled && run.roundGrants != null && run.roundGrants.Count > 0;
@@ -168,6 +179,169 @@ public class ScenarioController : MonoBehaviour
             string.IsNullOrWhiteSpace(run.briefing) ? authored.Briefing : run.briefing, branches, reports);
     }
 
+    /// <summary>The run's balance as the engine-independent definition (keyed by site ID and branch root).</summary>
+    public static RunDefinition ToFourRoundDefinition(RescueScenarioData data)
+    {
+        FourRoundRun run = data != null ? data.fourRoundRun : null;
+        if (run == null || !run.enabled) return null;
+        var sites = new List<SiteOverride>();
+        foreach (SiteBalance site in run.sites ?? new List<SiteBalance>())
+            sites.Add(new SiteOverride(site?.nodeId, site?.cost ?? 0, site?.survivors ?? 0));
+        var branches = new List<BranchEstimateOverride>();
+        foreach (BranchEstimateRevision estimate in run.branchEstimates ?? new List<BranchEstimateRevision>())
+        {
+            BranchNote note = run.branchNotes?.Find(n => n.rootNodeId == estimate?.rootNodeId);
+            branches.Add(new BranchEstimateOverride(estimate?.rootNodeId, estimate?.reportedSurvivors ?? -1, note?.note));
+        }
+        return new RunDefinition
+        {
+            RulesetId = string.IsNullOrWhiteSpace(run.rulesetId) ? StudyProtocol.EstimateRuleset : run.rulesetId,
+            RoundGrants = new List<int>(run.roundGrants ?? new List<int>()),
+            CarryLimit = run.carryLimit,
+            TelescopeVerification = run.telescopeVerification,
+            Briefing = run.briefing ?? "",
+            Sites = sites,
+            Branches = branches,
+        };
+    }
+
+    /// <summary>
+    /// The authored terrain under its four-round standard run, or null (with the reasons in
+    /// <paramref name="errors"/>) when the asset defines none or the overrides are invalid.
+    /// </summary>
+    public static ScenarioSpec ToFourRoundSpec(RescueScenarioData data, List<string> errors)
+    {
+        RunDefinition run = ToFourRoundDefinition(data);
+        if (run == null) return null;
+        return StandardRun.Build(ToSpec(data), run, errors);
+    }
+
+    /// <summary>
+    /// The scored run of this map: V3 wherever a four-round run is authored. Damaged or missing V3 data stops
+    /// the scene with a reason on screen; it never falls back to the archived V2 numbers. Maps with only the
+    /// archived six-round run keep that one.
+    /// </summary>
+    public bool UseStandardRunRules()
+    {
+        if (UsesFourRoundRules) return true; // the editor preview has already applied its preset
+        if (HasObservationRun || HasFourRoundRun)
+            return UseFourRoundRules((sourceScenario != null ? sourceScenario : scenario).observationRun ?? new CedarBalance());
+        return UseSixRoundRules();
+    }
+
+    /// <summary>
+    /// Switches this scene to a four-round run (null: the archived V2 fixture) before anything is shown: the run's
+    /// own costs, survivor placements, estimates, grants, carry limit and telescope verification
+    /// replace the authored values in the simulation, the runtime copy of the map (site visuals,
+    /// telescope figures, signs) and the public view. Storage badges retire. The authored asset is
+    /// not changed. Invalid overrides or a missing telescope marker stop the scene with an error.
+    /// </summary>
+    public bool UseFourRoundRules() => UseFourRoundRules(null);
+
+    internal bool UseFourRoundRules(CedarBalance balance)
+    {
+        if (UsesFourRoundRules) return balance == null || Spec.RulesetId == CedarBalance.Ruleset;
+        if (!IsReady || UsesSixRoundRules) return false;
+        var errors = new List<string>();
+        ScenarioSpec revised = balance == null ? ToFourRoundSpec(sourceScenario, errors)
+            : balance.Build(ToSpec(sourceScenario), errors);
+        var lookout = TelescopeLookout.Find();
+        if (revised != null && revised.TelescopeVerification)
+        {
+            if (lookout == null) errors.Add(Loc.T("warning.1620", "The four-round run needs the telescope lookout in this scene."));
+            else
+                foreach (NodeSpec node in revised.Nodes)
+                    if (node.Id != ScenarioSpec.CampId && lookout.Site(node.Id) == null)
+                        errors.Add(Loc.T("warning.marker", "Missing telescope marker for site {0}.", node.Id));
+        }
+        if (revised == null || errors.Count > 0)
+        {
+            foreach (string error in errors) Debug.LogError("Four-round run: " + error);
+            Debug.LogError("Four-round run validation failed. Gameplay initialization stopped.");
+            LoadProblem = Loc.T("warning.1624", "The map data for this game did not load. ") + string.Join(" ", errors);
+            IsReady = false;
+            return false;
+        }
+        ApplySharedRun(revised, lookout);
+        UsesFourRoundRules = true;
+        return true;
+    }
+
+    /// <summary>True once the training scene runs the guided practice round (<see cref="UsePracticeRules"/>).</summary>
+    public bool UsesPracticeRules { get; private set; }
+
+    /// <summary>
+    /// Switches the training scene to the guided practice round before anything is shown. It has its
+    /// own specification, simulation and runtime copy of the map; the authored asset is not changed
+    /// and nothing here is read by the scored scene.
+    /// </summary>
+    public bool UsePracticeRules()
+    {
+        if (UsesPracticeRules) return true;
+        if (!IsReady || UsesSixRoundRules || UsesFourRoundRules) return false;
+        var errors = new List<string>();
+        ScenarioSpec practice = PracticeRun.Build(ToSpec(sourceScenario), errors);
+        var lookout = TelescopeLookout.Find();
+        if (lookout == null) errors.Add(Loc.T("warning.1625", "Practice needs the telescope lookout in this scene."));
+        else
+            foreach (string site in PracticeRun.Looks)
+                if (lookout.Site(site) == null) errors.Add(Loc.T("warning.practiceMarker", "Missing practice telescope marker for site {0}.", site));
+        if (practice == null || errors.Count > 0)
+        {
+            foreach (string error in errors) Debug.LogError("Practice round: " + error);
+            IsReady = false;
+            return false;
+        }
+        scenario.branches = new List<BranchReport>();
+        foreach (BranchReportSpec branch in practice.Branches)
+            scenario.branches.Add(new BranchReport { branchName = branch.Name, rootNodeId = branch.RootId, reportedSurvivors = branch.ReportedSurvivors, note = "" });
+        ApplySharedRun(practice, lookout);
+        UsesPracticeRules = true;
+        return true;
+    }
+
+    /// <summary>The simulation, the runtime copy of the map and the scene sites all take the run's values.</summary>
+    private void ApplySharedRun(ScenarioSpec revised, TelescopeLookout lookout)
+    {
+        UseDerivedRules(revised);
+        if (lookout != null)
+        {
+            var sites = new HashSet<string>();
+            foreach (TelescopeSite site in lookout.sites)
+                if (site != null && !string.IsNullOrEmpty(site.nodeId)) sites.Add(site.nodeId);
+            Simulation.TelescopeSites = sites;
+        }
+
+        scenario.totalDays = revised.TotalDays;
+        scenario.totalLogisticsPoints = revised.TotalPoints;
+        scenario.dailyDeploymentCap = revised.DailyCap;
+        scenario.maxExpeditionsPerDay = revised.MaxExpeditions;
+        scenario.briefing = revised.Briefing;
+        foreach (BranchReport branch in scenario.branches)
+        {
+            BranchReportSpec spec = revised.FindBranch(branch.rootNodeId);
+            if (spec == null) continue;
+            branch.branchName = spec.Name; // the name players see
+            branch.note = spec.Note;
+            branch.reportedSurvivors = Mathf.Max(0, spec.ReportedSurvivors); // never read while the total is unknown
+        }
+        scenario.intelligenceReports = new List<IntelligenceReport>();
+        foreach (RescueNodeDefinition node in scenario.nodes)
+        {
+            NodeSpec spec = revised.Get(node.nodeId);
+            if (spec == null) continue;
+            node.difficulty = spec.Difficulty;
+            node.survivorCount = spec.Survivors;
+            node.logisticsReward = 0;
+            node.truthNote = "HERE " + spec.Survivors;
+            if (sceneNodes.TryGetValue(node.nodeId, out RescueNode sceneNode)) sceneNode.LoadDefinition(node);
+        }
+
+        foreach (StorageCampMarker marker in FindObjectsByType<StorageCampMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            marker.Retire();
+        publicCaches = null;
+    }
+
     /// <summary>
     /// Switches this scene to the six-round study rules: the shared-path simulation, and a runtime
     /// copy of the map whose public text matches them (no storage reward, cache marker or tag, the
@@ -178,7 +352,7 @@ public class ScenarioController : MonoBehaviour
     public bool UseSixRoundRules()
     {
         if (UsesSixRoundRules) return true;
-        if (!IsReady) return false;
+        if (!IsReady || UsesFourRoundRules) return false;
         ScenarioSpec revised = ToSixRoundSpec(sourceScenario);
         if (revised == null) return false;
         UseDerivedRules(revised);
@@ -239,6 +413,13 @@ public class ScenarioController : MonoBehaviour
             }
             return publicCaches;
         }
+    }
+
+    /// <summary>The runtime branch behind a scene sign, which is placed under the branch's authored name.</summary>
+    public BranchReport BranchOfSign(string authoredName)
+    {
+        BranchReport authored = (sourceScenario != null ? sourceScenario : scenario)?.branches.Find(b => b.branchName == authoredName);
+        return authored == null ? null : scenario.branches.Find(b => b.rootNodeId == authored.rootNodeId);
     }
 
     /// <summary>The player-visible state. Everything participant-facing should read this.</summary>
@@ -321,12 +502,12 @@ public class ScenarioController : MonoBehaviour
     {
         foreach (RescueNodeDefinition definition in scenario.nodes)
         {
-            RescueNodeDefinition original =
-                sourceScenario.nodes.Find(node => node.nodeId == definition.nodeId);
+            // The rules in force (authored, six- or four-round) define the starting cost.
+            NodeSpec original = Spec.Get(definition.nodeId);
 
             if (original != null)
             {
-                definition.difficulty = original.difficulty;
+                definition.difficulty = original.Difficulty;
             }
 
             if (sceneNodes.TryGetValue(definition.nodeId, out RescueNode sceneNode))
@@ -341,7 +522,7 @@ public class ScenarioController : MonoBehaviour
         }
     }
 
-    public IEnumerable<string> PendingBranchReportMessages() => Simulation.PendingBranchReportMessages();
+    public IEnumerable<string> PendingBranchReportMessages(bool forReading = false) => Simulation.PendingBranchReportMessages(forReading);
 
     public void AcknowledgeBranchReports() => Simulation.AcknowledgeBranchReports();
 }

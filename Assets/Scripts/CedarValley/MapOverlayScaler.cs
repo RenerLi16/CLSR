@@ -44,6 +44,7 @@ public class MapOverlayScaler : MonoBehaviour
         public readonly List<(Text src, Text dst)> Texts = new List<(Text, Text)>();
         public bool OwnerControlsVisibility;
         public bool WasEnabled;
+        public bool IsBranchSign;
     }
 
     /// <summary>While set (telescope sighting), every marker visual and label twin is hidden.</summary>
@@ -79,6 +80,7 @@ public class MapOverlayScaler : MonoBehaviour
     {
         if (visualRoot != null) Destroy(visualRoot.gameObject);
         if (overlay != null) Destroy(overlay.gameObject);
+        if (rim != null) Destroy(rim);
     }
 
     private void Start()
@@ -124,6 +126,25 @@ public class MapOverlayScaler : MonoBehaviour
         };
         if (capsule != null) { m.Radius = capsule.radius; m.Height = capsule.height; m.Center = capsule.center; }
         markers.Add(m);
+        if (ReviewStudyFlow.DrawsMapLabels && anchor.TryGetComponent<RescueNode>(out _)) AddRim(visual.transform, filter.sharedMesh, source.sharedMaterial);
+    }
+
+    private Material rim;
+
+    /// <summary>A pale collar just below a site's disc keeps its edge on forest and rock. It follows the disc and takes no input.</summary>
+    private void AddRim(Transform disc, Mesh mesh, Material like)
+    {
+        if (rim == null) rim = new Material(like) { name = "Site rim (runtime)", color = FrostUiTheme.SiteRim, hideFlags = HideFlags.HideAndDontSave };
+        var collar = new GameObject("Rim", typeof(MeshFilter), typeof(MeshRenderer));
+        collar.transform.SetParent(disc, false);
+        collar.transform.localScale = new Vector3(1.3f, .82f, 1.3f);
+        collar.transform.localPosition = new Vector3(0f, -.22f, 0f);
+        collar.layer = disc.gameObject.layer;
+        collar.GetComponent<MeshFilter>().sharedMesh = mesh;
+        var renderer = collar.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial = rim;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
     }
 
     private void ScanLabels()
@@ -168,7 +189,8 @@ public class MapOverlayScaler : MonoBehaviour
         twin.sizeDelta = src.sizeDelta;
         twin.anchorMin = twin.anchorMax = Vector2.zero;
         var label = new Label { Source = source, SourceRect = src, Anchor = anchor, Twin = twin,
-                                OwnerControlsVisibility = owner, WasEnabled = source.enabled };
+                                OwnerControlsVisibility = owner, WasEnabled = source.enabled,
+                                IsBranchSign = source.name.StartsWith("SignLabel_") };
         foreach (Text t in source.GetComponentsInChildren<Text>(true))
         {
             GameObject copy = Instantiate(t.gameObject, twin, false);
@@ -244,11 +266,22 @@ public class MapOverlayScaler : MonoBehaviour
             float r = worldPixels > 1e-5f ? pixelScale / worldPixels : 1f;
             l.Twin.position = new Vector3(a.x + (p.x - a.x) * r, a.y + (p.y - a.y) * r, 0f);
             l.Twin.localScale = Vector3.one * pixelScale;
+            float textHeight = 0f;
             foreach (var (src, dst) in l.Texts)
             {
                 if (src == null || dst == null) continue;
                 if (dst.text != src.text) dst.text = src.text;
                 dst.color = src.color;
+                textHeight = Mathf.Max(textHeight, dst.preferredHeight);
+            }
+            // A branch sign near the top of the map stays readable below the study board's header
+            // panel instead of sliding under it (the camera and the sign's anchor are unchanged).
+            if (l.IsBranchSign && textHeight > 0f && ReviewStudyFlow.TryGetLiteMapRect(out Rect map))
+            {
+                float mapTop = Screen.height - map.yMin;              // IMGUI y grows downward
+                float half = textHeight * pixelScale * .5f;            // pivot is the vertical middle
+                Vector3 at = l.Twin.position;
+                if (at.y + half > mapTop - 4f) l.Twin.position = new Vector3(at.x, mapTop - 4f - half, 0f);
             }
         }
     }

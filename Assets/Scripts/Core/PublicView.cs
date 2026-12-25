@@ -19,6 +19,8 @@ namespace CLSR.Simulation
         public int Depth;
         public NodeDiscovery Discovery;
         public bool SurvivorsRescuedHere;
+        /// <summary>Telescope rounds: the team has a released sighting of this site. Not by whom, how often or what was seen.</summary>
+        public bool ObservedByTeam;
         /// <summary>Minimum points to pass (revealed when any team reaches the node).</summary>
         public int? KnownDifficulty;
         /// <summary>Survivors still waiting here (revealed when a team passes the node).</summary>
@@ -43,6 +45,18 @@ namespace CLSR.Simulation
         public int RescuedInBranch;
         /// <summary>Shared-path rounds: authored cost of this site (public route information); null on legacy maps.</summary>
         public int? SiteCost;
+        /// <summary>People rescued at this site itself (its local outcome), once a team has reached it.</summary>
+        public int? RescuedHere;
+        /// <summary>Telescope rounds, first-level sites: the estimate is the confirmed original total.</summary>
+        public bool BranchVerified;
+        /// <summary>Telescope rounds, first-level sites: distinct sites of the branch seen through the telescope.</summary>
+        public int BranchSitesObserved;
+        /// <summary>Telescope rounds, first-level sites: distinct sightings that confirm the branch.</summary>
+        public int BranchObservationsNeeded;
+        /// <summary>Telescope rounds, first-level sites: every site of the branch, reached or not.</summary>
+        public int BranchSiteCount;
+        /// <summary>First-level sites with an estimate: max(0, current estimate or confirmed total − rescues in the branch).</summary>
+        public int? BranchRemaining;
         public bool IsReached => Discovery == NodeDiscovery.Reached;
     }
 
@@ -55,6 +69,8 @@ namespace CLSR.Simulation
         private readonly Dictionary<string, PublicNode> byId = new Dictionary<string, PublicNode>();
 
         public string ScenarioName;
+        /// <summary>The rules in force; decides which site names players see (<see cref="SiteNames"/>).</summary>
+        public string RulesetId;
         public int Day;
         public int TotalDays;
         public int Pool;
@@ -69,6 +85,12 @@ namespace CLSR.Simulation
         public int NextGrant;
         public int PendingPoints;
         public int PointsGranted;
+        /// <summary>Shared-path rounds: most unspent points banked into the next round, or null when all carry.</summary>
+        public int? CarryLimit;
+        /// <summary>Shared-path rounds: every point that has expired so far.</summary>
+        public int PointsExpired;
+        /// <summary>Telescope coordination and majority verification are part of these rules.</summary>
+        public bool TelescopeVerification;
         public int TotalRescued;
         public bool GameOver;
         public bool BranchReportsPending;
@@ -78,6 +100,21 @@ namespace CLSR.Simulation
         public readonly List<string> ReleasedReports = new List<string>();
 
         public int TodayBudget => GameOver ? 0 : SharedPathPricing ? Pool : System.Math.Min(DailyCap, Pool);
+
+        /// <summary>Unspent points that would be banked after a plan costing <paramref name="cost"/> (0 in the last round).</summary>
+        public int CarriedAfter(int cost)
+        {
+            int unspent = System.Math.Max(0, Pool - cost);
+            if (!SharedPathPricing || GameOver || Day >= TotalDays) return 0;
+            return CarryLimit.HasValue ? System.Math.Min(unspent, CarryLimit.Value) : unspent;
+        }
+
+        /// <summary>Unspent points that would expire before the next grant after a plan costing <paramref name="cost"/>.</summary>
+        public int ExpiringAfter(int cost)
+        {
+            if (!SharedPathPricing || GameOver || Day >= TotalDays) return 0;
+            return System.Math.Max(0, Pool - cost) - CarriedAfter(cost);
+        }
 
         // ----- Shared-path quotes. Committed visits only: a draft never counts as reached. -----
 
@@ -190,6 +227,7 @@ namespace CLSR.Simulation
             var view = new PublicView
             {
                 ScenarioName = spec.Name,
+                RulesetId = spec.RulesetId,
                 Day = sim.Day,
                 TotalDays = spec.TotalDays,
                 Pool = sim.Pool,
@@ -200,6 +238,9 @@ namespace CLSR.Simulation
                 NextGrant = sim.NextGrant,
                 PendingPoints = sim.PendingPoints,
                 PointsGranted = sim.PointsGranted,
+                CarryLimit = spec.SharedPathPricing && spec.LimitedCarry ? spec.CarryLimit : (int?)null,
+                PointsExpired = sim.PointsExpired,
+                TelescopeVerification = spec.TelescopeVerification,
                 TotalRescued = sim.TotalRescued,
                 GameOver = sim.GameOver,
                 BranchReportsPending = sim.HasPendingBranchReports,
@@ -223,12 +264,15 @@ namespace CLSR.Simulation
                     Discovery = passed ? NodeDiscovery.Reached :
                         sim.IsExplored(id) ? NodeDiscovery.Blocked : NodeDiscovery.Unexplored,
                     SurvivorsRescuedHere = sim.IsRescued(id),
+                    ObservedByTeam = spec.TelescopeVerification && sim.WasScoped(id),
                     KnownDifficulty = sim.PublicSiteCost(id),
                     SiteCost = spec.SharedPathPricing ? sim.CurrentDifficulty(id) : (int?)null,
                     KnownRemainingHere = passed ? sim.RemainingHere(id) : (int?)null,
-                    KnownRemainingBeyond = passed ? sim.RemainingBeyond(id) : (int?)null,
-                    KnownBranchRemaining = parentPassed || (firstLevel && spec.ExactRootTotalsPublic)
+                    // Telescope rules reveal a reached site's own outcome only, never totals beyond it.
+                    KnownRemainingBeyond = passed && !spec.LocalRevealOnly ? sim.RemainingBeyond(id) : (int?)null,
+                    KnownBranchRemaining = !spec.LocalRevealOnly && (parentPassed || (firstLevel && spec.ExactRootTotalsPublic))
                         ? sim.RemainingInSubtree(id) : (int?)null,
+                    RescuedHere = passed ? (sim.IsRescued(id) ? def.Survivors : 0) : (int?)null,
                     CacheClaimed = sim.IsCacheClaimed(id),
                     RescuedInBranch = firstLevel ? sim.RescuedInBranch(id) : 0,
                 };
@@ -241,9 +285,21 @@ namespace CLSR.Simulation
                 {
                     node.BranchName = branch.Name;
                     node.BranchNote = branch.Note;
-                    node.InitialBranchReport = branch.ReportedSurvivors;
-                    node.BranchEstimate = sim.BranchEstimate(branch);
-                    node.BranchEstimateRevised = sim.HasRevisedEstimate(id);
+                    bool initial = spec.InitialEstimates; // otherwise the total stays absent until it is confirmed
+                    if (initial) node.InitialBranchReport = branch.ReportedSurvivors;
+                    if (initial || sim.IsBranchVerified(id))
+                    {
+                        node.BranchEstimate = sim.BranchEstimate(branch);
+                        node.BranchEstimateRevised = sim.HasRevisedEstimate(id);
+                        node.BranchRemaining = System.Math.Max(0, node.BranchEstimate.Value - node.RescuedInBranch);
+                    }
+                    if (spec.TelescopeVerification)
+                    {
+                        node.BranchVerified = sim.IsBranchVerified(id);
+                        node.BranchSitesObserved = sim.ObservedSitesInBranch(id);
+                        node.BranchObservationsNeeded = spec.VerificationThreshold(id);
+                        node.BranchSiteCount = spec.BranchSites(id).Count;
+                    }
                 }
                 view.Nodes.Add(node);
                 view.byId[id] = node;

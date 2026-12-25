@@ -72,7 +72,7 @@ public sealed class UiCaptureDriver : MonoBehaviour
 
     private IEnumerator Launch(GameMode mode)
     {
-        if (mode == GameMode.FullGame) FindAnyObjectByType<StartMenuController>().StartGame();
+        if (mode == GameMode.FullGame) FindAnyObjectByType<StartMenuController>().StartGame(true); // the researcher setup has the settings these checks press
         else GameModes.Start(mode);
         yield return Until(() => SceneManager.GetActiveScene().name == GameModes.CedarScene &&
                                  (CedarV16Flow.Active != null || ReviewStudyFlow.ActiveFlow != null));
@@ -118,11 +118,8 @@ public sealed class UiCaptureDriver : MonoBehaviour
         yield return Launch(GameMode.OneScene);
         yield return Shot("03-standard-setup");
         Std.DevStartPractice(2);
-        yield return WaitPhase("Practice", "PrototypeMap");
+        yield return WaitPhase("Observe", "PrototypeMap");
         yield return Shot("04-practice-board");
-        string practiceRoot = FindAnyObjectByType<ScenarioController>().CurrentScenario.nodes.First(n => n.parentNodeId == "Camp").nodeId;
-        Std.DevSelectDestination(practiceRoot);
-        yield return Shot("05-practice-destination");
         Std.DevRunPractice();
         yield return Shot("06-practice-result");
         Std.DevStartScenario();
@@ -145,8 +142,10 @@ public sealed class UiCaptureDriver : MonoBehaviour
         Std.DevSelectDestination("W3");
         Std.DevToggleDestination("W3");
         Std.DevSelectDestination("W4");
-        yield return Shot("14-dispatch-destination");
-        Std.DevToggleDestination("W4");
+        yield return Shot("14-dispatch-destination");   // W4 adds 2 to the W3 draft: over the round-1 balance
+        Std.DevToggleDestination("W3");                 // four-round run: a plan that fits round 1's 2 points
+        Std.DevToggleDestination("W1");
+        Std.DevToggleDestination("C1");
         yield return Shot("15-dispatch-saved");
         Std.DevAdvanceBoard();
         yield return Until(() => Std.DevPhase == "Intervention");
@@ -176,7 +175,7 @@ public sealed class UiCaptureDriver : MonoBehaviour
         // ---------------- Full Game: three dispatches in one round (Blackridge is no longer a participant map)
         yield return Launch(GameMode.FullGame);
         Std.DevStartPractice(3);
-        yield return WaitPhase("Practice", "PrototypeMap");
+        yield return WaitPhase("Observe", "PrototypeMap");
         Std.DevRunPractice();
         Std.DevStartScenario();
         yield return WaitPhase("Observe", GameModes.CedarScene);

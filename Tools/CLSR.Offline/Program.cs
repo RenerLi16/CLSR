@@ -22,8 +22,15 @@ namespace CLSR.Offline
                     return Tests.TestRunner.Run(root);
                 case "eval":
                     return Evaluate(root, args);
+                case "research":
+                    return ResearchFiles.Run(root, args.Skip(1).ToArray());
+                case "fixtures":
+                    var problems = new List<string>();
+                    ScenarioSpec scored = ScenarioAssetLoader.LoadScored(Path.Combine(root, "Assets", "Scenario Data", "S3_CedarValley.asset"), problems);
+                    if (scored == null) { Console.WriteLine(string.Join("\n", problems)); return 1; }
+                    return SupportFixtures.Write(root, scored);
                 default:
-                    Console.WriteLine("Usage: dotnet run -c Release -- test | eval [--variants N] [--out DIR]");
+                    Console.WriteLine("Usage: dotnet run -c Release -- test | eval [--variants N] [--out DIR] | research ... | fixtures");
                     return command == "help" ? 0 : 2;
             }
         }

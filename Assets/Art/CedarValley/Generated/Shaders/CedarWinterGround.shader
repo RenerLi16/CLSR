@@ -117,6 +117,8 @@ Shader "CLSR/Winter Ground"
                 exposure = smoothstep(0.08, 0.92, exposure);
                 // rock only shows through on real slopes; gentle ground keeps its snow
                 exposure *= smoothstep(0.985, 0.86, n0.y);
+                // distant hills beyond the board keep their form but lose the fine rock grain with the haze
+                exposure *= 1 - 0.85 * saturate(WinterHazeAmount(wp) * 1.6);
                 c = lerp(c, rock, exposure);
 
                 // ---- normals and macro tone

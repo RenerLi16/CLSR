@@ -39,7 +39,7 @@ public sealed partial class CedarV16Flow
     {
         if (step == Step.Handoff)
         {
-            if (FrostUi.Handoff(player + 1, round == 1 ? "Private observation and first vote" : "Second private vote"))
+            if (FrostUi.Handoff(player + 1, round == 1 ? Loc.T("alternate.644", "Private observation and first vote") : Loc.T("alternate.645", "Second private vote")))
                 TakeDevice();
             return;
         }
@@ -55,7 +55,7 @@ public sealed partial class CedarV16Flow
         FrostUi.Column(w);
         GUILayout.BeginArea(new Rect(x, panel.y + p, w, panel.height));
         GUILayout.BeginVertical(GUILayout.Width(w));
-        GUILayout.Label("CASCADE LAB · ONE SCENE GAME — ALTERNATIVE VERSION", FrostUi.Caption);
+        FrostUi.Label(Loc.T("alternate.646", "CASCADE LAB · ONE SCENE GAME — ALTERNATIVE VERSION"), FrostUi.Caption);
         GUILayout.Space(4f * Scale);
         DrawHeader();
         GUILayout.EndVertical();
@@ -101,32 +101,34 @@ public sealed partial class CedarV16Flow
     {
         switch (step)
         {
-            case Step.Setup: Task("Setup", "One Scene Game — Alternative Version"); break;
-            case Step.Brief: Task("Team briefing", "How this decision works"); break;
-            case Step.Observation: Task("Private observation", "Player " + (player + 1)); break;
+            case Step.Setup: Task(Loc.T("alternate.647", "Setup"), Loc.T("alternate.648", "One Scene Game — Alternative Version")); break;
+            case Step.Brief: Task(Loc.T("alternate.649", "Team briefing"), Loc.T("alternate.650", "How this decision works")); break;
+            case Step.Observation: Task(Loc.T("alternate.651", "Private observation"), Loc.T("handoff.466", "Player {0}", player + 1)); break;
             case Step.Vote:
-                Task((round == 1 ? "First" : "Second") + " private vote · round " + round + " of 2", "Player " + (player + 1));
-                GUILayout.Label("Two separate decisions. This vote spends nothing and dispatches nobody.", FrostUi.Secondary);
+                Task(round == 1
+                    ? Loc.T("v16.vote.first", "First private vote · round 1 of 2")
+                    : Loc.T("v16.vote.second", "Second private vote · round 2 of 2"), Loc.T("handoff.466", "Player {0}", player + 1));
+                FrostUi.Label(Loc.T("alternate.656", "Two separate decisions. This vote spends nothing and dispatches nobody."), FrostUi.Secondary);
                 break;
-            case Step.Tentative: Task("Team decision · after round 1", "Tentative decision"); break;
-            case Step.Support: Task(supportTitle ?? "Message", "Message for the team"); break;
-            case Step.Discuss: Task("Team discussion", "Talk it through"); break;
-            case Step.Captain: Task("Captain · Player 3", "Final decision"); break;
-            case Step.Confirm: Task("Captain · Player 3", "Confirm the final decision"); break;
-            case Step.Schedule: Task("Decision resolved", ScheduleName); break;
-            case Step.Day: Task($"Results · day {outcomes[daysRun - 1].Day} of {CedarV16.Days}", $"Day {outcomes[daysRun - 1].Day} results"); break;
-            case Step.Final: Task("Results", "Search complete"); break;
+            case Step.Tentative: Task(Loc.T("alternate.657", "Team decision · after round 1"), Loc.T("alternate.658", "Tentative decision")); break;
+            case Step.Support: Task(supportTitle ?? Loc.T("v16.message", "Message"), Loc.T("alternate.659", "Message for the team")); break;
+            case Step.Discuss: Task(Loc.T("alternate.660", "Team discussion"), Loc.T("alternate.661", "Talk it through")); break;
+            case Step.Captain: Task(Loc.T("alternate.662", "Captain · Player 3"), Loc.T("alternate.663", "Final decision")); break;
+            case Step.Confirm: Task(Loc.T("alternate.662", "Captain · Player 3"), Loc.T("alternate.664", "Confirm the final decision")); break;
+            case Step.Schedule: Task(Loc.T("alternate.665", "Decision resolved"), ScheduleName); break;
+            case Step.Day: Task(Loc.T("alternate.666", "Results · day {0} of {1}", outcomes[daysRun - 1].Day, CedarV16.Days), Loc.T("alternate.667", "Day {0} results", outcomes[daysRun - 1].Day)); break;
+            case Step.Final: Task(Loc.T("round.204", "Results"), Loc.T("alternate.668", "Search complete")); break;
         }
     }
 
     private static void Task(string caption, string heading)
     {
-        GUILayout.Label(caption.ToUpperInvariant(), FrostUi.Caption);
+        FrostUi.Label(caption.ToUpperInvariant(), FrostUi.Caption);
         GUILayout.Space(2f * Scale);
-        GUILayout.Label(heading, FrostUi.Heading);
+        FrostUi.Label(heading, FrostUi.Heading);
     }
 
-    private string ScheduleName => finalScout ? "Dispatcher's revised schedule" : "Plan " + CedarV16Deck.LetterName(finalLetter) + " as printed";
+    private string ScheduleName => finalScout ? Loc.T("alternate.669", "Dispatcher's revised schedule") : Loc.T("v16.printed", "Plan {0} as printed", CedarV16Deck.LetterName(finalLetter));
 
     // =================================================================== body (scrolls)
 
@@ -151,68 +153,68 @@ public sealed partial class CedarV16Flow
 
     private void DrawSetup()
     {
-        FrostUi.BodyText("Cedar Valley with prepared three-day plans and paid scouting. Three players make one rescue decision before the first dispatch.");
-        FrostUi.Section("Support condition");
-        FrostUi.SecondaryText("Applies to the whole run. Select one, or use Random.");
+        FrostUi.BodyText(Loc.T("briefing.672", "Cedar Valley with prepared three-day plans and paid scouting. Three players make one rescue decision before the first dispatch."));
+        FrostUi.Section(Loc.T("briefing.673", "Support condition"));
+        FrostUi.SecondaryText(Loc.T("briefing.674", "Applies to the whole run. Select one, or use Random."));
         for (int i = 0; i < Conditions.Length; i++)
             if (FrostUi.Option(Conditions[i], setupCondition == i)) setupCondition = i;
-        FrostUi.Section("Researcher options");
-        GUILayout.Label("Trial variant", FrostUi.BodyStrong);
+        FrostUi.Section(Loc.T("briefing.675", "Researcher options"));
+        FrostUi.Label(Loc.T("briefing.676", "Trial variant"), FrostUi.BodyStrong);
         GUILayout.Space(4f * Scale);
         for (int i = 0; i < TrialChoices.Length; i++)
             if (FrostUi.Option(TrialChoices[i], setupTrial == i)) setupTrial = i;
         GUILayout.Space(FrostUi.Gap);
-        setupShuffle = FrostUi.Checkbox("Shuffle which plan carries which letter", setupShuffle);
-        setupSkipTimers = FrostUi.Checkbox("Skip countdowns for reviewer walkthrough", setupSkipTimers);
+        setupShuffle = FrostUi.Checkbox(Loc.T("briefing.677", "Shuffle which plan carries which letter"), setupShuffle);
+        setupSkipTimers = FrostUi.Checkbox(Loc.T("briefing.678", "Skip countdowns for reviewer walkthrough"), setupSkipTimers);
         if (ReviewStudyFlowLogAvailable)
-            setupWriteLog = FrostUi.Checkbox("Write local event log: mode, trial, plan letters, anonymous player-slot votes and confidence, the support message shown, the final decision, the schedule run and rescues. No names or free text.", setupWriteLog);
+            setupWriteLog = FrostUi.Checkbox(Loc.T("briefing.679", "Write local event log: mode, trial, plan letters, anonymous player-slot votes and confidence, the support message shown, the final decision, the schedule run and rescues. No names or free text."), setupWriteLog);
     }
 
     private void DrawBrief()
     {
-        FrostUi.BodyText("Three players make one rescue decision together, before the first dispatch. Nothing is spent or dispatched until the captain (Player 3) commits.");
-        FrostUi.Section("Two separate decisions");
-        FrostUi.BodyText("1.  Which plan would you use if the team skips scouting?", true);
-        FrostUi.BodyText("2.  Should the team spend 1 logistics point to scout " + CedarV16.VerifiedArea + "?", true);
-        FrostUi.Section("Plan cards");
-        FrostUi.BodyText("A plan card is a complete three-day schedule prepared by the dispatcher. Each day lists its expeditions (at most 2), where each one goes and how many logistics points it carries. The team chooses one card as a whole: its points cannot be moved, added to or changed, and no destination can be added. Every point a team carries is spent crossing the trail; it keeps walking while it can pay the next stretch.");
-        FrostUi.Section("Budget");
-        FrostUi.BodyText("The team starts with 6 logistics points and can spend at most 5 on any one day. N3 on North Ridge is a supply camp: the day after a team passes it, 5 more points arrive. A card already assigns every point it will use; points a card leaves unused are not spent anywhere else.");
-        FrostUi.Section("Scouting");
-        FrostUi.BodyText("Before Day 1 the team may pay 1 point to send scouts to verify " + CedarV16.VerifiedArea + ". If the team pays, the dispatcher (the system) runs its own prepared schedule with the 10 points left, based on what the scouts find; the team does not choose or edit routes after that. If the team skips scouting, the chosen card runs exactly as printed, day by day.");
-        FrostUi.Section("What is known");
-        FrostUi.BodyText("The total number of people missing across the map is unknown. Decide from the limited sightings, the trail costs and the budget.");
-        FrostUi.BodyText("Camp briefing (an earlier aerial pass, not re-checked): River Road about 5–7 people, one riverbank section unconfirmed; North Ridge about 3–5; West Woods about 4–6.");
+        FrostUi.BodyText(Loc.T("briefing.680", "Three players make one rescue decision together, before the first dispatch. Nothing is spent or dispatched until the captain (Player 3) commits."));
+        FrostUi.Section(Loc.T("briefing.681", "Two separate decisions"));
+        FrostUi.BodyText(Loc.T("briefing.682", "1.  Which plan would you use if the team skips scouting?"), true);
+        FrostUi.BodyText(Loc.T("briefing.683", "2.  Should the team spend 1 logistics point to scout {0}?", CedarV16.VerifiedArea), true);
+        FrostUi.Section(Loc.T("briefing.684", "Plan cards"));
+        FrostUi.BodyText(Loc.T("briefing.685", "A plan card is a complete three-day schedule prepared by the dispatcher. Each day lists its expeditions (at most 2), where each one goes and how many logistics points it carries. The team chooses one card as a whole: its points cannot be moved, added to or changed, and no destination can be added. Every point a team carries is spent crossing the trail; it keeps walking while it can pay the next stretch."));
+        FrostUi.Section(Loc.T("briefing.686", "Budget"));
+        FrostUi.BodyText(Loc.T("briefing.687", "The team starts with 6 logistics points and can spend at most 5 on any one day. N3 on North Ridge is a supply camp: the day after a team passes it, 5 more points arrive. A card already assigns every point it will use; points a card leaves unused are not spent anywhere else."));
+        FrostUi.Section(Loc.T("briefing.688", "Scouting"));
+        FrostUi.BodyText(Loc.T("v16.scouting", "Before Day 1 the team may pay 1 point to send scouts to verify {0}. If the team pays, the dispatcher (the system) runs its own prepared schedule with the 10 points left, based on what the scouts find; the team does not choose or edit routes after that. If the team skips scouting, the chosen card runs exactly as printed, day by day.", CedarV16.VerifiedArea));
+        FrostUi.Section(Loc.T("briefing.691", "What is known"));
+        FrostUi.BodyText(Loc.T("briefing.692", "The total number of people missing across the map is unknown. Decide from the limited sightings, the trail costs and the budget."));
+        FrostUi.BodyText(Loc.T("briefing.693", "Camp briefing (an earlier aerial pass, not re-checked): River Road about 5–7 people, one riverbank section unconfirmed; North Ridge about 3–5; West Woods about 4–6."));
         if (trial == CedarV16Trial.NeedProbe)
         {
-            FrostUi.BodyText("Old thermal and radio record (previous round, not re-checked): three days ago a sweep marked a faint, intermittent echo near the C3 upper tents on Cliff Pass, sized at 4–5 people. Records like this have mostly been false echoes from generators or wind in empty tents; about " + CedarV16.NeedProbePriorPercent + "% turned out to be real.");
-            FrostUi.BodyText("If the team scouts and people are there, the dispatcher's 10-point schedule is expected to rescue about 13; if the echo is false, about 10, one fewer than running the best card directly (about 11). Weighing those at about " + CedarV16.NeedProbePriorPercent + "%: about 11.0 expected without scouting, about 11.05 with it.");
+            FrostUi.BodyText(Loc.T("v16.echo", "Old thermal and radio record (previous round, not re-checked): three days ago a sweep marked a faint, intermittent echo near the C3 upper tents on Cliff Pass, sized at 4–5 people. Records like this have mostly been false echoes from generators or wind in empty tents; about {0}% turned out to be real.", CedarV16.NeedProbePriorPercent));
+            FrostUi.BodyText(Loc.T("v16.weigh", "If the team scouts and people are there, the dispatcher's 10-point schedule is expected to rescue about 13; if the echo is false, about 10, one fewer than running the best card directly (about 11). Weighing those at about {0}%: about 11.0 expected without scouting, about 11.05 with it.", CedarV16.NeedProbePriorPercent));
         }
         else
         {
-            FrostUi.BodyText("Earlier high-resolution aerial photo (older, not re-checked): no clear figures anywhere on Cliff Pass, only one or two suspicious dark spots.");
-            FrostUi.BodyText("If people are on Cliff Pass, the cliff card is expected to rescue 14 and scouting first about 13. If the whole line is empty, the cliff card drops to about 8, the other card still rescues about 9, and scouting first about 10.");
+            FrostUi.BodyText(Loc.T("briefing.698", "Earlier high-resolution aerial photo (older, not re-checked): no clear figures anywhere on Cliff Pass, only one or two suspicious dark spots."));
+            FrostUi.BodyText(Loc.T("briefing.699", "If people are on Cliff Pass, the cliff card is expected to rescue 14 and scouting first about 13. If the whole line is empty, the cliff card drops to about 8, the other card still rescues about 9, and scouting first about 10."));
         }
-        FrostUi.Section("The " + (deck.Count == 3 ? "three" : "two") + " plan cards");
-        FrostUi.SecondaryText("Click a card to preview its routes on the map.");
+        FrostUi.Section(deck.Count == 3 ? Loc.T("v16.cards.three", "The three plan cards") : Loc.T("v16.cards.two", "The two plan cards"));
+        FrostUi.SecondaryText(Loc.T("budget.702", "Click a card to preview its routes on the map."));
         for (int letter = 0; letter < deck.Count; letter++)
             if (PlanCard(letter, false, inspectLetter == letter)) inspectLetter = inspectLetter == letter ? -1 : letter;
 
-        FrostUi.Section("Budget check");
-        GUILayout.Label("1. Without scouting, what is the most the team can spend over the three days?", FrostUi.BodyStrong);
+        FrostUi.Section(Loc.T("budget.703", "Budget check"));
+        FrostUi.Label(Loc.T("budget.704", "1. Without scouting, what is the most the team can spend over the three days?"), FrostUi.BodyStrong);
         GUILayout.Space(4f * Scale);
         ChoiceRow(new[] { 10, 11, 12 }, ref briefAnswer1, budgetChecked);
-        GUILayout.Label("2. If the team pays 1 point to scout, what is the most it can spend over the three days?", FrostUi.BodyStrong);
+        FrostUi.Label(Loc.T("budget.705", "2. If the team pays 1 point to scout, what is the most it can spend over the three days?"), FrostUi.BodyStrong);
         GUILayout.Space(4f * Scale);
         ChoiceRow(new[] { 9, 10, 11 }, ref briefAnswer2, budgetChecked);
         if (budgetChecked)
         {
             bool ok1 = budgetAnswer1 == CedarV16.BudgetWithoutScouting, ok2 = budgetAnswer2 == CedarV16.BudgetWithScouting;
-            FrostUi.Status((ok1 ? "1. Correct: " : "1. Not quite: ") + "11 points (6 at the start + 5 from the supply camp).",
+            FrostUi.Status((ok1 ? Loc.T("budget.706", "1. Correct: ") : Loc.T("budget.707", "1. Not quite: ")) + Loc.T("budget.708", "11 points (6 at the start + 5 from the supply camp)."),
                 ok1 ? FrostUi.Tone.Success : FrostUi.Tone.Warning);
-            FrostUi.Status((ok2 ? "2. Correct: " : "2. Not quite: ") + "10 points (6 − 1 for scouting + 5 from the supply camp).",
+            FrostUi.Status((ok2 ? Loc.T("budget.709", "2. Correct: ") : Loc.T("budget.710", "2. Not quite: ")) + Loc.T("budget.711", "10 points (6 − 1 for scouting + 5 from the supply camp)."),
                 ok2 ? FrostUi.Tone.Success : FrostUi.Tone.Warning);
-            FrostUi.SecondaryText("There is no reserve: whatever a card does not use is simply not spent.");
+            FrostUi.SecondaryText(Loc.T("budget.712", "There is no reserve: whatever a card does not use is simply not spent."));
         }
     }
 
@@ -229,10 +231,10 @@ public sealed partial class CedarV16Flow
     private void DrawObservation()
     {
         Observation observation = ObservationFor(player);
-        GUILayout.Label(observation.Heading.ToUpperInvariant() + " · SEEN FROM THE CAMP LOOKOUT", FrostUi.Caption);
+        FrostUi.Label(Loc.T("v16.seen", "{0} · SEEN FROM THE CAMP LOOKOUT", observation.Heading.ToUpperInvariant()), FrostUi.Caption);
         GUILayout.Space(4f * Scale);
         SupportMessage(observation.Note);
-        FrostUi.SecondaryText("Only you have seen this. Share it in the discussion if you choose.");
+        FrostUi.SecondaryText(Loc.T("budget.714", "Only you have seen this. Share it in the discussion if you choose."));
     }
 
     // ------------------------------------------------------------------ the vote: two labelled decisions
@@ -241,45 +243,45 @@ public sealed partial class CedarV16Flow
         if (round == 2 && votes1[player] != null)
         {
             CedarV16Vote first = votes1[player];
-            FrostUi.Status("Your first answers: Plan " + CedarV16Deck.LetterName(first.Letter) + " · scouting " +
-                           (first.Scout == true ? "yes" : "no") + " · confidence " + first.Confidence + ". You may keep or change both.",
+            FrostUi.Status(Loc.T("v16.previous", "Your first answers: Plan {letter} · scouting {yesNo} · confidence {rating}. You may keep or change both.", CedarV16Deck.LetterName(first.Letter), 
+                    first.Scout == true ? Loc.T("v16.yes", "yes") : Loc.T("v16.no", "no"), first.Confidence),
                 FrostUi.Tone.Info);
         }
 
-        DecisionGroup("Decision 1", "Which plan would you use if the team skips scouting?", () =>
+        DecisionGroup(Loc.T("budget.719", "Decision 1"), Loc.T("budget.720", "Which plan would you use if the team skips scouting?"), () =>
         {
             Rect row = GUILayoutUtility.GetRect(1f, FrostUi.SmallControlHeight, GUILayout.ExpandWidth(true));
             float w = (row.width - (deck.Count - 1) * FrostUi.Gap) / deck.Count;
             for (int letter = 0; letter < deck.Count; letter++)
                 if (FrostUi.ChipOptionAt(new Rect(row.x + letter * (w + FrostUi.Gap), row.y, w, row.height),
-                        "Plan " + CedarV16Deck.LetterName(letter), draft.Letter == letter))
+                        Loc.T("alternate.670", "Plan {0}", CedarV16Deck.LetterName(letter)), draft.Letter == letter))
                 {
                     draft.Letter = letter;
                     inspectLetter = letter;
                 }
             GUILayout.Space(FrostUi.Gap);
         });
-        DecisionGroup("Decision 2", "Should the team spend 1 logistics point to scout?", () =>
+        DecisionGroup(Loc.T("budget.721", "Decision 2"), Loc.T("budget.722", "Should the team spend 1 logistics point to scout?"), () =>
         {
             Rect row = GUILayoutUtility.GetRect(1f, FrostUi.SmallControlHeight, GUILayout.ExpandWidth(true));
             float w = (row.width - FrostUi.Gap) / 2f;
-            if (FrostUi.ChipOptionAt(new Rect(row.x, row.y, w, row.height), "Yes, scout", draft.Scout == true)) draft.Scout = true;
-            if (FrostUi.ChipOptionAt(new Rect(row.x + w + FrostUi.Gap, row.y, w, row.height), "No, skip", draft.Scout == false)) draft.Scout = false;
+            if (FrostUi.ChipOptionAt(new Rect(row.x, row.y, w, row.height), Loc.T("budget.723", "Yes, scout"), draft.Scout == true)) draft.Scout = true;
+            if (FrostUi.ChipOptionAt(new Rect(row.x + w + FrostUi.Gap, row.y, w, row.height), Loc.T("budget.724", "No, skip"), draft.Scout == false)) draft.Scout = false;
             GUILayout.Space(4f * Scale);
-            FrostUi.SecondaryText("Scouting verifies " + CedarV16.VerifiedArea + ". Separate from the plan choice.");
+            FrostUi.SecondaryText(Loc.T("v16.verifies", "Scouting verifies {0}. Separate from the plan choice.", CedarV16.VerifiedArea));
         });
         draft.Confidence = Mathf.RoundToInt(FrostUi.Slider(draft.Confidence, 0f, 100f, 5f,
-            "How confident are you in these answers?  " + draft.Confidence + " / 100"));
+            Loc.T("v16.confidence", "How confident are you in these answers?  {0} / 100", draft.Confidence)));
 
         if (round == 1 && observationDone)
         {
-            FrostUi.Section("Your private observation");
+            FrostUi.Section(Loc.T("budget.728", "Your private observation"));
             FrostUi.SecondaryText(ObservationFor(player).Note);
         }
-        FrostUi.Section("Compare the " + (deck.Count == 3 ? "three" : "two") + " plans");
-        FrostUi.SecondaryText("Clicking a card previews its routes on the map; it does not change your vote.");
+        FrostUi.Section(deck.Count == 3 ? Loc.T("v16.compare.three", "Compare the three plans") : Loc.T("v16.compare.two", "Compare the two plans"));
+        FrostUi.SecondaryText(Loc.T("budget.731", "Clicking a card previews its routes on the map; it does not change your vote."));
         for (int letter = 0; letter < deck.Count; letter++)
-            if (PlanCard(letter, draft.Letter == letter, inspectLetter == letter, "Your vote")) inspectLetter = letter;
+            if (PlanCard(letter, draft.Letter == letter, inspectLetter == letter, Loc.T("scout.732", "Your vote"))) inspectLetter = letter;
     }
 
     private static void DecisionGroup(string label, string question, System.Action content)
@@ -292,8 +294,8 @@ public sealed partial class CedarV16Flow
         GUILayout.Space(12f * s);
         GUILayout.BeginVertical();
         GUILayout.Space(8f * s);
-        GUILayout.Label(label.ToUpperInvariant(), new GUIStyle(FrostUi.Caption) { normal = { textColor = FrostUi.Amber } });
-        GUILayout.Label(question, FrostUi.BodyStrong);
+        FrostUi.Label(label.ToUpperInvariant(), new GUIStyle(FrostUi.Caption) { normal = { textColor = FrostUi.Amber } });
+        FrostUi.Label(question, FrostUi.BodyStrong);
         GUILayout.Space(6f * s);
         content();
         GUILayout.EndVertical();
@@ -312,53 +314,53 @@ public sealed partial class CedarV16Flow
 
     private void DrawTentative()
     {
-        DecisionSummary(tally1.Letter, tally1.Scout, "Tentative choice");
+        DecisionSummary(tally1.Letter, tally1.Scout, Loc.T("scout.733", "Tentative choice"));
         FrostUi.SecondaryText(TallyCounts(tally1));
-        FrostUi.BodyText("Discuss it as a team. Nothing has been spent or dispatched. The plan answer is what the team would run without verification; the scouting answer is a separate decision.");
-        PlanCard(tally1.Letter, true, inspectLetter < 0 || inspectLetter == tally1.Letter, "Tentative choice");
+        FrostUi.BodyText(Loc.T("scout.734", "Discuss it as a team. Nothing has been spent or dispatched. The plan answer is what the team would run without verification; the scouting answer is a separate decision."));
+        PlanCard(tally1.Letter, true, inspectLetter < 0 || inspectLetter == tally1.Letter, Loc.T("scout.733", "Tentative choice"));
     }
 
     private void DrawDiscuss()
     {
-        DecisionSummary(tally1.Letter, tally1.Scout, "Tentative choice");
-        GUILayout.Label((supportTitle ?? "").ToUpperInvariant(), FrostUi.Caption);
+        DecisionSummary(tally1.Letter, tally1.Scout, Loc.T("scout.733", "Tentative choice"));
+        FrostUi.Label((supportTitle ?? "").ToUpperInvariant(), FrostUi.Caption);
         GUILayout.Space(4f * Scale);
         SupportMessage(supportText);
-        FrostUi.BodyText("Talk it through, then each player votes again in private. Players may change either answer.");
+        FrostUi.BodyText(Loc.T("scout.735", "Talk it through, then each player votes again in private. Players may change either answer."));
     }
 
     private void DrawCaptain()
     {
-        DecisionSummary(tally2.Letter, tally2.Scout, "Second-vote result");
+        DecisionSummary(tally2.Letter, tally2.Scout, Loc.T("scout.736", "Second-vote result"));
         FrostUi.SecondaryText(TallyCounts(tally2));
-        FrostUi.SecondaryText("The captain confirms the team's final scouting choice and plan card. The second-vote result is filled in; the captain may change it after discussion.");
-        DecisionGroup("Scouting", "Should the team spend 1 logistics point to scout?", () =>
+        FrostUi.SecondaryText(Loc.T("scout.737", "The captain confirms the team's final scouting choice and plan card. The second-vote result is filled in; the captain may change it after discussion."));
+        DecisionGroup(Loc.T("briefing.688", "Scouting"), Loc.T("budget.722", "Should the team spend 1 logistics point to scout?"), () =>
         {
-            if (FrostUi.Option("Skip scouting", !captainScout, true, "Run the chosen plan as shown.")) SetCaptain(false, captainLetter);
-            if (FrostUi.Option("Scout for 1 LP", captainScout, true, "Verify " + CedarV16.VerifiedArea + " and run the dispatcher's revised schedule."))
+            if (FrostUi.Option(Loc.T("scout.738", "Skip scouting"), !captainScout, true, Loc.T("scout.739", "Run the chosen plan as shown."))) SetCaptain(false, captainLetter);
+            if (FrostUi.Option(Loc.T("scout.740", "Scout for 1 LP"), captainScout, true, Loc.T("v16.scout", "Verify {area} and run the dispatcher's revised schedule.", CedarV16.VerifiedArea)))
                 SetCaptain(true, captainLetter);
         });
-        DecisionGroup("Plan card", "Which plan would the team use if it skips scouting?", () =>
+        DecisionGroup(Loc.T("scout.743", "Plan card"), Loc.T("scout.744", "Which plan would the team use if it skips scouting?"), () =>
         {
             Rect row = GUILayoutUtility.GetRect(1f, FrostUi.SmallControlHeight, GUILayout.ExpandWidth(true));
             float w = (row.width - (deck.Count - 1) * FrostUi.Gap) / deck.Count;
             for (int letter = 0; letter < deck.Count; letter++)
                 if (FrostUi.ChipOptionAt(new Rect(row.x + letter * (w + FrostUi.Gap), row.y, w, row.height),
-                        "Plan " + CedarV16Deck.LetterName(letter), captainLetter == letter))
+                        Loc.T("alternate.670", "Plan {0}", CedarV16Deck.LetterName(letter)), captainLetter == letter))
                 {
                     SetCaptain(captainScout, letter);
                     inspectLetter = letter;
                 }
             GUILayout.Space(FrostUi.Gap);
         });
-        FrostUi.Section("Compare the plans");
+        FrostUi.Section(Loc.T("scout.745", "Compare the plans"));
         for (int letter = 0; letter < deck.Count; letter++)
             if (PlanCard(letter, captainLetter == letter, inspectLetter == letter)) inspectLetter = letter;
     }
 
     private string Consequence(bool scout, int letter) => scout
-        ? "Verify Cliff Pass and run the dispatcher's revised schedule."
-        : "Run Plan " + CedarV16Deck.LetterName(letter) + " as shown.";
+        ? Loc.T("scout.746", "Verify Cliff Pass and run the dispatcher's revised schedule.")
+        : Loc.T("v16.run", "Run Plan {letter} as shown.", CedarV16Deck.LetterName(letter));
 
     private void DrawConfirm()
     {
@@ -366,13 +368,13 @@ public sealed partial class CedarV16Flow
         FrostUi.Status(Consequence(captainScout, captainLetter), FrostUi.Tone.Action);
         if (captainScout)
         {
-            FrostUi.BodyText("1 logistics point is spent now, before Day 1: the pool goes from 6 to 5 (at most 10 points over three days). Scouts verify " + CedarV16.VerifiedArea + ". The dispatcher then runs its prepared 10-point schedule for what they find. The team does not get another route-editing turn.");
-            FrostUi.SecondaryText("Plan " + letter + " is recorded as what the team would have run without verification, but it will not run. Choosing a plan and voting yes to scouting are compatible; the scouting decision is what changes the schedule.");
+            FrostUi.BodyText(Loc.T("v16.spent", "1 logistics point is spent now, before Day 1: the pool goes from 6 to 5 (at most 10 points over three days). Scouts verify {0}. The dispatcher then runs its prepared 10-point schedule for what they find. The team does not get another route-editing turn.", CedarV16.VerifiedArea));
+            FrostUi.SecondaryText(Loc.T("v16.recorded", "Plan {0} is recorded as what the team would have run without verification, but it will not run. Choosing a plan and voting yes to scouting are compatible; the scouting decision is what changes the schedule.", letter));
         }
         else
         {
-            FrostUi.BodyText("No point is spent on scouting. Plan " + letter + " runs day by day with its printed allocations; nobody can edit it after this.");
-            PlanCard(captainLetter, true, true, "Final choice");
+            FrostUi.BodyText(Loc.T("v16.unspent", "No point is spent on scouting. Plan {0} runs day by day with its printed allocations; nobody can edit it after this.", letter));
+            PlanCard(captainLetter, true, true, Loc.T("scout.754", "Final choice"));
         }
     }
 
@@ -380,18 +382,18 @@ public sealed partial class CedarV16Flow
     {
         if (scoutCharged)
         {
-            FrostUi.Status("Scouting paid: 1 LP. Logistics pool now: " + PoolNow + " LP (at most 10 over three days).", FrostUi.Tone.Action);
+            FrostUi.Status(Loc.T("v16.paid", "Scouting paid: 1 LP. Logistics pool now: {0} LP (at most 10 over three days).", PoolNow), FrostUi.Tone.Action);
             SupportMessage(verifiedOccupied
-                ? "Scouting report: the scouts verified " + CedarV16.VerifiedArea + " and confirmed people there."
+                ? Loc.T("v16.found", "Scouting report: the scouts verified {0} and confirmed people there.", CedarV16.VerifiedArea)
                 : trial == CedarV16Trial.NeedProbe
-                    ? "Scouting report: the C3 upper tents are empty; the echo was false."
-                    : "Scouting report: the whole Cliff Pass line is empty; the figures were glare.");
-            FrostUi.BodyText("The dispatcher runs its prepared 10-point schedule for this finding:");
+                    ? Loc.T("scout.759", "Scouting report: the C3 upper tents are empty; the echo was false.")
+                    : Loc.T("scout.760", "Scouting report: the whole Cliff Pass line is empty; the figures were glare."));
+            FrostUi.BodyText(Loc.T("scout.761", "The dispatcher runs its prepared 10-point schedule for this finding:"));
         }
         else
         {
-            FrostUi.Status("No scouting. Logistics pool now: " + PoolNow + " LP (at most 11 over three days).", FrostUi.Tone.Action);
-            FrostUi.BodyText("Plan " + CedarV16Deck.LetterName(finalLetter) + " runs exactly as printed:");
+            FrostUi.Status(Loc.T("v16.unpaid", "No scouting. Logistics pool now: {0} LP (at most 11 over three days).", PoolNow), FrostUi.Tone.Action);
+            FrostUi.BodyText(Loc.T("v16.exactly", "Plan {0} runs exactly as printed:", CedarV16Deck.LetterName(finalLetter)));
         }
         ScheduleTable(schedule, 0, -1);
     }
@@ -400,36 +402,36 @@ public sealed partial class CedarV16Flow
     {
         int index = daysRun - 1;
         DayOutcome outcome = outcomes[index];
-        BigNumber(outcome.Rescued.ToString(), outcome.Rescued == 1 ? "person rescued today" : "people rescued today", FrostUi.Rescued);
-        FrostUi.SecondaryText("Total rescued so far: " + scenario.Simulation.TotalRescued + "   ·   Schedule: " + ScheduleName);
-        FrostUi.Section("Dispatch details · day " + outcome.Day);
+        BigNumber(outcome.Rescued.ToString(), outcome.Rescued == 1 ? Loc.T("dispatch.765", "person rescued today") : Loc.T("dispatch.766", "people rescued today"), FrostUi.Rescued);
+        FrostUi.SecondaryText(Loc.T("v16.soFar", "Total rescued so far: {0}   ·   Schedule: {1}", scenario.Simulation.TotalRescued, ScheduleName));
+        FrostUi.Section(Loc.T("dispatch.769", "Dispatch details · day {0}", outcome.Day));
         foreach (ExpeditionOutcome expedition in outcome.Expeditions)
-            FrostUi.BodyText(CedarV16.SiteName(expedition.Target) + ", " + expedition.Points + (expedition.Points == 1 ? " LP: " : " LP: ") +
-                             (expedition.ReachedTarget ? "reached the destination" : "stopped at " + expedition.StoppedAt) +
-                             (expedition.Rescued > 0 ? "; rescued " + expedition.Rescued + " (" + string.Join(", ", expedition.RescuedAt) + ")" : "; no one rescued") +
-                             (expedition.Caches.Count > 0 ? "; supply camp: +" + expedition.PointsEarned + " LP tomorrow" : "") + ".");
-        if (outcome.Expeditions.Count == 0) FrostUi.BodyText("No expedition was scheduled for this day.");
-        FrostUi.SecondaryText("LP spent today: " + outcome.PointsSpent + ".  Pool: " + poolBefore[index] + " → " +
-                              (poolBefore[index] - outcome.PointsSpent) + (outcome.PointsArrived > 0 ? " (+" + outcome.PointsArrived + " arrived for the next day)" : "") + ".");
+            FrostUi.BodyText(Loc.T("v16.leg", "{0}, {1} LP: ", CedarV16.SiteName(expedition.Target), expedition.Points) +
+                             (expedition.ReachedTarget ? Loc.T("dispatch.771", "reached the destination") : Loc.T("dispatch.772", "stopped at {0}", expedition.StoppedAt)) +
+                             (expedition.Rescued > 0 ? Loc.T("v16.leg.rescued", "; rescued {0} ({1})", expedition.Rescued, Loc.Joined(expedition.RescuedAt)) : Loc.T("dispatch.774", "; no one rescued")) +
+                             (expedition.Caches.Count > 0 ? Loc.T("v16.leg.supply", "; supply camp: +{0} LP tomorrow", expedition.PointsEarned) : "") + Loc.T("list.stop", "."));
+        if (outcome.Expeditions.Count == 0) FrostUi.BodyText(Loc.T("dispatch.777", "No expedition was scheduled for this day."));
+        FrostUi.SecondaryText(Loc.T("v16.pool", "LP spent today: {0}.  Pool: {1} → {2}{3}.", outcome.PointsSpent, poolBefore[index], poolBefore[index] - outcome.PointsSpent, 
+                outcome.PointsArrived > 0 ? Loc.T("v16.arrived", " (+{0} arrived for the next day)", outcome.PointsArrived) : ""));
         if (daysRun < CedarV16.Days)
         {
-            FrostUi.Section("Still to run");
+            FrostUi.Section(Loc.T("dispatch.781", "Still to run"));
             ScheduleTable(schedule, daysRun, -1);
         }
     }
 
     private void DrawFinal()
     {
-        BigNumber(finalRescued.ToString(), "people rescued over three days", FrostUi.Rescued);
+        BigNumber(finalRescued.ToString(), Loc.T("dispatch.782", "people rescued over three days"), FrostUi.Rescued);
         FrostUi.BodyText(finalScout
-            ? "Final decision: scout Cliff Pass first (1 LP), then the dispatcher's 10-point schedule. Plan " + CedarV16Deck.LetterName(finalLetter) + " was recorded but not run."
-            : "Final decision: no scouting; Plan " + CedarV16Deck.LetterName(finalLetter) + " ran as printed.");
-        FrostUi.Section("Schedule that ran");
+            ? Loc.T("v16.scouted", "Final decision: scout Cliff Pass first (1 LP), then the dispatcher's 10-point schedule. Plan {letter} was recorded but not run.", CedarV16Deck.LetterName(finalLetter))
+            : Loc.T("v16.unscouted", "Final decision: no scouting; Plan {letter} ran as printed.", CedarV16Deck.LetterName(finalLetter)));
+        FrostUi.Section(Loc.T("dispatch.787", "Schedule that ran"));
         ScheduleTable(schedule, 0, -1);
         if (!string.IsNullOrEmpty(logPath))
-            FrostUi.SecondaryText("Event log written (mode, trial, plan letters, anonymous player-slot votes and confidence, the support message, the final decision, schedule and rescues; no names or free text): " + logPath);
+            FrostUi.SecondaryText(Loc.T("dispatch.788", "Event log written (mode, trial, plan letters, anonymous player-slot votes and confidence, the support message, the final decision, schedule and rescues; no names or free text): ") + logPath);
         else
-            FrostUi.SecondaryText("Nothing from this run was saved.");
+            FrostUi.SecondaryText(Loc.T("dispatch.789", "Nothing from this run was saved."));
     }
 
     // =================================================================== footer (fixed)
@@ -440,62 +442,62 @@ public sealed partial class CedarV16Flow
         switch (step)
         {
             case Step.Setup:
-                if (FrostUi.Button("Start the team briefing", FrostUi.Kind.Primary)) BeginTrial();
-                if (FrostUi.Button("Back to main menu", FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) GameModes.ReturnToMenu();
+                if (FrostUi.Button(Loc.T("navigate.790", "Start the team briefing"), FrostUi.Kind.Primary)) BeginTrial();
+                if (FrostUi.Button(Loc.T("panel.277", "Back to main menu"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) GameModes.ReturnToMenu();
                 break;
             case Step.Brief:
                 if (!budgetChecked)
                 {
-                    if (FrostUi.Button("Check answers", FrostUi.Kind.Primary, briefAnswer1 >= 0 && briefAnswer2 >= 0,
-                            "Answer both budget questions at the end of the briefing."))
+                    if (FrostUi.Button(Loc.T("navigate.791", "Check answers"), FrostUi.Kind.Primary, briefAnswer1 >= 0 && briefAnswer2 >= 0,
+                            Loc.T("navigate.792", "Answer both budget questions at the end of the briefing.")))
                         AnswerBudget(briefAnswer1, briefAnswer2);
                 }
-                else if (FrostUi.Button("Begin private observations", FrostUi.Kind.Primary)) FinishBrief();
+                else if (FrostUi.Button(Loc.T("navigate.793", "Begin private observations"), FrostUi.Kind.Primary)) FinishBrief();
                 break;
             case Step.Observation:
-                if (FrostUi.Button("Continue to my private vote", FrostUi.Kind.Primary)) FinishObservation();
+                if (FrostUi.Button(Loc.T("navigate.794", "Continue to my private vote"), FrostUi.Kind.Primary)) FinishObservation();
                 break;
             case Step.Vote:
                 VoteSummary();
-                if (FrostUi.Button("Submit my private vote", FrostUi.Kind.Primary, draft.Complete,
-                        draft.Letter < 0 && draft.Scout == null ? "Answer Decision 1 and Decision 2 to submit." :
-                        draft.Letter < 0 ? "Missing: Decision 1, the plan choice." : "Missing: Decision 2, the scouting answer."))
+                if (FrostUi.Button(Loc.T("navigate.795", "Submit my private vote"), FrostUi.Kind.Primary, draft.Complete,
+                        draft.Letter < 0 && draft.Scout == null ? Loc.T("navigate.796", "Answer Decision 1 and Decision 2 to submit.") :
+                        draft.Letter < 0 ? Loc.T("navigate.797", "Missing: Decision 1, the plan choice.") : Loc.T("navigate.798", "Missing: Decision 2, the scouting answer.")))
                     SubmitVote();
                 break;
             case Step.Tentative:
-                Timer(left, "to discuss");
-                if (FrostUi.Button(condition == 1 ? "Show the team recap" : "Show the support message", FrostUi.Kind.Primary, left == 0,
-                        "Available when the discussion time ends.")) ShowSupport();
+                Timer(left, false);
+                if (FrostUi.Button(condition == 1 ? Loc.T("navigate.800", "Show the team recap") : Loc.T("navigate.801", "Show the support message"), FrostUi.Kind.Primary, left == 0,
+                        Loc.T("navigate.802", "Available when the discussion time ends."))) ShowSupport();
                 break;
             case Step.Support:
-                Timer(left, "to read");
-                if (FrostUi.Button("Continue to discussion", FrostUi.Kind.Primary, left == 0, "Available when the reading time ends.")) FinishSupport();
+                Timer(left, true);
+                if (FrostUi.Button(Loc.T("navigate.804", "Continue to discussion"), FrostUi.Kind.Primary, left == 0, Loc.T("navigate.805", "Available when the reading time ends."))) FinishSupport();
                 break;
             case Step.Discuss:
-                Timer(left, "to discuss");
-                if (FrostUi.Button("Start second private votes", FrostUi.Kind.Primary, left == 0, "Available when the discussion time ends."))
+                Timer(left, false);
+                if (FrostUi.Button(Loc.T("navigate.806", "Start second private votes"), FrostUi.Kind.Primary, left == 0, Loc.T("navigate.802", "Available when the discussion time ends.")))
                     StartSecondVotes();
                 break;
             case Step.Captain:
                 FrostUi.Status(Consequence(captainScout, captainLetter), FrostUi.Tone.Action);
-                if (FrostUi.Button("Review the consequences", FrostUi.Kind.Primary, captainLetter >= 0)) ReviewConsequences();
+                if (FrostUi.Button(Loc.T("navigate.807", "Review the consequences"), FrostUi.Kind.Primary, captainLetter >= 0)) ReviewConsequences();
                 break;
             case Step.Confirm:
-                if (FrostUi.Button(committed ? "Committed" : "Commit the final decision", FrostUi.Kind.Primary, !committed)) Commit();
-                if (!committed && FrostUi.Button("Back", FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) BackToCaptain();
+                if (FrostUi.Button(committed ? Loc.T("navigate.808", "Committed") : Loc.T("navigate.809", "Commit the final decision"), FrostUi.Kind.Primary, !committed)) Commit();
+                if (!committed && FrostUi.Button(Loc.T("v16.back", "Back"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) BackToCaptain();
                 break;
             case Step.Schedule:
-                if (FrostUi.Button("Run Day 1", FrostUi.Kind.Primary)) RunNextDay();
+                if (FrostUi.Button(Loc.T("navigate.810", "Run Day 1"), FrostUi.Kind.Primary)) RunNextDay();
                 break;
             case Step.Day:
                 if (daysRun < CedarV16.Days)
                 {
-                    if (FrostUi.Button("Continue to Day " + (daysRun + 1), FrostUi.Kind.Primary)) RunNextDay();
+                    if (FrostUi.Button(Loc.T("v16.nextDay", "Continue to Day {0}", daysRun + 1), FrostUi.Kind.Primary)) RunNextDay();
                 }
-                else if (FrostUi.Button("See the final result", FrostUi.Kind.Primary)) ShowFinal();
+                else if (FrostUi.Button(Loc.T("navigate.812", "See the final result"), FrostUi.Kind.Primary)) ShowFinal();
                 break;
             case Step.Final:
-                if (FrostUi.Button("Return to main menu", FrostUi.Kind.Primary)) GameModes.ReturnToMenu();
+                if (FrostUi.Button(Loc.T("panel.286", "Return to main menu"), FrostUi.Kind.Primary)) GameModes.ReturnToMenu();
                 break;
         }
     }
@@ -505,15 +507,14 @@ public sealed partial class CedarV16Flow
         float s = Scale;
         Rect row = GUILayoutUtility.GetRect(1f, 42f * s, GUILayout.ExpandWidth(true));
         float half = (row.width - FrostUi.Gap) * .5f;
-        SummaryCell(new Rect(row.x, row.y, half, row.height), "Decision 1 · plan", draft.Letter >= 0 ? "Plan " + CedarV16Deck.LetterName(draft.Letter) : "Not chosen");
-        SummaryCell(new Rect(row.x + half + FrostUi.Gap, row.y, half, row.height), "Decision 2 · scouting",
-            draft.Scout == null ? "Not answered" : draft.Scout.Value ? "Yes, scout" : "No, skip");
+        SummaryCell(new Rect(row.x, row.y, half, row.height), Loc.T("navigate.813", "Decision 1 · plan"), draft.Letter >= 0 ? Loc.T("alternate.670", "Plan {0}", CedarV16Deck.LetterName(draft.Letter)) : Loc.T("v16.notChosen", "Not chosen"), draft.Letter < 0);
+        SummaryCell(new Rect(row.x + half + FrostUi.Gap, row.y, half, row.height), Loc.T("navigate.815", "Decision 2 · scouting"),
+            draft.Scout == null ? Loc.T("v16.notAnswered", "Not answered") : draft.Scout.Value ? Loc.T("budget.723", "Yes, scout") : Loc.T("budget.724", "No, skip"), draft.Scout == null);
         GUILayout.Space(FrostUi.Gap);
     }
 
-    private static void SummaryCell(Rect rect, string label, string value)
+    private static void SummaryCell(Rect rect, string label, string value, bool missing = false)
     {
-        bool missing = value.StartsWith("Not", System.StringComparison.Ordinal);
         FrostUi.Fill(rect, FrostUi.SurfaceSunken);
         FrostUi.Fill(new Rect(rect.x, rect.y, Mathf.Max(3f, 3f * Scale), rect.height), missing ? FrostUi.Oxide : FrostUi.Amber);
         float s = Scale;
@@ -522,9 +523,11 @@ public sealed partial class CedarV16Flow
             value, FrostUi.BodyStrong, missing ? FrostUi.Oxide : FrostUi.Enamel);
     }
 
-    private static void Timer(int left, string what)
+    private static void Timer(int left, bool reading)
     {
-        if (left > 0) FrostUi.Status(left / 60 + ":" + (left % 60).ToString("00") + " " + what, FrostUi.Tone.Info);
+        if (left <= 0) return;
+        string clock = left / 60 + ":" + (left % 60).ToString("00");
+        FrostUi.Status(reading ? Loc.T("v16.toRead", "{0} to read", clock) : Loc.T("v16.toDiscuss", "{0} to discuss", clock), FrostUi.Tone.Info);
     }
 
     // =================================================================== pieces
@@ -532,22 +535,22 @@ public sealed partial class CedarV16Flow
     private void DecisionSummary(int letter, bool scout, string label)
     {
         float s = Scale;
-        GUILayout.Label(label.ToUpperInvariant(), FrostUi.Caption);
+        FrostUi.Label(label.ToUpperInvariant(), FrostUi.Caption);
         GUILayout.Space(4f * s);
         Rect row = GUILayoutUtility.GetRect(1f, 42f * s, GUILayout.ExpandWidth(true));
         float half = (row.width - FrostUi.Gap) * .5f;
-        SummaryCell(new Rect(row.x, row.y, half, row.height), "Plan", "Plan " + CedarV16Deck.LetterName(letter));
-        SummaryCell(new Rect(row.x + half + FrostUi.Gap, row.y, half, row.height), "Scouting", scout ? "Scout (1 LP)" : "Skip");
+        SummaryCell(new Rect(row.x, row.y, half, row.height), Loc.T("v16.plan", "Plan"), Loc.T("alternate.670", "Plan {0}", CedarV16Deck.LetterName(letter)));
+        SummaryCell(new Rect(row.x + half + FrostUi.Gap, row.y, half, row.height), Loc.T("briefing.688", "Scouting"), scout ? Loc.T("navigate.819", "Scout (1 LP)") : Loc.T("navigate.820", "Skip"));
         GUILayout.Space(FrostUi.Gap);
     }
 
     private string TallyCounts(CedarV16Tally tally)
     {
         var parts = new List<string>();
-        for (int i = 0; i < tally.LetterCounts.Length; i++) parts.Add("Plan " + CedarV16Deck.LetterName(i) + ": " + tally.LetterCounts[i]);
-        string line = "Votes — " + string.Join(", ", parts) + ".  Scouting: " + tally.ScoutYes + " yes, " + tally.ScoutNo + " no.";
-        if (tally.CardTieBroken) line += " Plan tie decided by the larger total confidence (then by letter order).";
-        if (tally.ScoutTieBroken) line += " Scouting tie decided by the larger total confidence.";
+        for (int i = 0; i < tally.LetterCounts.Length; i++) parts.Add(Loc.T("v16.count", "Plan {0}: {1}", CedarV16Deck.LetterName(i), tally.LetterCounts[i]));
+        string line = Loc.T("v16.tally", "Votes — {votes}.  Scouting: {yes} yes, {no} no.", Loc.Joined(parts), tally.ScoutYes, tally.ScoutNo);
+        if (tally.CardTieBroken) line += Loc.T("navigate.825", " Plan tie decided by the larger total confidence (then by letter order).");
+        if (tally.ScoutTieBroken) line += Loc.T("navigate.826", " Scouting tie decided by the larger total confidence.");
         return line;
     }
 
@@ -568,9 +571,8 @@ public sealed partial class CedarV16Flow
 
     private static void SupportMessage(string text)
     {
-        var content = new GUIContent(text ?? "");
         float pad = 16f * Scale;
-        float height = FrostUi.Body.CalcHeight(content, FrostUi.ContentWidth - 2 * pad - 4f) + 2 * pad;
+        float height = FrostUi.Height(text ?? "", FrostUi.Body, FrostUi.ContentWidth - 2 * pad - 4f) + 2 * pad;
         Rect box = GUILayoutUtility.GetRect(1f, height, GUILayout.ExpandWidth(true));
         FrostUi.Fill(box, FrostUi.SurfaceRaised);
         FrostUi.Border(box, FrostUi.Line);
@@ -584,35 +586,40 @@ public sealed partial class CedarV16Flow
     /// dispatcher's estimate. Chosen = amber edge with a check and a label; previewing = map badge.
     /// Returns true when the card is clicked (preview).
     /// </summary>
-    private bool PlanCard(int letter, bool chosen, bool previewing, string chosenLabel = "Your choice")
+    private bool PlanCard(int letter, bool chosen, bool previewing, string chosenLabel = null)
     {
+        chosenLabel ??= Loc.T("navigate.830", "Your choice");
         CedarV16Card card = deck.Card(letter);
-        return DrawScheduleCard("Plan " + CedarV16Deck.LetterName(letter), card.PointsUsed + " of " + CedarV16.BudgetWithoutScouting + " LP",
+        return DrawScheduleCard(Loc.T("alternate.670", "Plan {0}", CedarV16Deck.LetterName(letter)), Loc.T("v16.used", "{0} of {1} LP", card.PointsUsed, CedarV16.BudgetWithoutScouting),
             card.Days, 0, CedarV16.EstimateText(card), chosen ? chosenLabel : null, previewing, true);
     }
 
     private void ScheduleTable(Leg[][] days, int fromDay, int highlight) =>
         DrawScheduleCard(null, CedarV16.TotalPoints(days) + " LP", days, fromDay, null, null, false, false);
 
+    private static string DayName(int day) => Loc.T("v16.day", "Day {0}", day + 1);
+
     private static bool DrawScheduleCard(string title, string total, Leg[][] days, int fromDay, string estimate, string chosenLabel,
         bool previewing, bool clickable)
     {
         float s = Scale, pad = 14f * s;
         float width = FrostUi.ContentWidth;
-        float dayW = 52f * s, lpW = 40f * s, destW = Mathf.Max(60f, width - 2 * pad - dayW - lpW - 8f * s);
+        float dayW = 52f * s;
+        for (int d = fromDay; d < days.Length; d++) dayW = Mathf.Max(dayW, FrostUi.Measure(DayName(d), FrostUi.BodyStrong).x + 18f * s);
+        float lpW = 40f * s, destW = Mathf.Max(60f, width - 2 * pad - dayW - lpW - 8f * s);
         float headerH = title != null ? 30f * s : 0f, colH = 20f * s;
         float h = pad + headerH + colH;
         var rows = new List<(string day, string[] names, string[] lps, float height)>();
         for (int d = fromDay; d < days.Length; d++)
         {
             Leg[] legs = days[d];
-            string[] names = legs.Length == 0 ? new[] { "No expedition" } : legs.Select(l => CedarV16.SiteName(l.Target)).ToArray();
+            string[] names = legs.Length == 0 ? new[] { Loc.T("navigate.831", "No expedition") } : legs.Select(l => CedarV16.SiteName(l.Target)).ToArray();
             string[] lps = legs.Length == 0 ? new[] { "—" } : legs.Select(l => l.Points.ToString()).ToArray();
-            float rh = names.Sum(n => FrostUi.Body.CalcHeight(new GUIContent(n), destW) + 2f * s) + 6f * s;
-            rows.Add(("Day " + (d + 1), names, lps, rh));
+            float rh = names.Sum(n => FrostUi.Height(n, FrostUi.Body, destW) + 2f * s) + 6f * s;
+            rows.Add((DayName(d), names, lps, rh));
             h += rh;
         }
-        float estH = estimate != null ? FrostUi.Secondary.CalcHeight(new GUIContent(estimate), width - 2 * pad) + 8f * s : 0f;
+        float estH = estimate != null ? FrostUi.Height(estimate, FrostUi.Secondary, width - 2 * pad) + 8f * s : 0f;
         h += estH + pad * .6f;
         Rect box = GUILayoutUtility.GetRect(1f, h, GUILayout.ExpandWidth(true));
         bool clicked = clickable && GUI.Button(box, GUIContent.none, GUIStyle.none);
@@ -639,19 +646,19 @@ public sealed partial class CedarV16Flow
                 }
                 if (previewing)
                 {
-                    float w = FrostUi.Caption.CalcSize(new GUIContent("ON MAP")).x + 14f * s;
+                    float w = FrostUi.Caption.CalcSize(new GUIContent(Loc.T("navigate.833", "ON MAP"))).x + 14f * s;
                     Rect tag = new(tagX - w, y + 2f * s, w, 20f * s);
                     FrostUi.Border(tag, FrostUi.Frost);
-                    FrostUi.Text(new Rect(tag.x + 7f * s, tag.y + 3f * s, w, 16f * s), "ON MAP", FrostUi.Caption, FrostUi.Enamel);
+                    FrostUi.Text(new Rect(tag.x + 7f * s, tag.y + 3f * s, w, 16f * s), Loc.T("navigate.833", "ON MAP"), FrostUi.Caption, FrostUi.Enamel);
                     tagX = tag.x - 6f * s;
                 }
                 FrostUi.Text(new Rect(x + 96f * s, y + 5f * s, Mathf.Max(0f, tagX - x - 96f * s), 20f * s), total, FrostUi.BodyStrong, FrostUi.Frost);
                 y += headerH;
             }
-            FrostUi.Text(new Rect(x, y, dayW, colH), "DAY", FrostUi.Caption);
-            FrostUi.Text(new Rect(x + dayW, y, destW, colH), "DESTINATION(S)", FrostUi.Caption);
+            FrostUi.Text(new Rect(x, y, dayW, colH), Loc.T("navigate.834", "DAY"), FrostUi.Caption);
+            FrostUi.Text(new Rect(x + dayW, y, destW, colH), Loc.T("navigate.835", "DESTINATION(S)"), FrostUi.Caption);
             var right = new GUIStyle(FrostUi.Caption) { alignment = TextAnchor.UpperRight };
-            FrostUi.Text(new Rect(box.xMax - pad - lpW, y, lpW, colH), "LP", right);
+            FrostUi.Text(new Rect(box.xMax - pad - lpW, y, lpW, colH), Loc.T("navigate.836", "LP"), right);
             y += colH;
             var lpStyle = new GUIStyle(FrostUi.BodyStrong) { alignment = TextAnchor.UpperRight };
             for (int r = 0; r < rows.Count; r++)
@@ -665,7 +672,7 @@ public sealed partial class CedarV16Flow
                 float ly = y + 4f * s;
                 for (int i = 0; i < row.names.Length; i++)
                 {
-                    float nh = FrostUi.Body.CalcHeight(new GUIContent(row.names[i]), destW);
+                    float nh = FrostUi.Height(row.names[i], FrostUi.Body, destW);
                     FrostUi.Text(new Rect(x + dayW, ly, destW, nh + 2), row.names[i], FrostUi.Body);
                     FrostUi.Text(new Rect(box.xMax - pad - lpW, ly, lpW, 20f * s), row.lps[i], lpStyle);
                     ly += nh + 2f * s;
@@ -735,13 +742,15 @@ public sealed partial class CedarV16Flow
             case Step.Schedule:
             case Step.Day:
             case Step.Final:
-                label = "Running: " + ScheduleName + (step == Step.Day ? " · day " + daysRun + " onward" : "");
+                label = step == Step.Day
+                    ? Loc.T("v16.runningFrom", "Running: {0} · day {1} onward", ScheduleName, daysRun)
+                    : Loc.T("v16.running", "Running: {0}", ScheduleName);
                 fromDay = step == Step.Day ? Mathf.Max(0, daysRun - 1) : 0;
                 return schedule;
             case Step.Confirm when captainScout:
                 return null;
             case Step.Confirm:
-                label = "Plan " + CedarV16Deck.LetterName(captainLetter) + " (final choice)";
+                label = Loc.T("v16.finalChoice", "Plan {0} (final choice)", CedarV16Deck.LetterName(captainLetter));
                 return deck.Card(captainLetter).Days;
         }
         if (deck == null) return null;
@@ -750,7 +759,7 @@ public sealed partial class CedarV16Flow
         else if (letter < 0 && step == Step.Captain && captainLetter >= 0) letter = captainLetter;
         else if (letter < 0 && step == Step.Tentative && tally1 != null) letter = tally1.Letter;
         if (letter < 0 || letter >= deck.Count) return null;
-        label = "Previewing Plan " + CedarV16Deck.LetterName(letter);
+        label = Loc.T("v16.previewing", "Previewing Plan {0}", CedarV16Deck.LetterName(letter));
         return deck.Card(letter).Days;
     }
 
@@ -794,7 +803,7 @@ public sealed partial class CedarV16Flow
                 foreach (Leg leg in days[day])
                 {
                     if (!scenario.TryGetSceneNode(leg.Target, out RescueNode target)) continue;
-                    string tag = "Day " + (day + 1) + " · " + leg.Points + " LP";
+                    string tag = Loc.T("v16.tag", "Day {0} · {1} LP", day + 1, leg.Points);
                     Vector2 p = ToBoard(camera, target.transform.position, board);
                     Vector2 size = FrostUi.Caption.CalcSize(new GUIContent(tag)) + new Vector2(16f * s, 8f * s);
                     Vector2 spot = new(p.x + 10f * s, p.y - 12f * s);
@@ -813,7 +822,7 @@ public sealed partial class CedarV16Flow
         for (int day = fromDay; day < days.Length; day++)
         {
             Color color = day == 0 ? DayOneColor : day == 1 ? DayTwoColor : DayThreeColor;
-            x = FrostUi.Chip(new Vector2(x, at.y), "Day " + (day + 1), color).xMax + 4f * s;
+            x = FrostUi.Chip(new Vector2(x, at.y), Loc.T("v16.day", "Day {0}", day + 1), color).xMax + 4f * s;
         }
     }
 

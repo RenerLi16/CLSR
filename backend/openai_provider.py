@@ -11,7 +11,7 @@ from .support import DIRECT, DISSENT, is_shared, validate_model_output, validate
 
 
 PROMPT_VERSION = "rescue-support-en-2"
-SHARED_PROMPT_VERSION = "rescue-support-shared-en-1"
+SHARED_PROMPT_VERSION = "rescue-support-shared-en-2"
 MAX_REPLY = 32_768
 SOCKET_TIMEOUT = 8
 ENDPOINT = "https://api.openai.com/v1/responses"
@@ -80,11 +80,16 @@ destination. Each site costs known_difficulty points the first time any team rea
 with reached true are already paid and free to cross. A plan pays every unpaid site on its paths
 once, even when several teams share a trail; route_quote is a destination's price on its own,
 and provisional_plan_cost is the joint price of the provisional plan. The joint price must not
-exceed points_available. Unspent points carry over; upcoming_grants lists the points added at
-the start of each later round. Reaching a site rescues anyone there; revisiting reached ground
+exceed points_available. Unspent points carry over, except that when carry_limit is present at
+most carry_limit unspent points carry into the next round and the rest expire (nothing carries
+after the last round); upcoming_grants lists the points added at the start of each later round. Reaching a site rescues anyone there; revisiting reached ground
 costs nothing and finds no one new. branch_estimate is the current public estimate of a branch's
 original number of people; known_branch_remaining is the current aggregate for a known branch.
 remaining_destinations and average_remaining_quote summarize a branch's unreached endpoints.
+When present, branch_verified true means the team's telescope sightings confirmed branch_estimate
+as the exact original total; otherwise it is only an estimate. sites_observed of
+observations_needed counts the distinct sites seen in that branch; branch_remaining is the
+estimate minus people already rescued there; rescued_here is a reached site's own outcome.
 Read released_route_reports as public announcements. A null field is unavailable, not zero.
 Do not assume exact survivor locations, upcoming reports, or guaranteed success.
 

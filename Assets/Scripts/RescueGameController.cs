@@ -11,10 +11,10 @@ using UnityEngine;
 /// </summary>
 public class RescueGameController : MonoBehaviour
 {
-    private const string StartingSummary =
-        "Select destinations and assign logistics points.";
-    private const string SharedStartingSummary =
-        "Select destinations on the map. The plan's price updates as you add or remove them.";
+    private static string StartingSummary =>
+        Loc.T("rescue.1303", "Select destinations and assign logistics points.");
+    private static string SharedStartingSummary =>
+        Loc.T("rescue.1304", "Select destinations on the map. The plan's price updates as you add or remove them.");
 
     [Header("Required Components")]
     [SerializeField]
@@ -276,26 +276,32 @@ public class RescueGameController : MonoBehaviour
         if (outcome.GameOver)
         {
             LastDaySummary +=
-                " Search complete: " + TotalRescued + " of " + TotalSurvivors + " survivors rescued.";
+                Loc.T("result.complete", " Search complete: {0} of {1} survivors rescued.", TotalRescued, TotalSurvivors) +
+                (scenarioController.Spec.SharedPathPricing && outcome.UnusedAtEnd > 0
+                    ? Loc.T("result.unused", " {0} unused.", RoutePricing.FormatPoints(outcome.UnusedAtEnd)) : "");
         }
         else
         {
             foreach (string report in outcome.RouteReports)
-                LastDaySummary += "\n<b>Intelligence report:</b> " + report;
+                LastDaySummary += Loc.T("rescue.1321", "\n<b>Intelligence report:</b> ") + Loc.Authored(report);
 
-            if (outcome.PointsGranted > 0)
+            string opening = Loc.T("result.opens", "Round {0} opens with +{1}: balance {2}.", outcome.Day + 1, RoutePricing.FormatPoints(outcome.PointsGranted), Sim.Pool);
+            if (outcome.PointsGranted > 0 && scenarioController.Spec.LimitedCarry)
             {
                 LastDaySummary +=
-                    "\nRound " + (outcome.Day + 1) + " opens with +" + outcome.PointsGranted +
-                    (outcome.PointsGranted == 1 ? " point" : " points") + ": balance " + Sim.Pool + ".";
+                    Loc.T("result.carried", "\n{0} unspent {1} carried over", outcome.PointsCarried, outcome.PointsCarried == 1 ? "point" : "points") +
+                    (outcome.PointsExpired > 0 ? Loc.T("result.expired", ", {0} expired", outcome.PointsExpired) : "") + Loc.T("list.period", ". ") + opening;
+            }
+            else if (outcome.PointsGranted > 0)
+            {
+                LastDaySummary +=
+                    "\n" + opening;
             }
 
             if (outcome.PointsArrived > 0)
             {
                 LastDaySummary +=
-                    "\n+" + outcome.PointsArrived +
-                    " logistics " + (outcome.PointsArrived == 1 ? "point" : "points") +
-                    " arrived from storage camps.";
+                    Loc.T("result.arrived", "\n+{0} logistics {1} arrived from storage camps.", outcome.PointsArrived, outcome.PointsArrived == 1 ? "point" : "points");
             }
         }
 
@@ -335,7 +341,7 @@ public class RescueGameController : MonoBehaviour
 
         if (!string.IsNullOrWhiteSpace(briefing))
         {
-            LastDaySummary += "\n" + briefing;
+            LastDaySummary += "\n" + Loc.Authored(briefing);
         }
 
         PrintCurrentState();
@@ -379,26 +385,27 @@ public class RescueGameController : MonoBehaviour
     public static string BuildRoundSummary(DayOutcome outcome)
     {
         if (outcome.Expeditions.Count == 0)
-            return "No teams were sent. The balance carries over.";
+            return outcome.GameOver ? Loc.T("rescue.1333", "No teams were sent in the last round.") :
+                outcome.PointsExpired > 0 || outcome.PointsCarried < outcome.BalanceAfterDispatch
+                    ? Loc.T("rescue.1334", "No teams were sent.")
+                    : Loc.T("rescue.1335", "No teams were sent. The balance carries over.");
 
         var lines = new List<string>
         {
-            (outcome.Expeditions.Count == 1 ? "1 team" : outcome.Expeditions.Count + " teams") +
-            " dispatched for " + outcome.PointsSpent + (outcome.PointsSpent == 1 ? " point" : " points") +
-            "; balance after dispatch " + outcome.BalanceAfterDispatch + "."
+            Loc.T("result.dispatched", "{0} dispatched for {1}; balance after dispatch {2}.", 
+                outcome.Expeditions.Count == 1 ? Loc.T("rescue.1336", "1 team") : Loc.T("result.teams", "{0} teams", outcome.Expeditions.Count), 
+                RoutePricing.FormatPoints(outcome.PointsSpent), outcome.BalanceAfterDispatch)
         };
         foreach (ExpeditionOutcome result in outcome.Expeditions)
         {
-            string line = "• " + result.Target + ": ";
+            string line = "• " + Loc.Authored(result.Target) + Loc.T("list.colon", ": ");
             if (result.Revisit)
-                line += "already reached; no cost, no one new found.";
+                line += Loc.T("rescue.1340", "already reached; no cost, no one new found.");
             else
             {
-                line += "reached " + string.Join(", ", result.NewSites) + " (" + result.Points +
-                    (result.Points == 1 ? " point" : " points") + ")";
-                line += result.Rescued > 0
-                    ? ", rescued " + result.Rescued + (result.Rescued == 1 ? " person." : " people.")
-                    : ", no one found.";
+                line += Loc.T("result.reached", "reached {0} ({1})", Loc.Joined(System.Linq.Enumerable.Select(result.NewSites, Loc.Authored)), RoutePricing.FormatPoints(result.Points));
+                line += result.Rescued == 0 ? Loc.T("rescue.1344", ", no one found.") : result.Rescued == 1
+                    ? Loc.T("result.rescued.one", ", rescued 1 person.") : Loc.T("result.rescued.many", ", rescued {0} people.", result.Rescued);
             }
             lines.Add(line);
         }
@@ -409,62 +416,50 @@ public class RescueGameController : MonoBehaviour
     {
         if (outcome.Expeditions.Count == 0)
         {
-            return "No expeditions were launched.";
+            return Loc.T("rescue.1345", "No expeditions were launched.");
         }
 
         List<string> summaries = new List<string>();
 
         foreach (ExpeditionOutcome result in outcome.Expeditions)
         {
-            string team =
-                "Team of " + result.Points +
-                (result.Points == 1 ? " point" : " points");
+            string team = Loc.T("result.team", "Team of {0}", RoutePricing.FormatPoints(result.Points)), target = Loc.Authored(result.Target);
 
             if (!string.IsNullOrEmpty(result.StoppedAt))
             {
                 summaries.Add(
-                    team + " heading to " +
-                    result.Target +
-                    " stopped at " +
-                    result.StoppedAt +
-                    (cumulativeCosts ? "; short by " : "; it needs ") +
-                    result.RequiredPoints +
-                    " points to pass." +
+                    (cumulativeCosts
+                        ? Loc.T("result.short", "{0} heading to {1} stopped at {2}; short by {3} points to pass.", team, target, Loc.Authored(result.StoppedAt), result.RequiredPoints)
+                        : Loc.T("result.needs", "{0} heading to {1} stopped at {2}; it needs {3} points to pass.", team, target, Loc.Authored(result.StoppedAt), result.RequiredPoints)) +
                     (result.Rescued > 0
-                        ? " Rescued " + result.Rescued + " on the way."
+                        ? Loc.T("result.onTheWay", " Rescued {0} on the way.", result.Rescued)
                         : "")
                 );
             }
             else if (result.Rescued > 0)
             {
                 summaries.Add(
-                    team + " reached " +
-                    result.Target +
-                    " and rescued " +
-                    result.Rescued +
-                    (result.Rescued == 1 ? " survivor." : " survivors.")
+                    result.Rescued == 1
+                        ? Loc.T("result.arrive.one", "{0} reached {1} and rescued {2} survivor.", team, target, result.Rescued)
+                        : Loc.T("result.arrive.many", "{0} reached {1} and rescued {2} survivors.", team, target, result.Rescued)
                 );
             }
             else
             {
                 summaries.Add(
-                    team + " reached " +
-                    result.Target +
-                    ". No new survivors found."
+                    Loc.T("result.none", "{0} reached {1}. No new survivors found.", team, target)
                 );
             }
 
             if (result.PointsEarned > 0)
             {
                 summaries.Add(
-                    "Storage camp secured: +" + result.PointsEarned +
-                    " logistics " + (result.PointsEarned == 1 ? "point" : "points") +
-                    " tomorrow."
+                    Loc.T("result.supply", "Storage camp secured: +{0} logistics {1} tomorrow.", result.PointsEarned, result.PointsEarned == 1 ? "point" : "points")
                 );
             }
         }
 
-        return string.Join(" ", summaries);
+        return string.Join(Loc.T("list.sentence", " "), summaries);
     }
 
     private void PrintCurrentState()

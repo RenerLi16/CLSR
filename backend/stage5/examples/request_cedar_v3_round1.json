@@ -1,0 +1,89 @@
+{
+  "version": "rescue-support-v3",
+  "game": "0123456789abcdef0123456789abcdef",
+  "request_id": "11111111111111111111111111111111",
+  "lock_id": "22222222222222222222222222222222",
+  "round": 1,
+  "condition": "direct_recommendation",
+  "provider": "simulation",
+  "pins": {"prompt_version": null, "model": null},
+  "last_shown": null,
+  "input": {
+    "board": {
+      "ruleset": "cedar_four_round_v3",
+      "rounds": 4,
+      "grants": [2, 2, 4, 6],
+      "carry_limit": 2,
+      "sites": [
+        {"id": "A1", "parent": "Camp", "cost": 3},
+        {"id": "A2", "parent": "A1", "cost": 2},
+        {"id": "A3", "parent": "A2", "cost": 1},
+        {"id": "A4", "parent": "A2", "cost": 2},
+        {"id": "B1", "parent": "Camp", "cost": 2},
+        {"id": "B2", "parent": "B1", "cost": 1},
+        {"id": "B3", "parent": "B2", "cost": 1},
+        {"id": "B4", "parent": "B2", "cost": 1},
+        {"id": "C1", "parent": "Camp", "cost": 1},
+        {"id": "C2", "parent": "C1", "cost": 1},
+        {"id": "C3", "parent": "C2", "cost": 2},
+        {"id": "C4", "parent": "C2", "cost": 1},
+        {"id": "C5", "parent": "C4", "cost": 1},
+        {"id": "D1", "parent": "Camp", "cost": 1},
+        {"id": "D2", "parent": "D1", "cost": 1},
+        {"id": "D3", "parent": "D2", "cost": 2}
+      ],
+      "branches": [
+        {"root": "A1", "name": "Alpine Ridge", "estimate": null},
+        {"root": "B1", "name": "Birch Woods", "estimate": null},
+        {"root": "C1", "name": "Creek Road", "estimate": null},
+        {"root": "D1", "name": "Drift Pass", "estimate": null}
+      ]
+    },
+    "history": [],
+    "current": {
+      "round": 1,
+      "opening_lp": 2,
+      "grant": 2,
+      "carry_in": 0,
+      "released": {
+        "progress": [{"root": "C1", "observed": 1}, {"root": "D1", "observed": 2}],
+        "confirmed": [{"root": "D1", "estimate_before": null, "total": 6}]
+      },
+      "provisional": {"targets": ["D2"], "cost": 2},
+      "proposals": [
+        {"targets": ["C1"], "reason": "other", "branch": "D1"},
+        {"targets": ["D2"], "reason": "access", "branch": null},
+        {"targets": [], "reason": null, "branch": null}
+      ],
+      "state": {
+        "score": 0,
+        "upcoming_grants": [2, 4, 6],
+        "reached": [],
+        "branches": [
+          {"root": "A1", "total": null, "confirmed": false, "observed": 0, "rescued": 0, "remaining": null},
+          {"root": "B1", "total": null, "confirmed": false, "observed": 0, "rescued": 0, "remaining": null},
+          {"root": "C1", "total": null, "confirmed": false, "observed": 1, "rescued": 0, "remaining": null},
+          {"root": "D1", "total": 6, "confirmed": true, "observed": 2, "rescued": 0, "remaining": 6}
+        ],
+        "quotes": [
+          {"id": "A1", "alone": 3},
+          {"id": "A2", "alone": 5},
+          {"id": "A3", "alone": 6},
+          {"id": "A4", "alone": 7},
+          {"id": "B1", "alone": 2},
+          {"id": "B2", "alone": 3},
+          {"id": "B3", "alone": 4},
+          {"id": "B4", "alone": 4},
+          {"id": "C1", "alone": 1},
+          {"id": "C2", "alone": 2},
+          {"id": "C3", "alone": 4},
+          {"id": "C4", "alone": 3},
+          {"id": "C5", "alone": 4},
+          {"id": "D1", "alone": 1},
+          {"id": "D2", "alone": 2},
+          {"id": "D3", "alone": 4}
+        ]
+      }
+    }
+  }
+}

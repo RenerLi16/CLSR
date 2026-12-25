@@ -16,6 +16,9 @@ public sealed partial class ReviewStudyFlow
     {
         Vector2 point = Input.mousePosition;
         point.y = Screen.height - point.y;
+#if UNITY_EDITOR
+        if (GameViewInput.Pointer is Vector2 scripted) point = scripted;
+#endif
         if (frostLastInputPointer != point)
         {
             frostLastInputPointer = point;
@@ -74,7 +77,7 @@ public sealed partial class ReviewStudyFlow
             Vector2 point = new(projected.x, Screen.height - projected.y);
             if (projected.z <= 0f || !map.Contains(point)) continue;
 
-            string label = $"{site.nodeId} · {Pts(cost)}";
+            string label = $"{Shown(site.nodeId)} · {Pts(cost)}";
             Vector2 size = FrostUi.Caption.CalcSize(new GUIContent(label));
             float x = Mathf.Clamp(point.x - map.x + 8f * s, 0f, Mathf.Max(0f, map.width - size.x - 14f * s));
             float y = point.y - map.y + 8f * s;
@@ -134,22 +137,30 @@ public sealed partial class ReviewStudyFlow
         }
         DrawFrostFrame(box, tooltipFrame, 24 * s);
         DrawFrostTitle(new Rect(box.x + 14 * s, box.y + 7 * s, width - 28 * s, 28 * s),
-            id.ToUpperInvariant(), frostPopupHeading);
+            Shown(id).ToUpperInvariant(), frostPopupHeading);
         DrawFrostRule(box.x + 17 * s, box.y + 39 * s, width - 34 * s, divisions: 0);
 
         // Only player-visible values; the view leaves anything unrevealed null.
         PublicView view = scenario.View();
         PublicNode known = view.Get(id);
+        if (view.TelescopeVerification)
+        {
+            // Four-round rules: a site's own outcome once reached; no totals beyond it.
+            DrawFrostStat(box, 48 * s, Loc.T("lite.1513", "Rescued here"), known?.RescuedHere);
+            DrawFrostStat(box, 73 * s, Loc.T("shared.364", "Site cost"), known?.SiteCost);
+            DrawFrostStat(box, 98 * s, Loc.T("lite.1514", "Distance from camp"), known?.Depth);
+            return;
+        }
         bool frontier = known != null && !known.KnownRemainingBeyond.HasValue && known.KnownBranchRemaining.HasValue;
         int? here = known?.KnownRemainingHere;
         int? beyond = known?.KnownRemainingBeyond ?? known?.KnownBranchRemaining;
         int? difficulty = known?.KnownDifficulty;
-        DrawFrostStat(box, 48 * s, "Survivors here", here);
-        DrawFrostStat(box, 73 * s, frontier ? "Branch total" : "Survivors beyond", beyond);
+        DrawFrostStat(box, 48 * s, Loc.T("lite.1492", "Survivors here"), here);
+        DrawFrostStat(box, 73 * s, frontier ? Loc.T("lite.1493", "Branch total") : Loc.T("lite.1494", "Survivors beyond"), beyond);
         if (shared)
-            DrawFrostStat(box, 98 * s, "Distance from camp", known?.Depth);
+            DrawFrostStat(box, 98 * s, Loc.T("lite.1514", "Distance from camp"), known?.Depth);
         else
-            DrawFrostStat(box, 98 * s, scenario.Spec.CumulativeCosts ? "Crossing cost" : "Minimum LP to pass", difficulty);
+            DrawFrostStat(box, 98 * s, scenario.Spec.CumulativeCosts ? Loc.T("lite.1495", "Crossing cost") : Loc.T("lite.1496", "Minimum LP to pass"), difficulty);
     }
 
     private static void DrawFrostTitle(Rect rect, string title, GUIStyle style, bool outline = false)

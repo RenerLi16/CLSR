@@ -39,10 +39,20 @@ public class RescueScenarioData : ScriptableObject
     [Tooltip("Reports released between days. They can revise a branch estimate or, for legacy maps, a route difficulty.")]
     public List<IntelligenceReport> intelligenceReports = new List<IntelligenceReport>();
 
-    [Header("Six-round study run")]
-    [Tooltip("Shared-path rules for the scored standard run on this map. Leaves every field above " +
-        "(used by practice-style rules and the separate v16 experiment) unchanged.")]
+    [Header("Six-round study run (archived)")]
+    [Tooltip("The earlier six-round shared-path run, kept for archived comparisons. The standard run " +
+        "uses the four-round run below whenever it is enabled.")]
     public SixRoundRun sixRoundRun = new SixRoundRun();
+
+    [Header("Four-round run with estimates, V2 (archived)")]
+    [Tooltip("The earlier four-round run with public branch estimates. Kept as a readable fixture. " +
+        "No participant screen loads it.")]
+    public FourRoundRun fourRoundRun = new FourRoundRun();
+
+    [Header("Four-round study run, V3 (standard)")]
+    [Tooltip("The scored run on this map. Imported from Tools/MapBalance/CedarFour/V3/preset.json " +
+        "(Tools > CLSR Modes > Import Cedar V3 Preset); do not edit it by hand.")]
+    public CLSR.Simulation.CedarBalance observationRun = new CLSR.Simulation.CedarBalance();
 
     [Header("Hidden Map Data")]
     public List<RescueNodeDefinition> nodes =
@@ -69,6 +79,58 @@ public class SixRoundRun
 
     [Tooltip("Reports for this run (replace the legacy list).")]
     public List<IntelligenceReport> intelligenceReports = new List<IntelligenceReport>();
+}
+
+/// <summary>
+/// The archived four-round run with estimates (V2): its own grants, carry limit, site costs, survivor placements and
+/// initial branch estimates, keyed by site ID and branch root, plus telescope verification.
+/// Generated from Tools/MapBalance/CedarFour/balanced.json by the Editor importer; the text fields
+/// (briefing, branch notes) are authored here.
+/// </summary>
+[Serializable]
+public class FourRoundRun
+{
+    public bool enabled;
+
+    [Tooltip("Recorded in research logs to tell this ruleset from archived runs.")]
+    public string rulesetId = CLSR.Simulation.StudyProtocol.EstimateRuleset;
+
+    [Tooltip("Name of the imported designer preset.")]
+    public string presetName;
+
+    [Tooltip("Points granted at the start of each round, round 1 first.")]
+    public List<int> roundGrants = new List<int>();
+
+    [Tooltip("Most unspent points banked into the next round; the rest expire.")]
+    [Min(0)]
+    public int carryLimit = 2;
+
+    [Tooltip("Distinct telescope sightings confirm a branch total once a strict majority of its sites is seen.")]
+    public bool telescopeVerification = true;
+
+    [TextArea(2, 4)]
+    public string briefing;
+
+    [Tooltip("Replaces the sign note of each named branch in this run.")]
+    public List<BranchNote> branchNotes = new List<BranchNote>();
+
+    [Tooltip("Initial public estimate of each branch (imported).")]
+    public List<BranchEstimateRevision> branchEstimates = new List<BranchEstimateRevision>();
+
+    [Tooltip("LP cost and people at every site (imported).")]
+    public List<SiteBalance> sites = new List<SiteBalance>();
+}
+
+[Serializable]
+public class SiteBalance
+{
+    public string nodeId;
+
+    [Min(0)]
+    public int cost;
+
+    [Min(0)]
+    public int survivors;
 }
 
 [Serializable]

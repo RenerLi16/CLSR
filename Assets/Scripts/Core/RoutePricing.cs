@@ -34,11 +34,11 @@ namespace CLSR.Simulation
         {
             get
             {
-                if (AllReached) return "All destinations reached.";
+                if (AllReached) return Loc.T("route.548", "All destinations reached.");
                 string price = RoutePricing.FormatPoints(AveragePrice);
                 return LeavesLeft == 1
-                    ? "1 destination left · " + price + "."
-                    : LeavesLeft + " destinations left · average " + price + ".";
+                    ? Loc.T("hud.outlook.one", "1 destination left · {price}.", price)
+                    : Loc.T("hud.outlook.many", "{n} destinations left · average {price}.", LeavesLeft, price);
             }
         }
     }
@@ -109,9 +109,10 @@ namespace CLSR.Simulation
         public static string FormatPoints(double value)
         {
             double rounded = Math.Round(value, 1, MidpointRounding.AwayFromZero);
-            return rounded.ToString("0.#", CultureInfo.InvariantCulture) + (rounded == 1 ? " point" : " points");
+            string number = rounded.ToString("0.#", CultureInfo.InvariantCulture);
+            return rounded == 1 ? Loc.T("hud.routePoint", "{n} point", number) : Loc.T("hud.routePoints", "{n} points", number);
         }
 
-        public static string FormatPoints(int value) => value + (value == 1 ? " point" : " points");
+        public static string FormatPoints(int value) => FormatPoints((double)value);
     }
 }

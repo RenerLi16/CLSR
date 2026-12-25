@@ -80,13 +80,14 @@ namespace CLSR.Simulation
         /// <summary>
         /// Shared-path rounds. Plans are destination lists (no per-team points); every site carries
         /// its public cost, whether it has been reached, and its standalone remaining route price;
-        /// first-level sites carry the current public estimate and the branch's remaining-leaf
-        /// outlook. These route quotes are the same for every condition. Nothing private (sightings,
+        /// first-level sites carry the branch's public total (null while it is unknown) and its
+        /// remaining-leaf outlook. These route quotes are the same for every condition. Nothing private (sightings,
         /// unrevealed counts, unreleased reports) is in the view, so nothing private can be sent.
         /// </summary>
         private static string BuildShared(string condition, PublicView view, IReadOnlyList<Leg> provisional,
             IEnumerable<SupportJudgment> judgments)
         {
+            SiteNames names = SiteNames.For(view.RulesetId); // the labels players see, translated once
             var json = new StringBuilder(6144);
             json.Append("{\"version\":").Append(Quote(Version))
                 .Append(",\"condition\":").Append(Quote(condition))
@@ -94,8 +95,12 @@ namespace CLSR.Simulation
                 .Append("\"shared_path_costs\":true")
                 .Append(",\"day\":").Append(Number(view.Day))
                 .Append(",\"total_days\":").Append(Number(view.TotalDays))
-                .Append(",\"points_available\":").Append(Number(view.Pool))
-                .Append(",\"upcoming_grants\":[");
+                .Append(",\"points_available\":").Append(Number(view.Pool));
+            // Four-round rules: the carry limit and released telescope progress, the same public
+            // information the board shows. Which sites were seen, and any count, stays private.
+            bool telescope = view.TelescopeVerification;
+            if (telescope) json.Append(",\"carry_limit\":").Append(Number(view.CarryLimit));
+            json.Append(",\"upcoming_grants\":[");
             for (int round = view.Day + 1; round <= view.RoundGrants.Count; round++)
             {
                 if (round > view.Day + 1) json.Append(',');
@@ -110,8 +115,8 @@ namespace CLSR.Simulation
                 first = false;
                 bool root = node.ParentId == ScenarioSpec.CampId;
                 BranchOutlook outlook = root ? view.Outlook(node.Id) : null;
-                json.Append("{\"id\":").Append(Quote(node.Id))
-                    .Append(",\"parent\":").Append(Quote(node.ParentId))
+                json.Append("{\"id\":").Append(Quote(names.Site(node.Id)))
+                    .Append(",\"parent\":").Append(Quote(names.Site(node.ParentId)))
                     .Append(",\"known_difficulty\":").Append(Number(node.KnownDifficulty))
                     .Append(",\"initial_branch_report\":").Append(Number(node.InitialBranchReport))
                     .Append(",\"initial_branch_note\":")
@@ -126,8 +131,14 @@ namespace CLSR.Simulation
                     .Append(",\"remaining_destinations\":").Append(Number(outlook?.LeavesLeft))
                     .Append(",\"average_remaining_quote\":")
                     .Append(outlook == null || outlook.AllReached ? "null" :
-                        System.Math.Round(outlook.AveragePrice, 1).ToString("0.0", CultureInfo.InvariantCulture))
-                    .Append('}');
+                        System.Math.Round(outlook.AveragePrice, 1).ToString("0.0", CultureInfo.InvariantCulture));
+                if (telescope)
+                    json.Append(",\"rescued_here\":").Append(Number(node.RescuedHere))
+                        .Append(",\"branch_verified\":").Append(root ? (node.BranchVerified ? "true" : "false") : "null")
+                        .Append(",\"branch_remaining\":").Append(Number(root ? node.BranchRemaining : null))
+                        .Append(",\"sites_observed\":").Append(Number(root ? node.BranchSitesObserved : (int?)null))
+                        .Append(",\"observations_needed\":").Append(Number(root ? node.BranchObservationsNeeded : (int?)null));
+                json.Append('}');
             }
 
             json.Append("],\"released_route_reports\":[");
@@ -136,7 +147,7 @@ namespace CLSR.Simulation
                 if (i > 0) json.Append(',');
                 json.Append(Quote(view.ReleasedReports[i]));
             }
-            json.Append("],\"provisional_plan\":").Append(Destinations(provisional))
+            json.Append("],\"provisional_plan\":").Append(Destinations(provisional, names))
                 .Append(",\"provisional_plan_cost\":").Append(Number(view.Quote(Targets(provisional)).Total))
                 .Append(",\"initial_judgments\":[");
             first = true;
@@ -146,9 +157,9 @@ namespace CLSR.Simulation
                 {
                     if (!first) json.Append(',');
                     first = false;
-                    json.Append("{\"branch\":").Append(Quote(judgment.Branch))
+                    json.Append("{\"branch\":").Append(Quote(names.Site(judgment.Branch)))
                         .Append(",\"reason\":").Append(Quote(judgment.Reason))
-                        .Append(",\"plan\":").Append(Destinations(judgment.Plan)).Append('}');
+                        .Append(",\"plan\":").Append(Destinations(judgment.Plan, names)).Append('}');
                 }
             }
             return json.Append("]}}").ToString();
@@ -161,7 +172,7 @@ namespace CLSR.Simulation
             return targets;
         }
 
-        private static string Destinations(IReadOnlyList<Leg> plan)
+        private static string Destinations(IReadOnlyList<Leg> plan, SiteNames names)
         {
             var json = new StringBuilder("[");
             if (plan != null)
@@ -169,7 +180,7 @@ namespace CLSR.Simulation
                 for (int i = 0; i < plan.Count; i++)
                 {
                     if (i > 0) json.Append(',');
-                    json.Append("{\"target\":").Append(Quote(plan[i].Target)).Append('}');
+                    json.Append("{\"target\":").Append(Quote(names.Site(plan[i].Target))).Append('}');
                 }
             }
             return json.Append(']').ToString();

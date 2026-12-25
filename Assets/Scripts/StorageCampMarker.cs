@@ -1,3 +1,4 @@
+using CLSR.Simulation;
 using UnityEngine;
 
 /// <summary>
@@ -66,7 +67,7 @@ public class StorageCampMarker : MonoBehaviour
 
     /// <summary>
     /// Removes the supply badge and its STORAGE tag for rules without storage rewards (the
-    /// six-round run). The node itself stays a normal searchable site.
+    /// four-round and archived six-round runs). The node itself stays a normal searchable site.
     /// </summary>
     public void Retire()
     {
@@ -87,8 +88,8 @@ public class StorageCampMarker : MonoBehaviour
         bool claimed = gameController != null && gameController.IsStorageCampClaimed(nodeId);
 
         campLabel.Content = claimed
-            ? "<b>CLAIMED</b>"
-            : "<b>STORAGE +" + reward + "</b>";
+            ? Loc.T("camp.1638", "<b>CLAIMED</b>")
+            : Loc.T("camp.1639", "<b>STORAGE +{0}</b>", reward);
 
         if (markerRenderer != null)
         {

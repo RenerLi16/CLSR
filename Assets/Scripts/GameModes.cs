@@ -1,3 +1,4 @@
+using CLSR.Simulation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -6,7 +7,7 @@ public enum GameMode
 {
     /// <summary>No menu selection (a gameplay scene was opened directly in the Editor). Behaves as Full Game.</summary>
     None,
-    /// <summary>The standard game: setup, practice, then the six-round Cedar Valley run (the only scored map).</summary>
+    /// <summary>The standard game: setup, practice, then the four-round Cedar Valley run (the only scored map).</summary>
     FullGame,
     /// <summary>The same standard game (Cedar Valley is the only scored map in both standard modes).</summary>
     OneScene,
@@ -33,6 +34,12 @@ public static class GameModes
     /// <summary>Increments every time a mode starts, so a stale screen can tell it belongs to an older run.</summary>
     public static int RunNumber { get; private set; }
 
+    /// <summary>
+    /// The researcher's own way in: Setup shows the condition, countdown and recording settings. Players who
+    /// press Start Game never see them. A scene opened directly in the Editor counts as the researcher's way in.
+    /// </summary>
+    public static bool ResearcherSetup { get; private set; } = true;
+
     private static bool leavingForMenu;
 
     /// <summary>Called by the menu once it is showing.</summary>
@@ -54,23 +61,25 @@ public static class GameModes
 
     public static string Title(GameMode mode) => mode switch
     {
-        GameMode.OneScene => "One Scene Game",
-        GameMode.CedarV16 => "One Scene Game — Alternative Version",
-        _ => "Full Game",
+        GameMode.OneScene => Loc.T("mode.1296", "One Scene Game"),
+        GameMode.CedarV16 => Loc.T("alternate.648", "One Scene Game — Alternative Version"),
+        _ => Loc.T("mode.1297", "Full Game"),
     };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetOnPlay()
     {
         Current = GameMode.None;
+        ResearcherSetup = true;
         RunNumber = 0;
         leavingForMenu = false;
     }
 
     /// <summary>Starts exactly one mode: every mode begins in the existing Cedar Valley scene.</summary>
-    public static void Start(GameMode mode)
+    public static void Start(GameMode mode, bool researcher = false)
     {
         Current = mode;
+        ResearcherSetup = researcher;
         RunNumber++;
         SceneManager.LoadScene(CedarScene);
     }
@@ -95,6 +104,7 @@ public static class GameModes
     public static void ReturnToMenuStateOnly()
     {
         Current = GameMode.None;
+        ResearcherSetup = true;
         ReviewStudyFlow.ResetForMenu();
         CedarV16Flow.ResetForMenu();
     }

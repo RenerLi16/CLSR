@@ -79,6 +79,32 @@ def shared_fixture(condition="direct_recommendation"):
     }
 
 
+def four_round_fixture(condition="direct_recommendation"):
+    """Round 2 of the four-round run: W1 reached, Cliff confirmed by telescope, West still estimated."""
+    request = shared_fixture(condition)
+    context = request["context"]
+    context.update({"day": 2, "total_days": 4, "points_available": 2, "upcoming_grants": [4, 6],
+                    "carry_limit": 2, "released_route_reports": [],
+                    "provisional_plan": [{"target": "W2"}], "provisional_plan_cost": 1})
+    for judgment in context["initial_judgments"]:
+        judgment["plan"] = []
+    costs = {"W1": 1, "W2": 1, "W3": 2, "W4": 2, "N1": 1}
+    for site in context["sites"]:
+        name, root = site["id"], site["parent"] == "Camp"
+        site["known_difficulty"] = costs[name]
+        site["reached"] = name == "W1"
+        site["route_quote"] = {"W1": 0, "W2": 1, "W3": 3, "W4": 3, "N1": 1}[name]
+        site["initial_branch_report"] = {"W1": 8, "N1": 5}.get(name)
+        site["branch_estimate"] = {"W1": 8, "N1": 5}.get(name)
+        site["average_remaining_quote"] = {"W1": 3.0, "N1": 1.0}.get(name)
+        site["rescued_here"] = 1 if name == "W1" else None
+        site["branch_verified"] = False if root else None
+        site["branch_remaining"] = {"W1": 7, "N1": 5}.get(name)
+        site["sites_observed"] = {"W1": 2, "N1": 0}.get(name)
+        site["observations_needed"] = 3 if root else None
+    return request
+
+
 class SupportHarness(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -206,6 +232,40 @@ class SupportHarness(unittest.TestCase):
         status, reply = self.post(data)
         self.assertEqual(status, 200)
         self.assertIn("for 0 points", reply["message"])
+
+    def test_four_round_request_carries_released_progress_only(self):
+        status, reply = self.post(four_round_fixture())
+        self.assertEqual(status, 200)
+        self.assertEqual(reply["recommended_plan"], [{"target": "W2"}])
+        data = four_round_fixture()
+        data["context"]["provisional_plan"] = []
+        data["context"]["provisional_plan_cost"] = 0
+        status, reply = self.post(data)
+        self.assertEqual(status, 200)
+        self.assertIn("At most 2 unspent points carry", reply["message"])
+        status, _ = self.post(four_round_fixture("constructive_dissent"))
+        self.assertEqual(status, 200)
+
+    def test_four_round_rejects_leaks_and_inconsistent_fields(self):
+        def broken(change):
+            data = four_round_fixture()
+            change(data["context"])
+            status, reply = self.post(data)
+            self.assertEqual(status, 400, reply)
+
+        def site(context, name):
+            return next(s for s in context["sites"] if s["id"] == name)
+
+        broken(lambda c: site(c, "W3").update(known_remaining_beyond=2))       # subtree total
+        broken(lambda c: site(c, "W1").update(known_branch_remaining=4))       # child-branch total
+        broken(lambda c: site(c, "W3").update(rescued_here=1))                 # unreached outcome
+        broken(lambda c: site(c, "W3").update(sites_observed=1))               # per-site sighting
+        broken(lambda c: site(c, "W1").update(observed_sites=["W2"]))          # sighted site IDs
+        broken(lambda c: site(c, "W1").update(branch_verified=None))
+        broken(lambda c: site(c, "W1").update(branch_remaining=9))             # more than the estimate
+        broken(lambda c: c.update(carry_limit=-1))
+        broken(lambda c: c.update(provisional_plan=[{"target": "W3"}], provisional_plan_cost=3))  # over budget
+        broken(lambda c: c.pop("carry_limit"))                                 # four-round fields without the flag
 
     def test_bad_request_and_network_guards(self):
         self.assertEqual(self.post(b"{")[0], 400)

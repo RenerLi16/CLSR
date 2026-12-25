@@ -1,3 +1,4 @@
+using CLSR.Simulation;
 using UnityEngine;
 
 public sealed partial class ReviewStudyFlow
@@ -20,7 +21,7 @@ public sealed partial class ReviewStudyFlow
     {
         if (Event.current.type != EventType.Repaint) return;
         float s = LiteScale;
-        const string title = "LOGISTICS";
+        string title = Loc.T("lite.1460", "LOGISTICS");
         float x = panel.xMax - 28 * s - frostDispatchCaption.CalcSize(new GUIContent(title)).x;
         Color rail = FrostUiTheme.GlassEtch;
         FillLite(new Rect(panel.x + 9 * s, y, x - panel.x - 16 * s, Mathf.Max(1, s)), rail);

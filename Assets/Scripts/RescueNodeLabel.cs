@@ -1,3 +1,4 @@
+using CLSR.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -53,35 +54,39 @@ public class RescueNodeLabel : MonoBehaviour
 
         string nodeId = rescueNode.nodeId;
         bool survivorsKnown = scenarioController.AreSurvivorCountsKnown(nodeId);
+        // Four-round rules reveal a reached site's own outcome only, never totals beyond it.
+        bool beyondKnown = survivorsKnown && !(scenarioController.Spec?.LocalRevealOnly ?? false);
         bool difficultyKnown = scenarioController.IsDifficultyKnown(nodeId);
         RescueNodeDefinition definition = scenarioController.GetDefinition(nodeId);
 
         bool frontierCount = scenarioController.TryGetDiscoveredBranchCount(nodeId, out int branchCount)
             && !survivorsKnown;
         string hereAndBeyond = frontierCount
-            ? Line("BRANCH", true, branchCount) + "\n" + Line("HERE", false, 0)
-            : Line("HERE", survivorsKnown, scenarioController.CountRemainingHere(nodeId)) + "\n" +
-            Line("BEYOND", survivorsKnown, scenarioController.CountRemainingBeyond(nodeId));
+            ? Line(Loc.T("planning.1371", "BRANCH"), true, branchCount) + "\n" + Line(Loc.T("planning.1372", "HERE"), false, 0)
+            : Line(Loc.T("planning.1372", "HERE"), survivorsKnown, scenarioController.CountRemainingHere(nodeId)) + "\n" +
+            Line(Loc.T("planning.1373", "BEYOND"), beyondKnown, scenarioController.CountRemainingBeyond(nodeId));
         labelText.text = hereAndBeyond + "\n" +
-            Line("DIFF", difficultyKnown, definition != null ? definition.difficulty : 0);
+            Line(Loc.T("planning.1374", "DIFF"), difficultyKnown, definition != null ? definition.difficulty : 0);
     }
+
+    private static string Colon => Loc.T("list.colon", ": ");
 
     private static string Line(string name, bool known, int value)
     {
         if (known)
         {
-            return name + ": <color=#" + KnownHex + ">" + value + "</color>";
+            return name + Colon + "<color=#" + KnownHex + ">" + value + "</color>";
         }
 
         // Designer truth: show the hidden value in purple so it is clear
         // that players cannot see it yet.
         if (DesignerView.TruthVisible)
         {
-            return "<color=#" + UnknownHex + ">" + name + ":</color> <color=#" +
+            return "<color=#" + UnknownHex + ">" + name + Colon.Trim() + "</color> <color=#" +
                 DesignerView.TruthHex + ">" + value + "</color>";
         }
 
-        return "<color=#" + UnknownHex + ">" + name + ": ?</color>";
+        return "<color=#" + UnknownHex + ">" + name + Colon + "?</color>";
     }
 
     private void OnDestroy()
@@ -134,7 +139,7 @@ public class RescueNodeLabel : MonoBehaviour
         labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
         labelText.verticalOverflow = VerticalWrapMode.Overflow;
         labelText.raycastTarget = false;
-        labelText.text = Line("HERE", false, 0) + "\n" + Line("BEYOND", false, 0) + "\n" + Line("DIFF", false, 0);
+        labelText.text = Line(Loc.T("planning.1372", "HERE"), false, 0) + "\n" + Line(Loc.T("planning.1373", "BEYOND"), false, 0) + "\n" + Line(Loc.T("planning.1374", "DIFF"), false, 0);
         labelText.color = FrostUiTheme.Enamel;
         WorldLabel.AddReadabilityOutline(labelText);
     }

@@ -25,7 +25,7 @@ namespace CLSR.Presentation
         public const float BlurPixelsPerMetre = 2.4f;
 
         /// <summary>Largest blur diameter, in reference pixels.</summary>
-        public const float MaxBlurPixels = 28f;
+        public const float MaxBlurPixels = 40f;
 
         /// <summary>Focus travel either side of the site's aim point (metres along the view axis).</summary>
         public const float DefaultFocusRange = 16f;

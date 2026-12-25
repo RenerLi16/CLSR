@@ -6,7 +6,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
 {
     private readonly Dictionary<string, List<Vector3>> liteTrails = new();
     private readonly Dictionary<string, List<int>> liteRouteEdges = new();
-    private readonly List<Vector2> liteProjected = new();
     private readonly List<(string target, int slot)> liteShownRoutes = new();
 
     // One colour per route number; numbers stay distinct beyond the palette, colours repeat.
@@ -23,7 +22,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private List<(string target, int slot)> LiteShownRoutes()
     {
         liteShownRoutes.Clear();
-        if (IsLitePlanning)
+        if (IsLitePlanning || IsHudPlanning || SharedRounds && (phase == Phase.Intervention || phase == Phase.WaitForSupport))
             foreach (var expedition in draft) liteShownRoutes.Add((expedition.targetNodeId, LiteSlot(expedition.targetNodeId)));
         else if (IsLiteResult && SharedRounds && game.LastOutcome is DayOutcome outcome)
             for (int i = 0; i < outcome.Expeditions.Count; i++) liteShownRoutes.Add((outcome.Expeditions[i].Target, i));
@@ -32,64 +31,151 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
 
     private void DrawLiteRoutes()
     {
-        if (!tacticalRoutesVisible || !UsesLiteBoard || Event.current.type != EventType.Repaint ||
-            Camera.main is not Camera camera)
-            return;
-        var routes = LiteShownRoutes();
-
-        liteRouteEdges.Clear();
-        const int visitedLane = -1;
-        // Each reached site owns its incoming trail. Shared prefixes appear just once.
-        foreach (var node in scenario.CurrentScenario.nodes)
-            if (scenario.Simulation.IsReached(node.nodeId))
-                liteRouteEdges[node.nodeId] = new List<int> { visitedLane };
-        foreach (var (target, slot) in routes)
-        {
-            foreach (var node in scenario.GetPathFromCamp(target))
-            {
-                if (!liteRouteEdges.TryGetValue(node.nodeId, out var lanes))
-                    liteRouteEdges[node.nodeId] = lanes = new List<int>();
-                if (!lanes.Contains(slot)) lanes.Add(slot);
-            }
-        }
-
-        Rect board = LiteMapRect;
-        if (board.width <= 0 || board.height <= 0) return;
-        GUI.BeginGroup(board);
-        float size = LiteScale;
-        foreach (var edge in liteRouteEdges)
-        {
-            liteProjected.Clear();
-            foreach (var point in GetLiteTrail(edge.Key))
-                liteProjected.Add(ToLiteMap(camera, point, board));
-
-            // Shared trail gets one lane per route so no colour overwrites another.
-            List<int> lanes = edge.Value;
-            lanes.Sort();
-            float spacing = (lanes.Count <= 2 ? 6.4f : 5.0f) * size;
-            for (int i = 1; i < liteProjected.Count; i++)
-            {
-                Vector2 a = liteProjected[i - 1], b = liteProjected[i], d = b - a;
-                if (d.sqrMagnitude < .01f) continue;
-                Vector2 normal = new Vector2(-d.y, d.x).normalized;
-                for (int lane = 0; lane < lanes.Count; lane++)
-                {
-                    Vector2 offset = normal * ((lane - (lanes.Count - 1) * .5f) * spacing);
-                    Color color = lanes[lane] == visitedLane ? (Color)FrostUiTheme.VisitedSite : LiteRouteColor(lanes[lane]);
-                    DrawLiteRouteStroke(a + offset, b + offset, color, size);
-                }
-            }
-        }
-
-        foreach (var (target, slot) in routes)
+        if (!tacticalRoutesVisible || !UsesLiteBoard || Event.current.type != EventType.Repaint) return;
+        DrawRouteStrokes(null);
+        if (Camera.main is not Camera camera) return;
+        foreach (var (target, slot) in LiteShownRoutes())
         {
             if (!scenario.TryGetSceneNode(target, out var node)) continue;
-            Vector2 point = ToLiteMap(camera, node.transform.position, board);
-            // route number on a solid chip, coloured edge = route colour
-            FrostUi.Chip(new Vector2(point.x + 8 * size, point.y - 26 * size), "Route " + (slot + 1), LiteRouteColor(slot));
+            Vector3 p = camera.WorldToScreenPoint(node.transform.position);
+            FrostUi.Chip(new Vector2(p.x + 8 * LiteScale, Screen.height - p.y - 26 * LiteScale), Loc.T("lite.route", "Route {0}", slot + 1), LiteRouteColor(slot));
         }
-        GUI.EndGroup();
     }
+
+    private void DrawHudRoutes()
+    {
+        if (Event.current.type == EventType.Repaint) DrawRouteStrokes(IsHudPlanning ? previewSite : null);
+    }
+
+    // ----- continuous strokes: one polyline per route from camp to its destination
+    private readonly RouteStroke strokes = new RouteStroke();
+    private readonly List<Vector2> strokePoints = new List<Vector2>(), strokeOffset = new List<Vector2>();
+    private readonly List<float> strokeLanes = new List<float>();
+    private readonly System.Text.StringBuilder strokeKeyText = new System.Text.StringBuilder();
+    private string strokeKey;
+    private Matrix4x4 strokeView;
+    private Vector2Int strokeScreen;
+
+    private void DrawRouteStrokes(string preview)
+    {
+        if (Camera.main is not Camera camera) return;
+        var routes = LiteShownRoutes();
+        strokeKeyText.Clear();
+        foreach (var node in scenario.CurrentScenario.nodes)
+            if (scenario.Simulation.IsReached(node.nodeId)) strokeKeyText.Append(node.nodeId).Append(' ');
+        foreach (var (target, slot) in routes) strokeKeyText.Append(target).Append('#').Append(slot).Append(' ');
+        strokeKeyText.Append('|').Append(preview);
+        string key = strokeKeyText.ToString();
+        Matrix4x4 view = camera.projectionMatrix * camera.worldToCameraMatrix;
+        var screen = new Vector2Int(Screen.width, Screen.height);
+        if (key != strokeKey || view != strokeView || screen != strokeScreen)
+        {
+            strokeKey = key;
+            strokeView = view;
+            strokeScreen = screen;
+            BuildRouteStrokes(camera, routes, preview);
+        }
+        strokes.Draw();
+    }
+
+    private void BuildRouteStrokes(Camera camera, List<(string target, int slot)> routes, string preview)
+    {
+        float size = LiteScale, width = Mathf.Max(3.2f, 4.4f * size), edge = Mathf.Max(1f, 1f * size);
+        strokes.Clear();
+        // which routes share each stretch of trail (by the site it leads to)
+        const int visitedLane = -1;
+        liteRouteEdges.Clear();
+        foreach (var node in scenario.CurrentScenario.nodes)
+            if (scenario.Simulation.IsReached(node.nodeId)) liteRouteEdges[node.nodeId] = new List<int> { visitedLane };
+        foreach (var (target, slot) in routes)
+            foreach (var node in scenario.GetPathFromCamp(target))
+            {
+                if (!liteRouteEdges.TryGetValue(node.nodeId, out var lanes)) liteRouteEdges[node.nodeId] = lanes = new List<int>();
+                if (!lanes.Contains(slot)) lanes.Add(slot);
+            }
+        foreach (var lanes in liteRouteEdges.Values) lanes.Sort();
+
+        // completed trail, each stretch once
+        foreach (var node in scenario.CurrentScenario.nodes)
+        {
+            if (!scenario.Simulation.IsReached(node.nodeId)) continue;
+            if (Trace(camera, new[] { node.nodeId }, visitedLane, size)) strokes.AddRoute(strokeOffset, FrostUiTheme.VisitedSite, width, edge, FrostUiTheme.Coal);
+        }
+        foreach (var (target, slot) in routes)
+            if (Trace(camera, scenario.GetPathFromCamp(target).ConvertAll(n => n.nodeId), slot, size))
+                strokes.AddRoute(strokeOffset, LiteRouteColor(slot), width, edge, FrostUiTheme.Coal);
+
+        if (preview != null)
+        {
+            // lightly: the trail this click would add, or the trail removing it would give back
+            bool removing = InDraft(preview);
+            var kept = new HashSet<string>();
+            foreach (var (target, _) in routes)
+                if (target != preview) foreach (var node in scenario.GetPathFromCamp(target)) kept.Add(node.nodeId);
+            foreach (var node in scenario.GetPathFromCamp(preview))
+            {
+                if (scenario.Simulation.IsReached(node.nodeId) || kept.Contains(node.nodeId)) continue;
+                int lane = removing ? LiteSlot(preview) : int.MinValue;
+                if (!Trace(camera, new[] { node.nodeId }, lane, size)) continue;
+                if (removing) strokes.Add(strokeOffset, FrostUiTheme.Coal, width * .42f);
+                else strokes.AddRoute(strokeOffset, new Color(.92f, .94f, .94f, .95f), width * .62f, edge, new Color(.08f, .1f, .12f, .8f));
+            }
+        }
+        strokes.Upload();
+    }
+
+    /// <summary>Projects consecutive stretches into one clean line, sliding smoothly between lanes at forks.</summary>
+    private bool Trace(Camera camera, IReadOnlyList<string> sites, int lane, float size)
+    {
+        strokeOffset.Clear();
+        strokeLanes.Clear();
+        foreach (string id in sites)
+        {
+            strokePoints.Clear();
+            foreach (Vector3 point in GetLiteTrail(id))
+            {
+                Vector3 p = camera.WorldToScreenPoint(point);
+                if (p.z > .1f) strokePoints.Add(new Vector2(p.x, Screen.height - p.y));
+            }
+            strokes.Clean(strokePoints, .9f * size);
+            float offset = 0f;
+            if (liteRouteEdges.TryGetValue(id, out var lanes) && lanes.Count > 1 && lanes.Contains(lane))
+                offset = (lanes.IndexOf(lane) - (lanes.Count - 1) * .5f) * (lanes.Count <= 2 ? 6.2f : 5.2f) * size;
+            for (int i = strokeOffset.Count > 0 ? 1 : 0; i < strokePoints.Count; i++)
+            {
+                strokeOffset.Add(strokePoints[i]);
+                strokeLanes.Add(offset);
+            }
+        }
+        if (strokeOffset.Count < 2) return false;
+        // ease lane changes over a short distance so a fork bends instead of stepping
+        float reach = 16f * size;
+        strokePoints.Clear();
+        for (int i = 0; i < strokeOffset.Count; i++)
+        {
+            float sum = strokeLanes[i], weight = 1f, travelled = 0f;
+            for (int k = i - 1; k >= 0 && travelled < reach; k--)
+            {
+                travelled += (strokeOffset[k + 1] - strokeOffset[k]).magnitude;
+                float w = Mathf.Clamp01(1f - travelled / reach);
+                sum += strokeLanes[k] * w; weight += w;
+            }
+            travelled = 0f;
+            for (int k = i + 1; k < strokeOffset.Count && travelled < reach; k++)
+            {
+                travelled += (strokeOffset[k] - strokeOffset[k - 1]).magnitude;
+                float w = Mathf.Clamp01(1f - travelled / reach);
+                sum += strokeLanes[k] * w; weight += w;
+            }
+            Vector2 d = strokeOffset[Mathf.Min(i + 1, strokeOffset.Count - 1)] - strokeOffset[Mathf.Max(i - 1, 0)];
+            Vector2 n = new Vector2(-d.y, d.x).normalized;
+            strokePoints.Add(strokeOffset[i] + n * (sum / weight));
+        }
+        strokeOffset.Clear();
+        strokeOffset.AddRange(strokePoints);
+        return true;
+    }
+
     private List<Vector3> GetLiteTrail(string id)
     {
         if (liteTrails.TryGetValue(id, out var points)) return points;
@@ -125,12 +211,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         return points;
     }
 
-    private static Vector2 ToLiteMap(Camera camera, Vector3 point, Rect board)
-    {
-        Vector3 projected = camera.WorldToScreenPoint(point);
-        return new Vector2(projected.x - board.x, Screen.height - projected.y - board.y);
-    }
-
     private static void DrawLiteLine(Vector2 a, Vector2 b, Color color, float width)
     {
         Vector2 d = b - a;
@@ -138,12 +218,5 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
         FillLite(new Rect(a.x - .4f, a.y - width / 2f, d.magnitude + .8f, width), color);
         GUI.matrix = matrix;
-    }
-
-    private static void DrawLiteRouteStroke(Vector2 a, Vector2 b, Color color, float scale)
-    {
-        // A clean dark edge makes planned routes legible on bright snow as well as rock.
-        DrawLiteLine(a, b, FrostUiTheme.Coal, 6.2f * scale);
-        DrawLiteLine(a, b, color, 4.6f * scale);
     }
 }

@@ -34,7 +34,7 @@ internal static partial class CedarValleyBuilder
         matGround.SetTexture("_MacroTex", CedarTextures.Macro); matGround.SetFloat("_MacroTile", 180f);
         matGround.SetColor("_RockTint", new Color(.96f, .96f, .97f));
         matGround.SetColor("_SnowColor", new Color(.93f, .94f, .95f));
-        matGround.SetFloat("_NormalStrength", .4f);
+        matGround.SetFloat("_NormalStrength", .6f);
         matGround.SetColor("_ShadeSnow", new Color(.8f, .82f, .86f));
 
         matIce = WMat("RiverIce", "CLSR/Winter River Ice");
@@ -75,7 +75,7 @@ internal static partial class CedarValleyBuilder
         matShard.SetColor("_Color", new Color(.78f, .81f, .84f));
 
         matShadow = WMat("CastShadow", "CLSR/Winter Cast Shadow");
-        matShadow.SetTexture("_MainTex", CedarWinterTextures.ShadowAtlas); matShadow.SetFloat("_Strength", 1f);
+        matShadow.SetTexture("_MainTex", CedarWinterTextures.ShadowAtlas); matShadow.SetFloat("_Strength", 1.4f);
 
         matBark = Lit("Bark", CedarWinterTextures.Bark, false, 1f, 0f, .7f);
         matBark.SetTextureScale("_MainTex", new Vector2(.35f, 1.6f));
@@ -186,7 +186,7 @@ internal static partial class CedarValleyBuilder
         GameObject host = GameObject.Find("Winter atmosphere") ?? new GameObject("Winter atmosphere");
         if (host.GetComponent(t) == null) host.AddComponent(t);
         Camera cam = Camera.main;
-        if (cam != null) cam.backgroundColor = new Color(0.855f, 0.875f, 0.895f);
+        if (cam != null) cam.backgroundColor = new Color(0.835f, 0.857f, 0.885f);
         Type styler = Type.GetType("MapLabelStyler, Assembly-CSharp");
         GameObject overlays = GameObject.Find("Map overlays");
         if (styler != null && overlays != null && overlays.GetComponent(styler) == null) overlays.AddComponent(styler);
@@ -547,6 +547,8 @@ internal static partial class CedarValleyBuilder
             stonesN++;
         }
 
+        // the practice valley only needs near detail around its graph; other chunks keep one tier
+        bool farOnly = practiceBuild && PracticeDistance(minX, maxX, minZ, maxZ) > PracticeDetailRadius;
         string n = "Forest " + chunkId.x + "-" + chunkId.y + " (tiers)";
         var meshes = new List<Mesh>();
         Mesh M(MeshBuilder b, string suffix) { Mesh mesh = b.ToMesh(n + " " + suffix); meshes.Add(mesh); return mesh; }
@@ -572,6 +574,18 @@ internal static partial class CedarValleyBuilder
         Obj("Twig and spray cards", closeRoot.transform, mCloseCards, matTwigs);
         Obj("Ground detail", closeRoot.transform, mCl, matConifer);
         Obj("Stones", closeRoot.transform, mSt, matRock);
+        if (farOnly)
+        {
+            foreach (GameObject unused in new[] { midRoot, closeRoot }) UnityEngine.Object.DestroyImmediate(unused);
+            for (int i = meshes.Count - 1; i >= 0; i--)
+                if (meshes[i] != mFar && meshes[i] != mFarWood && meshes[i] != mFarCards && meshes[i] != mSh)
+                { UnityEngine.Object.DestroyImmediate(meshes[i]); meshes.RemoveAt(i); }
+            SaveForestMeshes("ForestTierBand" + chunkId.y / 2, meshes);
+            farRoots.Add(farRoot); midRoots.Add(farRoot); closeRoots.Add(null);
+            Info("Tier chunk " + chunkId + ": " + placements.Count + " trees (distant tier only)");
+            int distant = Tris(far) + Tris(farWood) + Tris(farCards) + Tris(shadows);
+            return new[] { distant, distant, distant };
+        }
         // One pack per band keeps large generated assets within normal Git file budgets.
         SaveForestMeshes("ForestTierBand" + chunkId.y / 2, meshes);
         midRoot.SetActive(false); closeRoot.SetActive(false);

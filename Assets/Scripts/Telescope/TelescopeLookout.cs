@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// The single fixed lookout at Cedar Valley camp that every telescope sighting is taken from.
-/// Scenes without one (practice map, Blackridge) keep their existing round flow.
+/// The practice valley has its own. Scenes without one (Blackridge) keep their existing round flow.
 /// </summary>
 public sealed class TelescopeLookout : MonoBehaviour
 {

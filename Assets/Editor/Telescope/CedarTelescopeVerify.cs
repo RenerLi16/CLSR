@@ -7,7 +7,7 @@ using UnityEngine;
 
 /// <summary>
 /// Editor entry points for checking the Cedar Valley telescope phase:
-///  * Run Self-Test In Play Mode: plays a full three-day session (nine private turns) through
+///  * Run Self-Test In Play Mode: plays the four-round walkthrough (twelve private turns, plus one look at four people) through
 ///    ReviewStudyFlow's own actions, then frames every site at each supported resolution.
 ///    Report and captures: Temp/CedarValleyBuild/telescope/selftest-*/.
 ///  * Build WebGL: the beta's build scenes as a release build and as a development build (the
@@ -23,6 +23,9 @@ internal static class CedarTelescopeVerify
     private static void Menu()
     {
         if (EditorApplication.isPlaying) { Begin(); return; }
+        if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        UnityEditor.SceneManagement.EditorSceneManager.playModeStartScene =
+            AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/CedarValley.unity"); // whatever scene is open
         SessionState.SetBool(Flag, true);
         EditorApplication.EnterPlaymode();
     }

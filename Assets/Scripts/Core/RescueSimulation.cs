@@ -70,6 +70,16 @@ namespace CLSR.Simulation
         public int BalanceAfterDispatch;
         /// <summary>Shared-path rounds: every site reached for the first time this round, each once.</summary>
         public readonly List<string> NewSites = new List<string>();
+        /// <summary>Shared-path rounds: the balance the round opened with (before this plan).</summary>
+        public int OpeningBalance;
+        /// <summary>Shared-path rounds: unspent points banked into the next round (0 after the last round).</summary>
+        public int PointsCarried;
+        /// <summary>Shared-path rounds with a carry limit: unspent points that expired before the next grant.</summary>
+        public int PointsExpired;
+        /// <summary>Last round only: points left unspent when the run ended.</summary>
+        public int UnusedAtEnd;
+        /// <summary>Telescope rounds: the sightings this round released (published before discussion).</summary>
+        public ObservationRelease Observations;
     }
 
     /// <summary>
@@ -78,7 +88,7 @@ namespace CLSR.Simulation
     /// same scenario and the same sequence of plans always give the same result.
     /// Player-facing code should read <see cref="View"/>, never the truth.
     /// </summary>
-    public sealed class RescueSimulation
+    public sealed partial class RescueSimulation
     {
         private readonly HashSet<string> explored = new HashSet<string>();
         private readonly HashSet<string> reached = new HashSet<string>();
@@ -104,6 +114,10 @@ namespace CLSR.Simulation
         /// <summary>Storage-camp points earned today that arrive tomorrow.</summary>
         public int PendingPoints { get; private set; }
         public int PointsGranted { get; private set; }
+        /// <summary>Shared-path rounds with a carry limit: every point that has expired so far.</summary>
+        public int PointsExpired { get; private set; }
+        /// <summary>Shared-path rounds: the balance the current round opened with.</summary>
+        public int OpeningBalance { get; private set; }
         public int TotalRescued { get; private set; }
         public bool GameOver { get; private set; }
         public bool HasPendingBranchReports => pendingBranchReports.Count > 0;
@@ -133,6 +147,9 @@ namespace CLSR.Simulation
             // the previous round resolves. Nothing else adds points.
             Pool = Scenario.SharedPathPricing ? Scenario.RoundGrants[0] : Scenario.TotalPoints;
             PointsGranted = Pool;
+            OpeningBalance = Pool;
+            PointsExpired = 0;
+            ResetTelescope();
             PendingPoints = 0;
             TotalRescued = 0;
             GameOver = false;
@@ -248,7 +265,10 @@ namespace CLSR.Simulation
             if (Validate(plan) != PlanError.None) return null;
             plan = plan ?? Array.Empty<Leg>();
 
-            var outcome = new DayOutcome { Day = Day };
+            var outcome = new DayOutcome { Day = Day, OpeningBalance = Pool };
+            // Sightings not yet released (a flow that skipped discussion) are released before the
+            // dispatch resolves, so their progress is never lost or applied twice.
+            if (Scenario.TelescopeVerification) outcome.Observations = ReleaseObservations();
             if (Scenario.SharedPathPricing) ResolveShared(plan, outcome);
             else
             {
@@ -269,6 +289,7 @@ namespace CLSR.Simulation
             {
                 GameOver = true;
                 outcome.GameOver = true;
+                if (Scenario.SharedPathPricing) outcome.UnusedAtEnd = Pool;
                 return outcome;
             }
 
@@ -276,11 +297,18 @@ namespace CLSR.Simulation
             Day++;
             if (Scenario.SharedPathPricing)
             {
-                // The grant that opens the new round, paid exactly once (only Submit advances Day).
+                // Bank at most the carry limit of what is unspent; the rest expires. Then the grant
+                // that opens the new round, paid exactly once (only Submit advances Day).
+                int carried = Scenario.LimitedCarry ? Math.Min(Pool, Scenario.CarryLimit) : Pool;
+                outcome.PointsCarried = carried;
+                outcome.PointsExpired = Pool - carried;
+                PointsExpired += outcome.PointsExpired;
                 int grant = Scenario.RoundGrants[Day - 1];
-                Pool += grant;
+                Pool = carried + grant;
                 PointsGranted += grant;
                 outcome.PointsGranted = grant;
+                OpeningBalance = Pool;
+                BeginObservationRound();
             }
             foreach (IntelReportSpec report in Scenario.Reports)
             {
@@ -402,8 +430,11 @@ namespace CLSR.Simulation
             return result;
         }
 
-        /// <summary>Messages of revised-estimate reports waiting for the team to acknowledge.</summary>
-        public List<string> PendingBranchReportMessages()
+        /// <summary>
+        /// Messages of revised-estimate reports waiting for the team to acknowledge. Records and requests keep the
+        /// authored English; <paramref name="forReading"/> gives them in the language on screen.
+        /// </summary>
+        public List<string> PendingBranchReportMessages(bool forReading = false)
         {
             var messages = new List<string>();
             foreach (IntelReportSpec report in pendingBranchReports)
@@ -413,9 +444,9 @@ namespace CLSR.Simulation
                 {
                     BranchReportSpec branch = Scenario.FindBranch(revision.RootId);
                     if (branch != null)
-                        changes.Add(branch.Name + ": " + BranchEstimate(branch) + " → " + revision.ReportedSurvivors);
+                        changes.Add((forReading ? Loc.Branch(branch.Name) : branch.Name) + ": " + BranchEstimate(branch) + " → " + revision.ReportedSurvivors);
                 }
-                messages.Add((report.Message + " " + string.Join(" · ", changes)).Trim());
+                messages.Add(((forReading ? Loc.Authored(report.Message) : report.Message) + " " + string.Join(" · ", changes)).Trim());
             }
             return messages;
         }

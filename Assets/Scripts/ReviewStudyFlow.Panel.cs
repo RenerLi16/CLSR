@@ -3,22 +3,40 @@ using System.Linq;
 using CLSR.Simulation;
 using UnityEngine;
 
-// The standard flow's side panel (setup, observation, private forms, support message, results),
-// drawn with the shared FrostUi kit: a fixed header (task and day/pool), a vertically scrolling
-// body, and a fixed footer that always holds the step's primary action. The map keeps the rest
-// of the window. Private hand-offs use the shared opaque hand-off screen.
+// The standard flow's side panel (setup, private forms, end screens, and every step on maps without
+// shared-path rounds), drawn with the shared FrostUi kit: a fixed header that owns the screen's one
+// heading, a scrolling body, and a fixed footer that always holds the step's primary action. The panel
+// is only as tall as its content, up to the window. The map keeps the rest. Private hand-offs use the
+// shared opaque hand-off screen.
 public sealed partial class ReviewStudyFlow
 {
-    private float panelHeaderHeight = 60f, panelFooterHeight = 52f;
-    private readonly HashSet<string> skippedAnswers = new();
+    private float panelHeaderHeight, panelFooterHeight, panelContentHeight;
+    private (Phase phase, int page, int width, int height) panelMeasuredFor;
+    private bool panelMeasured;
+    private Rect panelRect;
+    /// <summary>The next question opens its group: the space above it is already there.</summary>
+    private bool leadsGroup;
 
     /// <summary>Usable map area beside the standard panel.</summary>
     private Rect PanelMapRect => Rect.MinMaxRect(PanelWidth + FrostUi.Pad * .5f, FrostUi.Pad, Screen.width - FrostUi.Pad, Screen.height - FrostUi.Pad);
 
     private void DrawPanelScreen()
     {
-        float p = FrostUi.Pad, g = FrostUi.Gap;
-        Rect panel = new(p, p, PanelWidth - p, Screen.height - 2 * p);
+        float p = FrostUi.Pad, g = FrostUi.Gap, most = Screen.height - 2 * p;
+        var shape = (phase, formPage, Screen.width, Screen.height);
+        if (shape != panelMeasuredFor)
+        {
+            // another screen or window size: nothing measured before applies to it
+            panelMeasuredFor = shape;
+            panelMeasured = false;
+            panelHeaderHeight = panelFooterHeight = panelContentHeight = 0f;
+        }
+        float above = panelHeaderHeight > 0f && panelContentHeight > 0f ? g : 0f;
+        float needed = p + panelHeaderHeight + above + panelContentHeight + g + panelFooterHeight + p;
+        bool scrolls = panelMeasured && needed > most + 1f;
+        // a new screen is laid out beside the window for the one frame that measures it, so it never appears at a wrong size
+        Rect panel = new(panelMeasured ? p : -PanelWidth, p, PanelWidth - p, panelMeasured ? Mathf.Min(most, Mathf.Ceil(needed)) : most);
+        panelRect = panel;
         FrostUi.Panel(panel);
         float x = panel.x + p, w = panel.width - 2 * p;
 
@@ -31,155 +49,152 @@ public sealed partial class ReviewStudyFlow
         GUILayout.EndArea();
 
         Rect footer = new(x, panel.yMax - p - panelFooterHeight, w, panelFooterHeight + 2);
-        Rect body = Rect.MinMaxRect(x, panel.y + p + panelHeaderHeight + g * .5f, x + w + 6f, footer.y - g);
-        if (body.height > 20f)
+        float top = panel.y + p + panelHeaderHeight + above, bottom = footer.y - g;
+        Rect body = new(x, top, w + 6f, Mathf.Max(1f, bottom - top));
+        float inner = scrolls ? w - 14f : w; // room for the scroll bar only while there is one
+        GUILayout.BeginArea(body);
+#if UNITY_EDITOR
+        GameViewInput.ClippedWheel(body, ref scroll);
+#endif
+        scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, scrolls ? GUI.skin.verticalScrollbar : GUIStyle.none, GUIStyle.none);
+        FrostUi.Column(inner);
+        GUILayout.BeginVertical(GUILayout.Width(inner));
+        int first = FrostUi.ControlCount;
+        leadsGroup = true;
+        DrawPhaseContent();
+        GUILayout.EndVertical();
+        if (Event.current.type == EventType.Repaint) panelContentHeight = GUILayoutUtility.GetLastRect().height;
+        GUILayout.EndScrollView();
+        GUILayout.EndArea();
+        formViewport = FrostUi.FieldWindow = body;
+        RevealMissing(body, ref scroll);
+        if (scrolls)
         {
-            GUILayout.BeginArea(body);
-            scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
-            FrostUi.Column(w - 14f);
-            GUILayout.BeginVertical(GUILayout.Width(w - 14f));
-            DrawPhaseContent();
-            GUILayout.EndVertical();
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+            RevealFocus(first, body, ref scroll);
+            MoreBelow(new Rect(body.x, body.y, w, body.height), panelContentHeight - scroll.y - body.height);
         }
 
         FrostUi.Column(w);
-        GUILayout.BeginArea(new Rect(footer.x, footer.y, footer.width, Mathf.Max(footer.height, panel.height * .5f)));
+        GUILayout.BeginArea(new Rect(footer.x, footer.y, footer.width, Mathf.Max(footer.height, most * .5f)));
         GUILayout.BeginVertical(GUILayout.Width(w));
         if (!string.IsNullOrEmpty(error)) FrostUi.Status(error, FrostUi.Tone.Warning);
         DrawPhaseActions();
         GUILayout.EndVertical();
-        if (Event.current.type == EventType.Repaint) panelFooterHeight = Mathf.Max(8f, GUILayoutUtility.GetLastRect().height);
-        GUILayout.EndArea();
         if (Event.current.type == EventType.Repaint)
-            FrostUi.Fill(new Rect(x, footer.y - g * .5f, w, 1f), FrostUi.Line);
+        {
+            panelFooterHeight = GUILayoutUtility.GetLastRect().height;
+            panelMeasured = true;
+        }
+        GUILayout.EndArea();
 
         FrostUi.ZoomGroup(PanelMapRect, GetMapCamera());
+        Anchor("zoom", ZoomControlsRect);
     }
 
-    private string ModeTitle => (session != null ? session.Mode : GameModes.Current == GameMode.None ? GameMode.FullGame : GameModes.Current)
-        is GameMode mode ? GameModes.Title(mode) : "";
+    /// <summary>Keyboard focus that moved to a control out of sight brings it into view.</summary>
+    private static void RevealFocus(int firstControl, Rect window, ref Vector2 scroll)
+    {
+        if (!FrostUi.FocusMovedInto(firstControl, out Rect at)) return;
+        float margin = 10f * FrostUi.S, cue = 26f * FrostUi.S;
+        if (at.y < window.y + margin) scroll.y = Mathf.Max(0f, scroll.y - (window.y + margin - at.y));
+        else if (at.yMax > window.yMax - cue) scroll.y += at.yMax - (window.yMax - cue);
+    }
 
+    /// <summary>
+    /// The one heading of a panel screen, always in view. Shared-path rounds need nothing else here: the
+    /// round, the balance and the step are on the map screens before and after a private form.
+    /// </summary>
     private void DrawPanelHeader()
     {
-        GUILayout.Label("CASCADE LAB · " + ModeTitle.ToUpperInvariant(), FrostUi.Caption);
-        if (phase == Phase.Setup || phase == Phase.Complete || session == null)
+        switch (phase)
         {
-            GUILayout.Space(2);
-            return;
+            case Phase.Setup:
+                FrostUi.Label(GameModes.ResearcherSetup ? Loc.T("panel.259", "Researcher setup") : Loc.T("panel.260", "Before you start"), FrostUi.QuietTitle);
+                break;
+            case Phase.TelescopeSelect:
+            case Phase.Initial:
+            case Phase.PreOutcome:
+            case Phase.PostOutcome:
+                FrostUi.Label(InPractice ? Loc.T("hud.177", "Practice") : FrostUi.PlayerName(player + 1), SharedRounds ? FrostUi.QuietTitle : FrostUi.Heading);
+                if (phase != Phase.PreOutcome) break;
+                GUILayout.Space(2f * FrostUi.S);
+                FrostUi.Label(LockedPlanText, FrostUi.Body); // the map no longer shows the plan these ratings are about
+                break;
+            case Phase.ScenarioResult:
+                if (SingleScenario) FrostUi.Label(ScoreText(session.Scores.Last()), ScoreStyle);
+                else FrostUi.Label(Loc.T("panel.261", "Scenario complete"), FrostUi.QuietTitle);
+                break;
+            case Phase.Complete:
+                FrostUi.Label(SessionRecorded && session.Research.Status != "completed" ? Loc.T("panel.262", "Session ended") : Loc.T("panel.263", "Game complete"), FrostUi.QuietTitle);
+                break;
         }
-        GUILayout.Space(4f * FrostUi.S);
-        GUILayout.Label(ScenarioProgressText, FrostUi.Secondary);
-        if (phase != Phase.Result && phase != Phase.PostOutcome && phase != Phase.Reasoning &&
-            phase != Phase.ScenarioResult && phase != Phase.PracticeResult)
-            GUILayout.Label(SharedRounds
-                ? $"Round {game.CurrentDay} of {game.TotalDays}   ·   Balance {RoutePricingText(game.LogisticsRemaining)}"
-                : $"Day {game.CurrentDay} of {game.TotalDays}   ·   Scenario pool {game.LogisticsRemaining} LP", FrostUi.BodyStrong);
+        // the archived point-allocation maps have no map header: their day and pool stay here
+        if (!SharedRounds && session != null && (phase == Phase.Observe || phase == Phase.TelescopeSelect || phase == Phase.Initial))
+            FrostUi.Label(Loc.T("panel.264", "Day {0} of {1}   ·   Scenario pool {2} LP", game.CurrentDay, game.TotalDays, game.LogisticsRemaining), FrostUi.BodyStrong);
     }
+
+    /// <summary>"B1, D1 · 3 EP" in the order the plan list shows them, or "No dispatch".</summary>
+    private string LockedPlanText => finalPlan == null || finalPlan.Count == 0 ? Loc.T("panel.265", "No dispatch") :
+        SharedRounds ? Loc.Joined(finalShown.Select(Shown)) + " · " + Lp(PlanCost(finalPlan)) : Describe(finalPlan);
+
+    private static bool SingleScenario => ScoredScenarioCount == 1;
 
     private void DrawPhaseContent()
     {
         switch (phase)
         {
             case Phase.Setup:
-                Heading(ModeTitle + " setup");
-                Label("Three players work together to rescue as many people as possible. This walkthrough uses one practice dispatch, " +
-                    "then six rounds on one scored map, Cedar Valley. Each round the team submits one joint plan.");
-                FrostUi.Section("Preview condition");
-                FrostUi.SecondaryText("Select a preview condition, or use Random. It stays the same for all six rounds.");
-                for (int i = 0; i < Conditions.Length; i++)
-                    if (FrostUi.Option(Conditions[i], chosenCondition == i)) chosenCondition = i;
-                FrostUi.Section("Researcher options");
-                skipTimers = FrostUi.Checkbox("Skip countdowns for reviewer walkthrough", skipTimers);
-                if (LocalBackendAvailable)
-                    useMockBackend = FrostUi.Checkbox("Use local mock backend", useMockBackend);
-                if (LocalLogAvailable)
-                    writeLog = FrostUi.Checkbox("Write local event log (no answers or names)", writeLog);
-                GUILayout.Space(FrostUi.Gap);
-                FrostUi.SecondaryText("Demonstration only. Use fictional answers. No live AI or saved responses.");
-                break;
-            case Phase.Observe when SharedRounds:
-                Heading("1. Observe the map");
-                Label($"Round {game.CurrentDay} of {game.TotalDays}. The team shares one balance: 4 points in round 1 and 2 more at the start of each later round; unspent points carry over. " +
-                    "A plan may send teams to any number of destinations. Each site on a route costs its listed points the first time any team reaches it; " +
-                    "shared trail in one plan is paid once, and trail already reached is free. Reaching a junction reveals a separate survivor total for each next branch.");
-                FrostUi.Section("Latest dispatch");
-                Label(Summary());
-                FrostUi.Section("Branch reports");
-                Label(PublicBranches());
+                DrawSetup();
                 break;
             case Phase.Observe:
-                Heading("1. Observe the map");
-                Label("Spend from a shared scenario pool; unused logistics points carry forward. A storage camp pays once, the next day. Reaching a junction reveals a separate survivor total for each next branch, but not its exact locations or difficulty. " + (scenario.Spec.CumulativeCosts ? "Each site deducts its DIFF from the points that team still carries." : "DIFF is the minimum points to pass."));
-                FrostUi.Section("Latest dispatch");
+                Heading(Loc.T("panel.266", "1. Observe the map"));
+                Label(Loc.T("panel.267", "Spend from a shared scenario pool; unused logistics points carry forward. A storage camp pays once, the next day. Reaching a junction reveals a separate survivor total for each next branch, but not its exact locations or difficulty. ") +
+                    (scenario.Spec.CumulativeCosts ? Loc.T("panel.268", "Each site deducts its DIFF from the points that team still carries.") : Loc.T("panel.269", "DIFF is the minimum points to pass.")));
+                FrostUi.Section(Loc.T("panel.270", "Latest dispatch"));
                 Label(Summary());
-                FrostUi.Section("Branch reports");
+                FrostUi.Section(Loc.T("panel.271", "Branch reports"));
                 Label(PublicBranches());
                 break;
             case Phase.TelescopeSelect:
                 DrawTelescopeSelect();
                 break;
             case Phase.Initial:
-                TaskHeading("2. Private judgment");
-                Choice("branch", "Which branch of the trail network do you think your team should prioritize right now?",
-                    BranchChoices().Append("Not sure").ToArray());
-                Question(SharedRounds ? "Which destinations would you send teams to this round?" :
-                    "What rescue deployment plan would you propose for today?");
-                if (SharedRounds) DrawSharedPrivatePlan();
-                else DrawPlan();
-                Choice("confidence", "How confident are you that your proposed deployment plan is a good choice?",
-                    new[] { "Very low", "Low", "Moderate", "High", "Very high" });
-                Choice("reason", "Which consideration most influenced your proposal?", Reasons);
-                Written("explanation", "Briefly explain why you chose this deployment plan.", 600);
+                DrawPlan();
+                DrawSurvey(false);
                 break;
             case Phase.WaitForSupport:
-                Heading("4. Decision pause");
-                FrostUi.Status("Waiting for the local mock backend…", FrostUi.Tone.Info);
+                Heading(Loc.T("panel.272", "4. Decision pause"));
+                FrostUi.Status(session.Stage5Provider != null ? Loc.T("panel.273", "Waiting for the support message…") : Loc.T("panel.274", "Waiting for the local mock backend…"), FrostUi.Tone.Info);
                 break;
             case Phase.Intervention:
-                Heading("4. Decision pause");
-                GUILayout.Label(interventionLabel.ToUpperInvariant(), FrostUi.Caption);
+                Heading(Loc.T("panel.272", "4. Decision pause"));
+                FrostUi.Label(interventionLabel.ToUpperInvariant(), FrostUi.Caption);
                 GUILayout.Space(4f * FrostUi.S);
                 SupportMessage(message);
                 break;
             case Phase.PreOutcome:
-                TaskHeading("Before the outcome");
-                FrostUi.Status("Final plan: " + Describe(finalPlan), FrostUi.Tone.Action);
-                DrawPreOutcome();
-                break;
             case Phase.PostOutcome:
-                TaskHeading("After the outcome");
-                DrawPostOutcome();
+                if (InPractice) DrawSurveyPreview(SurveyForm.PreOutcome, false);
+                else DrawSurvey(false);
                 break;
             case Phase.BranchReport:
-                Heading("New intelligence report");
-                foreach (string report in scenario.PendingBranchReportMessages())
+                foreach (string report in scenario.PendingBranchReportMessages(forReading: true))
                     FrostUi.Status(report, FrostUi.Tone.Action);
-                Label(SharedRounds
-                    ? "These revise the estimated original number of people on a branch. Rescues already made and survivor locations do not change."
-                    : "These are revised estimates. Use the updated board when planning the next dispatch.");
-                break;
-            case Phase.Reasoning:
-                TaskHeading("Scenario reasoning");
-                for (int i = 0; i < Reasoning.Length; i++)
-                    Written("reasoning" + i, Reasoning[i], 1000);
                 break;
             case Phase.ScenarioResult:
-                Heading("Scenario complete");
-                ScoreLine(session.Scores.Last());
+                if (!SingleScenario) ScoreLine(session.Scores.Last());
+                if (SaveNeedsAttention) DrawSaveState(); // otherwise the closing screen says it once
                 break;
             case Phase.Complete:
-                Heading("Walkthrough complete");
-                foreach (string score in session.Scores) ScoreLine(score);
+                if (!SingleScenario) foreach (string score in session.Scores) ScoreLine(score);
                 if (session.WriteLog && writtenLogPath == null)
                 {
                     LogEvent("session_complete");
                     writtenLogPath = WriteEventLog() ?? "";
                 }
-                Label("No responses were saved. Mock requests, if enabled, stayed on this computer.");
+                DrawSaveState();
                 if (!string.IsNullOrEmpty(writtenLogPath))
-                    FrostUi.SecondaryText("Event log (phases, timing, plans, outcomes and displayed messages; no answers): " + writtenLogPath);
+                    FrostUi.SecondaryText(Loc.T("panel.275", "Diagnostic log saved."));
                 break;
         }
     }
@@ -190,47 +205,126 @@ public sealed partial class ReviewStudyFlow
         switch (phase)
         {
             case Phase.Setup:
-                if (FrostUi.Button("Start practice", FrostUi.Kind.Primary)) StartPracticeSession(LocalBackendAvailable);
-                if (FrostUi.Button("Back to main menu", FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) GameModes.ReturnToMenu();
+                if (FrostUi.Button(Loc.T("panel.276", "Start practice"), FrostUi.Kind.Primary)) StartPracticeSession(LocalBackendAvailable, ChooseSupport());
+                if (FrostUi.Button(Loc.T("panel.277", "Back to main menu"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) GameModes.ReturnToMenu();
                 break;
             case Phase.Observe:
-                if (FrostUi.Button("Start private judgments", FrostUi.Kind.Primary)) StartPrivateJudgments();
+                if (FrostUi.Button(Loc.T("panel.278", "Start private judgments"), FrostUi.Kind.Primary)) StartPrivateJudgments();
                 break;
             case Phase.TelescopeSelect:
                 DrawTelescopeSelectAction();
                 break;
             case Phase.Initial:
-                if (FrostUi.Button("Finish private judgment", FrostUi.Kind.Primary)) FinishInitialJudgment();
+                if (FrostUi.Button(PrivateActionLabel, FrostUi.Kind.Primary)) FinishInitialJudgment();
                 break;
             case Phase.WaitForSupport:
-                FrostUi.Button("Continue to further discussion", FrostUi.Kind.Primary, false, "Waiting for the support message.");
+                FrostUi.Button(Loc.T("panel.279", "Continue to further discussion"), FrostUi.Kind.Primary, false, Loc.T("panel.280", "Waiting for the support message."));
                 break;
             case Phase.Intervention:
-                int remaining = Mathf.Max(0, Mathf.CeilToInt(phaseEnds - Time.unscaledTime));
-                if (FrostUi.Button("Continue to further discussion", FrostUi.Kind.Primary, remaining == 0,
-                        $"{remaining} seconds remaining — available when the reading time ends."))
-                    ContinueAfterIntervention();
+                if (FrostUi.Button(Loc.T("panel.279", "Continue to further discussion"), FrostUi.Kind.Primary)) ContinueAfterIntervention();
                 break;
             case Phase.PreOutcome:
-                if (FrostUi.Button("Finish private ratings", FrostUi.Kind.Primary)) FinishPreOutcome();
+                if (InPractice) break; // a preview: the guide's Next moves on
+                if (FrostUi.Button(Loc.T("panel.281", "Submit ratings"), FrostUi.Kind.Primary) && FormSettled) FinishPreOutcome();
                 break;
             case Phase.PostOutcome:
-                if (FrostUi.Button("Finish individual evaluation", FrostUi.Kind.Primary)) FinishPostOutcome();
+                // the last evaluation continues on a second page; both belong to one private turn
+                if (!OnLastFormPage) { if (FrostUi.Button(Loc.T("panel.282", "Continue to written questions"), FrostUi.Kind.Primary) && FormSettled) TurnFormPage(1); }
+                else if (FrostUi.Button(Loc.T("panel.283", "Submit answers"), FrostUi.Kind.Primary) && FormSettled) FinishPostOutcome();
+                if (formPage == 1 && FrostUi.Button(Loc.T("panel.284", "Back to ratings"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) TurnFormPage(0);
                 break;
             case Phase.BranchReport:
-                if (FrostUi.Button("Acknowledge and update the board", FrostUi.Kind.Primary)) AcknowledgeBranchReport();
-                break;
-            case Phase.Reasoning:
-                if (FrostUi.Button("Finish scenario reasoning", FrostUi.Kind.Primary)) FinishReasoning();
+                if (FrostUi.Button(Loc.T("panel.285", "Acknowledge and update the board"), FrostUi.Kind.Primary)) AcknowledgeBranchReport();
                 break;
             case Phase.ScenarioResult:
                 if (FrostUi.Button(ScenarioResultAction, FrostUi.Kind.Primary)) FinishScenarioResult();
                 break;
             case Phase.Complete:
-                if (FrostUi.Button("Return to main menu", FrostUi.Kind.Primary)) GameModes.ReturnToMenu();
+                if (FrostUi.Button(Loc.T("panel.286", "Return to main menu"), FrostUi.Kind.Primary)) GameModes.ReturnToMenu();
                 break;
         }
     }
+
+    /// <summary>A click burst or a held key that ended the last page never submits the next one.</summary>
+    private bool FormSettled => Time.unscaledTime - phaseEnteredAt > StepSettle && SessionClock - pageOpenedAt > StepSettle;
+
+    /// <summary>One condition, a few researcher switches and Start practice.</summary>
+    private void DrawSetup()
+    {
+        if (!GameModes.ResearcherSetup)
+        {
+            // players: what happens next and whether anything is kept; the condition is assigned at random, unseen
+            FrostUi.BodyText(Loc.T("setup.287", "You’ll first practice one round on your own. Then three players share this screen for four rounds."));
+            GUILayout.Space(FrostUi.Gap);
+            FrostUi.Status(ShowsHostedNotice ? HostedNotice : Loc.T("setup.288", "This session isn’t recorded. Please use made-up answers."), FrostUi.Tone.Info);
+            DrawFixtureMark();
+            return;
+        }
+        float s = FrostUi.S, gap = Mathf.Round(5f * s), row = FrostUi.ControlHeight;
+        Question(Loc.T("setup.289", "Study condition"));
+        for (int i = 0; i < Conditions.Length; i += 2)
+        {
+            Rect line = GUILayoutUtility.GetRect(1f, row, GUILayout.ExpandWidth(true));
+            float half = (line.width - gap) * .5f;
+            for (int k = 0; k < 2; k++)
+            {
+                Rect cell = new(line.x + k * (half + gap), line.y, half, row);
+                if (FrostUi.ChipOptionAt(cell, Conditions[i + k], chosenCondition == i + k)) chosenCondition = i + k;
+                FormAnchor("condition:" + (i + k), cell);
+            }
+            GUILayout.Space(gap);
+        }
+        skipTimers = Toggle("skip", Loc.T("setup.290", "Skip countdowns (reviewer)"), skipTimers);
+        if (ShowsHostedNotice) DrawHostedStatus();
+        else if (ConfiguredStage5Provider is string support)
+            FrostUi.Status(support == Stage5OpenAi ? Loc.T("setup.291", "AI support: OpenAI through the local service.") : Loc.T("setup.292", "AI support: local simulation, no model."), FrostUi.Tone.Action);
+        else if (LocalBackendAvailable) useMockBackend = Toggle("mock", Loc.T("setup.293", "Use local mock backend"), useMockBackend);
+        if (LocalLogAvailable) writeLog = Toggle("log", Loc.T("setup.294", "Diagnostic log (no answers)"), writeLog);
+        if (ResearchAvailable)
+        {
+            recordResearch = Toggle("research", Loc.T("setup.295", "Research CSV (includes private answers)"), recordResearch);
+            if (recordResearch)
+            {
+                runKind = Chips("run", RunKindLabels, runKind);
+                sessionMode = Chips("mode", SessionModeLabels, sessionMode);
+                extendedSurvey = Toggle("extended", Loc.T("setup.296", "Two extra written questions at the end"), extendedSurvey);
+            }
+            else extendedSurvey = false;
+        }
+        bool waiting = unsavedResearch.Count > 0 && !ExportsByDownload;
+        if (recordResearch && researchProblem != null && !waiting) FrostUi.Status(Loc.T("hud.failure", "Recording cannot start. {problem}", researchProblem), FrostUi.Tone.Warning);
+        else FrostUi.Status(!recordResearch ? Loc.T("setup.298", "Preview. Answers are not saved. Use made-up answers.") :
+            ExportsByDownload ? Loc.T("setup.299", "Recording on. Answers stay in this tab.") :
+            Loc.T("setup.300", "Recording on. Answers stay on this computer."), recordResearch ? FrostUi.Tone.Action : FrostUi.Tone.Info);
+        if (!waiting) return;
+        FrostUi.Status(Loc.T("hud.recorder", "{count} finished session not saved yet. {problem}", unsavedResearch.Count, researchProblem), FrostUi.Tone.Warning);
+        if (FrostUi.Button(Loc.T("setup.302", "Try saving again"))) SaveResearch();
+    }
+
+    private bool Toggle(string key, string label, bool value)
+    {
+        if (FrostUi.CheckRow(label, value, out Rect rect)) value = !value;
+        FormAnchor("toggle:" + key, rect);
+        return value;
+    }
+
+    private int Chips(string key, string[] labels, int chosen)
+    {
+        float gap = Mathf.Round(5f * FrostUi.S);
+        Rect line = GUILayoutUtility.GetRect(1f, FrostUi.SmallControlHeight, GUILayout.ExpandWidth(true));
+        float w = (line.width - gap * (labels.Length - 1)) / labels.Length;
+        for (int i = 0; i < labels.Length; i++)
+        {
+            Rect cell = new(line.x + i * (w + gap), line.y, w, line.height);
+            if (FrostUi.ChipOptionAt(cell, labels[i], chosen == i)) chosen = i;
+            FormAnchor(key + ":" + i, cell);
+        }
+        GUILayout.Space(gap);
+        return chosen;
+    }
+
+    /// <summary>Where the open form is visible, for layout checks and scripted input.</summary>
+    private Rect formViewport;
 
     private static bool LocalBackendAvailable =>
         Application.isEditor || (Debug.isDebugBuild && Application.platform != RuntimePlatform.WebGLPlayer);
@@ -238,35 +332,28 @@ public sealed partial class ReviewStudyFlow
     /// <summary>The opaque pass-the-device screen for every private turn (telescope and forms).</summary>
     private void DrawHandoffScreen()
     {
-        string purpose = IsTelescopeHandoff ? "Private telescope look and judgment" :
-            form == Phase.Initial ? "Private judgment" : form == Phase.PreOutcome ? "Private ratings before the outcome" :
-            form == Phase.PostOutcome ? "Private evaluation after the outcome" : "Private scenario reasoning";
-        if (FrostUi.Handoff(player + 1, purpose, "Use fictional responses for this demo. You may skip any question."))
+        if (FrostUi.HandoffCard(player + 1) && Time.unscaledTime - phaseEnteredAt > .25f)
+        {
+            guideConfirming = false;
             Go(IsTelescopeHandoff ? Phase.TelescopeSelect : form);
+        }
+        DrawHandoffStop();
     }
 
     // ------------------------------------------------------------------ pieces
-    private void TaskHeading(string task)
-    {
-        GUILayout.Label(task.ToUpperInvariant(), FrostUi.Caption);
-        GUILayout.Space(2f * FrostUi.S);
-        GUILayout.Label($"Player {player + 1}", FrostUi.Heading);
-        FrostUi.SecondaryText("Private: other players should not see this screen.");
-    }
-
     private void Question(string text)
     {
-        GUILayout.Space(FrostUi.Gap);
-        GUILayout.Label(text, FrostUi.BodyStrong);
+        if (!leadsGroup) GUILayout.Space(FrostUi.Gap);
+        leadsGroup = false;
+        FrostUi.Label(text, FrostUi.BodyStrong);
         GUILayout.Space(FrostUi.Gap * .75f);
     }
 
     private void SupportMessage(string text)
     {
-        var content = new GUIContent(text ?? "");
         float pad = 16f * FrostUi.S;
         GUIStyle style = FrostUi.Body;
-        float height = style.CalcHeight(content, FrostUi.ContentWidth - 2 * pad - 4f) + 2 * pad;
+        float height = FrostUi.Height(text ?? "", style, FrostUi.ContentWidth - 2 * pad - 4f) + 2 * pad;
         Rect box = GUILayoutUtility.GetRect(1f, height, GUILayout.ExpandWidth(true));
         FrostUi.Fill(box, FrostUi.SurfaceRaised);
         FrostUi.Border(box, FrostUi.Line);
@@ -277,14 +364,21 @@ public sealed partial class ReviewStudyFlow
 
     private void ScoreLine(string score)
     {
-        // "Cedar Valley: 3/21" -> lead with the rescue count
+        // several maps in one session: each keeps its name
         int colon = score.LastIndexOf(':');
         string name = colon > 0 ? score.Substring(0, colon) : score;
-        string value = colon > 0 ? score.Substring(colon + 1).Trim() : "";
-        GUILayout.Label(name.ToUpperInvariant(), FrostUi.Caption);
-        GUILayout.Label(value.Replace("/", " of ") + " rescued", new GUIStyle(FrostUi.Heading) { normal = { textColor = FrostUi.Rescued } });
+        FrostUi.Label(Loc.Authored(name).ToUpperInvariant(), FrostUi.Caption);
+        FrostUi.Label(ScoreText(score), ScoreStyle);
         GUILayout.Space(FrostUi.Gap);
     }
+
+    /// <summary>"Cedar Valley: 3/21" -> "3 of 21 rescued". The stored line keeps its form in every language.</summary>
+    private static string ScoreText(string score)
+    {
+        string[] parts = score.Substring(score.LastIndexOf(':') + 1).Trim().Split('/');
+        return Loc.T("hud.total", "{rescued} of {population} rescued", parts[0], parts[parts.Length - 1]);
+    }
+    private GUIStyle ScoreStyle => new GUIStyle(SharedRounds ? FrostUi.QuietTitle : FrostUi.Heading) { normal = { textColor = FrostUi.Rescued } };
 
     private static string RoutePricingText(int points) => CLSR.Simulation.RoutePricing.FormatPoints(points);
 
@@ -293,47 +387,22 @@ public sealed partial class ReviewStudyFlow
     private void Status(string text) => FrostUi.Status(text, FrostUi.Tone.Action);
     private bool Button(string text) => FrostUi.Button(text);
 
-    // Optional single-choice question: every option is visible, including the explicit skip.
-    private void Choice(string key, string question, string[] options)
-    {
-        Question(question);
-        string current = Value(key);
-        foreach (string option in options)
-            if (FrostUi.Option(option, current == option))
-            {
-                answers[key] = option;
-                skippedAnswers.Remove(key);
-            }
-        if (FrostUi.Option("Skip / no response", current == "" && skippedAnswers.Contains(key)))
-        {
-            answers[key] = "";
-            skippedAnswers.Add(key);
-        }
-        GUILayout.Space(FrostUi.Gap);
-    }
-
-    private void Written(string key, string question, int limit)
-    {
-        Question(question);
-        answers[key] = FrostUi.TextArea(key, Value(key), limit, 110f);
-    }
-
     private void DrawPlan()
     {
         int used = draft.Sum(item => item.assignedGroups);
         int todayMax = Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining);
-        FrostUi.Status("Plan: " + Describe(draft), FrostUi.Tone.Action);
-        FrostUi.SecondaryText($"{used}/{todayMax} points today; {draft.Count}/{game.MaxExpeditionsPerDay} expeditions.");
+        FrostUi.Status(Loc.T("hud.plan", "Plan: {plan}", Describe(draft)), FrostUi.Tone.Action);
+        FrostUi.SecondaryText(Loc.T("setup.305", "{0}/{1} points today; {2}/{3} expeditions.", used, todayMax, draft.Count, game.MaxExpeditionsPerDay));
         var selection = NodeSelectionManager.Instance;
         string id = selection?.SelectedNode?.nodeId;
-        FrostUi.BodyText("Destination: " + (id ?? "Click a node on the map, or choose from the list"), id != null);
-        if (FrostUi.Button(showDestinations ? "Hide destination list" : "Choose from list", FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight))
+        FrostUi.BodyText(Loc.T("setup.destination", "Destination: {0}", id != null ? Shown(id) : Loc.T("setup.307", "Click a node on the map, or choose from the list")), id != null);
+        if (FrostUi.Button(showDestinations ? Loc.T("setup.308", "Hide destination list") : Loc.T("setup.309", "Choose from list"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight))
             showDestinations = !showDestinations;
         if (showDestinations)
         {
             foreach (var node in scenario.CurrentScenario.nodes)
             {
-                if (node.nodeId == "Camp" || !FrostUi.Option(node.nodeId, node.nodeId == id)) continue;
+                if (node.nodeId == "Camp" || !FrostUi.Option(Shown(node.nodeId), node.nodeId == id)) continue;
                 if (scenario.TryGetSceneNode(node.nodeId, out var target) && selection != null &&
                     selection.SelectedNode != target) selection.SelectNode(target);
                 showDestinations = false;
@@ -346,14 +415,14 @@ public sealed partial class ReviewStudyFlow
             var trip = draft.Find(item => item.targetNodeId == id);
             Rect row = GUILayoutUtility.GetRect(1f, FrostUi.ControlHeight, GUILayout.ExpandWidth(true));
             float half = (row.width - FrostUi.Gap) * .5f;
-            if (FrostUi.ButtonAt(new Rect(row.x, row.y, half, row.height), "- Point", FrostUi.Kind.Secondary, trip != null) &&
+            if (FrostUi.ButtonAt(new Rect(row.x, row.y, half, row.height), Loc.T("setup.310", "- Point"), FrostUi.Kind.Secondary, trip != null) &&
                 trip != null && --trip.assignedGroups == 0) draft.Remove(trip);
-            if (FrostUi.ButtonAt(new Rect(row.x + half + FrostUi.Gap, row.y, half, row.height), "+ Point"))
+            if (FrostUi.ButtonAt(new Rect(row.x + half + FrostUi.Gap, row.y, half, row.height), Loc.T("setup.311", "+ Point")))
             {
                 if (used >= todayMax)
-                    error = "No further points can be assigned today.";
+                    error = Loc.T("setup.312", "No further points can be assigned today.");
                 else if (trip == null && draft.Count >= game.MaxExpeditionsPerDay)
-                    error = "Expedition limit reached.";
+                    error = Loc.T("setup.313", "Expedition limit reached.");
                 else
                 {
                     error = null;
@@ -364,7 +433,7 @@ public sealed partial class ReviewStudyFlow
             }
             GUILayout.Space(FrostUi.Gap);
         }
-        if (FrostUi.Button("Clear plan / send no expeditions", FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight))
+        if (FrostUi.Button(Loc.T("setup.314", "Clear plan / send no expeditions"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight))
         {
             draft.Clear();
             error = null;

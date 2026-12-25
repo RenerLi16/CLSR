@@ -20,7 +20,7 @@ public static class CLSRModeVerification
         Debug.Log("[v16 checks]\n" + report);
     }
 
-    /// <summary>Plays from the start menu and drives every mode (writes Logs/clsr-modes-verification.txt).</summary>
+    /// <summary>Plays from the start menu and drives every mode (writes Logs/CedarRefinement/08/TAG/modes).</summary>
     [MenuItem("Tools/CLSR Modes/Run Play Mode Verification")]
     public static void RunPlayModeVerification()
     {
@@ -34,7 +34,7 @@ public static class CLSRModeVerification
         EditorApplication.EnterPlaymode();
     }
 
-    /// <summary>Menu and alternative-mode screens in a small 960x600 Game view (Logs/clsr-modes-shots/*-small.png).</summary>
+    /// <summary>Menu and alternative-mode screens in a small 960x600 Game view (Logs/CedarRefinement/08/TAG/modes/*-small.png).</summary>
     [MenuItem("Tools/CLSR Modes/Capture Screens At 960x600")]
     public static void CaptureSmallScreens()
     {
@@ -51,6 +51,61 @@ public static class CLSRModeVerification
     /// <summary>Screen tour at 960x600, 1280x720 and 1920x1080 into Logs/clsr-ui-after/.</summary>
     [MenuItem("Tools/CLSR Modes/Capture UI Tour (after)")]
     public static void CaptureTourAfter() => CaptureTour("after");
+
+    /// <summary>Real mouse and keyboard input on the live map interface at three sizes (Logs/CedarRefinement/08/TAG/map).</summary>
+    [MenuItem("Tools/CLSR Modes/Run Map Interaction Check")]
+    public static void RunInteractionCheck() => PlayDriver("CLSR.HudInteraction");
+
+    /// <summary>Start screen states and the practice-to-Cedar hand-over at four window shapes (Logs/CedarRefinement/08/TAG/landscape).</summary>
+    [MenuItem("Tools/CLSR Modes/Run Menu And Landscape Check")]
+    public static void RunLandscapeCheck() => PlayDriver("CLSR.Landscape");
+
+    /// <summary>The whole guided practice with scripted pointer and keys, three sizes and conditions (Logs/CedarRefinement/08/TAG/practice).</summary>
+    [MenuItem("Tools/CLSR Modes/Run Guided Practice Check")]
+    public static void RunPracticeCheck() => PlayDriver("CLSR.Practice");
+
+    /// <summary>Recorded sessions in every condition with real clicks, plus the driver's own account of them (Logs/CedarRefinement/08/TAG/research).</summary>
+    [MenuItem("Tools/CLSR Modes/Run Research Data Check")]
+    public static void RunResearchCheck() => PlayDriver("CLSR.ResearchRun");
+
+    /// <summary>Two quick sessions: the second save is blocked, retried while blocked, then retried again.</summary>
+    [MenuItem("Tools/CLSR Modes/Run Research Save Retry Check")]
+    public static void RunRetryCheck()
+    {
+        SessionState.SetBool("CLSR.ResearchRun.RetryOnly", true);
+        PlayDriver("CLSR.ResearchRun");
+    }
+
+    /// <summary>The scored V3 path from the start menu, with real clicks, in all three conditions (Logs/CedarRefinement/11/study-path).</summary>
+    [MenuItem("Tools/CLSR Modes/Run V3 Study Path Check")]
+    public static void RunStudyPathCheck() => PlayDriver("CLSR.StudyPath");
+
+    /// <summary>The web build's support route in Play Mode against a stand-in on this computer: every outcome and lifecycle case (Logs/Cedar13/hosted-support).</summary>
+    [MenuItem("Tools/CLSR Modes/Run Hosted Support Check (offline)")]
+    public static void RunHostedCheck() => PlayDriver("CLSR.HostedSupport");
+
+    /// <summary>Every participant screen at three sizes with the text drawn on it, and the single-heading checks (Logs/CedarRefinement/08/TAG/tour).</summary>
+    [MenuItem("Tools/CLSR Modes/Run UI Cleanup Check")]
+    public static void RunCleanupCheck() => PlayDriver("CLSR.UiCleanup");
+
+    /// <summary>Where recorded sessions of this Editor go.</summary>
+    [MenuItem("Tools/CLSR Modes/Open Research Data Folder")]
+    public static void OpenResearchFolder()
+    {
+        Directory.CreateDirectory(ReviewStudyFlow.ResearchFolder);
+        EditorUtility.RevealInFinder(ReviewStudyFlow.ResearchFolder);
+    }
+
+    private static void PlayDriver(string flag)
+    {
+        if (EditorApplication.isPlaying) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        SessionState.SetBool(flag, true);
+        EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MenuScenePath);
+        EditorApplication.playModeStateChanged -= Restore;
+        EditorApplication.playModeStateChanged += Restore;
+        EditorApplication.EnterPlaymode();
+    }
 
     private static void CaptureTour(string tag)
     {
@@ -74,11 +129,18 @@ public static class CLSRModeVerification
         EditorApplication.EnterPlaymode();
     }
 
+    // Entering Play Mode reloads scripts and drops the subscription above; pick it up again.
+    [InitializeOnLoadMethod]
+    private static void KeepRestoring()
+    {
+        EditorApplication.playModeStateChanged -= Restore;
+        EditorApplication.playModeStateChanged += Restore;
+    }
+
     // Keep direct-in-Editor play of the open scene (e.g. Cedar Valley) as the default afterwards.
     private static void Restore(PlayModeStateChange change)
     {
         if (change != PlayModeStateChange.EnteredEditMode) return;
         EditorSceneManager.playModeStartScene = null;
-        EditorApplication.playModeStateChanged -= Restore;
     }
 }

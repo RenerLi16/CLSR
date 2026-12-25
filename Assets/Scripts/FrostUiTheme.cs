@@ -12,6 +12,12 @@ internal static class FrostUiTheme
     internal static readonly Color32 Oxide = new(211, 117, 108, 255);
     internal static readonly Color32 Rescued = new(142, 190, 164, 255);
     internal static readonly Color32 VisitedSite = new(249, 229, 151, 255);
+    /// <summary>A site nobody has reached: dark blue on every ground, with a pale rim around it.</summary>
+    internal static readonly Color32 Site = new(14, 62, 128, 255);
+    internal static readonly Color32 SiteRim = new(236, 243, 247, 255);
+    internal static readonly Color32 SiteSelected = new(240, 138, 36, 255);
+    /// <summary>The outline of an open branch and the frame of its sign.</summary>
+    internal static readonly Color32 Group = new(58, 140, 232, 255);
     internal static readonly Color32 RouteOrange = new(242, 166, 91, 255);
     internal static readonly Color32 RouteGreen = new(114, 216, 165, 255);
     internal static readonly Color32 RouteBlue = new(118, 178, 242, 255);

@@ -16,7 +16,7 @@ internal static partial class CedarValleyBuilder
 {
     public const string ScenePath = "Assets/Scenes/CedarValley.unity";
     private const string Gen = "Assets/Art/CedarValley/Generated";
-    private const string MeshDir = Gen + "/Meshes";
+    private static string MeshDir => Gen + (practiceBuild ? "/Practice" : "/Meshes"); // the practice valley keeps its own meshes
     private const string MatDir = Gen + "/Materials";
     private const string Kit = "Assets/Art/WinterOutpost/";
     public static string OutDir => Path.Combine(Directory.GetCurrentDirectory(), "Temp", "CedarValleyBuild");
@@ -177,6 +177,7 @@ internal static partial class CedarValleyBuilder
         BuildForest();
         BuildRocks();
         BuildShadows();
+        BakeStructureShadows();
 
         if (!alreadySeated)
         {
@@ -210,23 +211,23 @@ internal static partial class CedarValleyBuilder
 
     private static void SetupWinterLighting()
     {
-        // Soft winter daylight: a cool sky dome plus bright snow bounce from below, so shade
-        // keeps its detail; a low, slightly warm sun from behind the valley (upper left on
-        // screen) draws long shadows toward the lower right.
+        // Clear low winter sun: a warm key from the upper left of the map (26 degrees up) against
+        // a cooler, dimmer sky, so snow keeps its relief and shade stays readable. The azimuth
+        // matches the baked tree shadows, which fall toward the lower right.
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(.60f, .66f, .76f);
-        RenderSettings.ambientEquatorColor = new Color(.54f, .58f, .65f);
-        RenderSettings.ambientGroundColor = new Color(.47f, .49f, .53f);
+        RenderSettings.ambientSkyColor = new Color(.43f, .48f, .565f);
+        RenderSettings.ambientEquatorColor = new Color(.39f, .44f, .52f);
+        RenderSettings.ambientGroundColor = new Color(.36f, .38f, .42f);
         RenderSettings.ambientIntensity = 1f;
         RenderSettings.fog = false;
 
         Light sun = RenderSettings.sun != null ? RenderSettings.sun : GameObject.Find("Directional Light")?.GetComponent<Light>();
         if (sun == null) return;
-        sun.transform.rotation = Quaternion.Euler(24f, 122f, 0f);
-        sun.color = new Color(1f, .925f, .81f);
-        sun.intensity = .84f;
+        sun.transform.rotation = Quaternion.Euler(26f, 122f, 0f);
+        sun.color = new Color(1f, .905f, .76f);
+        sun.intensity = 1.06f;
         sun.shadows = LightShadows.Soft;
-        sun.shadowStrength = .55f;
+        sun.shadowStrength = .7f;
         Vector3 forward = sun.transform.forward;
         shadowDir = new Vector2(forward.x, forward.z).normalized;
         Info("winter sun " + forward + "; terrain and soft contact shadows share this direction");

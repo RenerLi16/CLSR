@@ -14,16 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RescueScenarioData
   scenarioName: Cedar Valley
   totalDays: 3
+  cumulativeCosts: 1
   totalLogisticsPoints: 10
   dailyDeploymentCap: 5
   maxExpeditionsPerDay: 2
-  cumulativeCosts: 1
-  briefing: "Every point a team carries is spent crossing the trail. A team keeps walking while it can still pay the next stretch, and stops where it runs out. The storage camp at N3 supplies points the day after a team passes it."
+  briefing: Every point a team carries is spent crossing the trail. A team keeps
+    walking while it can still pay the next stretch, and stops where it runs out.
+    The storage camp at N3 supplies points the day after a team passes it.
   branches:
   - branchName: North Ridge
     rootNodeId: N1
     reportedSurvivors: 4
-    note: Supply cache at N3 grants +5 next day. Both far sites are roughly three points from camp.
+    note: Supply cache at N3 grants +5 next day. Both far sites are roughly three
+      points from camp.
   - branchName: West Woods
     rootNodeId: W1
     reportedSurvivors: 5
@@ -35,27 +38,27 @@ MonoBehaviour:
   - branchName: Cliff Pass
     rootNodeId: C1
     reportedSurvivors: 1
-    note: "No storage · about 3 points to the upper pass"
+    note: "No storage \xB7 about 3 points to the upper pass"
   intelligenceReports:
   - afterDay: 1
-    nodeId:
+    nodeId: 
     newDifficulty: 0
     revisedEstimates:
     - rootNodeId: R1
       reportedSurvivors: 4
     - rootNodeId: C1
       reportedSurvivors: 7
-    message: "Second-pass aerial sweep: the River Road count included a supply column already recounted at camp. The Cliff Pass sweep missed a large group holding in the upper pass."
+    message: 'Second-pass aerial sweep: the River Road count included a supply column
+      already recounted at camp. The Cliff Pass sweep missed a large group holding
+      in the upper pass.'
   sixRoundRun:
     enabled: 1
-    roundGrants:
-    - 4
-    - 2
-    - 2
-    - 2
-    - 2
-    - 2
-    briefing: "Six rounds, one shared balance. The team receives 4 points in round 1 and 2 more at the start of each later round; unspent points carry over. A plan may send teams to any number of destinations. Each site on a route costs its listed points the first time any team reaches it; trail the team has already reached is free."
+    roundGrants: 040000000200000002000000020000000200000002000000
+    briefing: Six rounds, one shared balance. The team receives 4 points in round
+      1 and 2 more at the start of each later round; unspent points carry over. A
+      plan may send teams to any number of destinations. Each site on a route costs
+      its listed points the first time any team reaches it; trail the team has already
+      reached is free.
     branchNotes:
     - rootNodeId: N1
       note: Two far sites lie past the N2 fork.
@@ -72,14 +75,118 @@ MonoBehaviour:
       revisedEstimates:
       - rootNodeId: R1
         reportedSurvivors: 4
-      message: "Second-pass aerial sweep: the River Road count included a supply crew already counted at camp."
+      message: 'Second-pass aerial sweep: the River Road count included a supply
+        crew already counted at camp.'
     - afterDay: 3
       nodeId: 
       newDifficulty: 0
       revisedEstimates:
       - rootNodeId: C1
         reportedSurvivors: 7
-      message: "Upper-pass sweep: the earlier Cliff Pass sweep missed a group holding in the upper pass."
+      message: 'Upper-pass sweep: the earlier Cliff Pass sweep missed a group holding
+        in the upper pass.'
+  fourRoundRun:
+    enabled: 1
+    rulesetId: cedar_four_round_v2
+    presetName: Cedar Valley, four rounds
+    roundGrants: 02000000020000000400000006000000
+    carryLimit: 2
+    telescopeVerification: 1
+    briefing: Four rounds, one shared balance. Each round the team sends teams to
+      any set of destinations; shared trail is paid once and trail already reached
+      is free. Unspent points carry into the next round only up to the limit; the
+      rest expire. Each player gets one free telescope look per round.
+    branchNotes:
+    - rootNodeId: N1
+      note: Two far sites lie past the N2 fork.
+    - rootNodeId: W1
+      note: Two outer sites lie past the W2 fork.
+    - rootNodeId: R1
+      note: The river forks lead to a shorter spur and a longer approach.
+    - rootNodeId: C1
+      note: A single trail climbs to the upper pass.
+    branchEstimates:
+    - rootNodeId: N1
+      reportedSurvivors: 5
+    - rootNodeId: W1
+      reportedSurvivors: 8
+    - rootNodeId: R1
+      reportedSurvivors: 6
+    - rootNodeId: C1
+      reportedSurvivors: 2
+    sites:
+    - nodeId: N1
+      cost: 1
+      survivors: 0
+    - nodeId: N2
+      cost: 1
+      survivors: 2
+    - nodeId: N3
+      cost: 1
+      survivors: 0
+    - nodeId: N4
+      cost: 2
+      survivors: 3
+    - nodeId: W1
+      cost: 1
+      survivors: 1
+    - nodeId: W2
+      cost: 1
+      survivors: 0
+    - nodeId: W3
+      cost: 2
+      survivors: 4
+    - nodeId: W4
+      cost: 2
+      survivors: 0
+    - nodeId: R1
+      cost: 1
+      survivors: 0
+    - nodeId: R2
+      cost: 1
+      survivors: 0
+    - nodeId: R3
+      cost: 1
+      survivors: 0
+    - nodeId: R4
+      cost: 1
+      survivors: 3
+    - nodeId: R5
+      cost: 2
+      survivors: 3
+    - nodeId: C1
+      cost: 1
+      survivors: 0
+    - nodeId: C2
+      cost: 1
+      survivors: 1
+    - nodeId: C3
+      cost: 1
+      survivors: 4
+  observationRun:
+    rulesetId: cedar_four_round_v3
+    initialEstimates: 0
+    grants: 02000000020000000400000006000000
+    costs: 03000000020000000100000002000000020000000100000001000000010000000100000001000000020000000100000001000000010000000100000002000000
+    survivors: 00000000020000000200000004000000010000000000000000000000040000000200000000000000000000000000000000000000010000000400000001000000
+    ids:
+    - N1
+    - N2
+    - N3
+    - N4
+    - W1
+    - W2
+    - W3
+    - W4
+    - R1
+    - R2
+    - R3
+    - R4
+    - R5
+    - C1
+    - C2
+    - C3
+    carry: 2
   nodes:
   - nodeId: Camp
     parentNodeId: 
@@ -87,13 +194,15 @@ MonoBehaviour:
     difficulty: 0
     survivorCount: 0
     logisticsReward: 0
+    playerNote: 
+    truthNote: 
   - nodeId: N1
     parentNodeId: Camp
     depth: 1
     difficulty: 1
     survivorCount: 0
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 0
   - nodeId: N2
     parentNodeId: N1
@@ -101,7 +210,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 1
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 1
   - nodeId: N3
     parentNodeId: N2
@@ -109,7 +218,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 2
     logisticsReward: 5
-    playerNote:
+    playerNote: 
     truthNote: HERE 2
   - nodeId: N4
     parentNodeId: N2
@@ -117,7 +226,7 @@ MonoBehaviour:
     difficulty: 2
     survivorCount: 2
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 2
   - nodeId: W1
     parentNodeId: Camp
@@ -125,7 +234,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 0
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 0
   - nodeId: W2
     parentNodeId: W1
@@ -133,7 +242,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 2
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 2
   - nodeId: W3
     parentNodeId: W2
@@ -141,7 +250,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 1
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 1
   - nodeId: W4
     parentNodeId: W2
@@ -149,7 +258,7 @@ MonoBehaviour:
     difficulty: 2
     survivorCount: 2
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 2
   - nodeId: R1
     parentNodeId: Camp
@@ -157,7 +266,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 0
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 0
   - nodeId: R2
     parentNodeId: R1
@@ -165,7 +274,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 1
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 1
   - nodeId: R3
     parentNodeId: R2
@@ -173,7 +282,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 2
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 2
   - nodeId: R4
     parentNodeId: R2
@@ -181,7 +290,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 0
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 0
   - nodeId: R5
     parentNodeId: R4
@@ -189,7 +298,7 @@ MonoBehaviour:
     difficulty: 2
     survivorCount: 2
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 2
   - nodeId: C1
     parentNodeId: Camp
@@ -197,7 +306,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 1
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 1
   - nodeId: C2
     parentNodeId: C1
@@ -205,7 +314,7 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 1
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 1
   - nodeId: C3
     parentNodeId: C2
@@ -213,5 +322,5 @@ MonoBehaviour:
     difficulty: 1
     survivorCount: 4
     logisticsReward: 0
-    playerNote:
+    playerNote: 
     truthNote: HERE 4

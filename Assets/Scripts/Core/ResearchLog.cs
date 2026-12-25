@@ -11,10 +11,24 @@ namespace CLSR.Simulation
         public const int Players = 3;
         public const int ScenariosPerSession = 1;
         /// <summary>Rounds in the scored Cedar Valley run (one grant and one joint plan each).</summary>
-        public const int ScoredRounds = 6;
+        public const int ScoredRounds = 4;
+        /// <summary>Ruleset of the standard scored run, recorded in research logs (archived runs used six_round_shared_path).</summary>
+        public const string StandardRuleset = CedarBalance.Ruleset;
+        /// <summary>The earlier four-round run with public estimates. Its fixture and records stay readable.</summary>
+        public const string EstimateRuleset = "cedar_four_round_v2";
         public const int InitialDiscussionSeconds = 60;
         public const int InterventionReadingSeconds = 15;
         public const int FurtherDiscussionSeconds = 45;
+        /// <summary>
+        /// The three durations above are suggestions shown on screen: teams may continue at any time and
+        /// nothing is submitted at zero. Sessions logged without this field used enforced waits.
+        /// </summary>
+        public const string PacingMode = "advisory_timers_v1";
+        /// <summary>
+        /// One guided, unscored practice round before the scored run. v2 teaches unknown branch totals and
+        /// private notes; v1 taught public estimates.
+        /// </summary>
+        public const string PracticeMode = "guided_round_v2";
         public const string NoAi = "no_ai";
         public const string DirectRecommendation = "direct_recommendation";
         public const string ConstructiveDissent = "constructive_dissent";

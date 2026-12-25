@@ -1,3 +1,4 @@
+using CLSR.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -135,50 +136,35 @@ public class RescuePlanningUI : MonoBehaviour
 
         if (gameOver)
         {
-            gameOverTitleText.text = "SEARCH COMPLETE";
+            gameOverTitleText.text = Loc.T("planning.1380", "SEARCH COMPLETE");
             gameOverScoreText.text =
-                gameController.TotalRescued +
-                " OF " +
-                gameController.TotalSurvivors +
-                " SURVIVORS RESCUED";
+                Loc.T("planning.score", "{0} OF {1} SURVIVORS RESCUED", gameController.TotalRescued, gameController.TotalSurvivors);
             return;
         }
 
         dayText.text =
-            "DAY " +
-            gameController.CurrentDay +
-            " OF " +
-            gameController.TotalDays;
+            Loc.T("planning.day", "DAY {0} OF {1}", gameController.CurrentDay, gameController.TotalDays);
 
         groupsText.text =
-            "POINTS LEFT: " +
-            gameController.LogisticsRemaining;
+            Loc.T("planning.left", "POINTS LEFT: {0}", gameController.LogisticsRemaining);
 
         todayText.text =
-            "Today: <b>" +
-            gameController.PointsPlannedToday + " / " +
-            gameController.DailyDeploymentCap +
-            "</b> points · <b>" +
-            gameController.ExpeditionsPlannedToday + " / " +
-            gameController.MaxExpeditionsPerDay +
-            "</b> expeditions" +
+            Loc.T("planning.today", "Today: <b>{0} / {1}</b> points · <b>{2} / {3}</b> expeditions", gameController.PointsPlannedToday, gameController.DailyDeploymentCap, 
+                gameController.ExpeditionsPlannedToday, gameController.MaxExpeditionsPerDay) +
             (gameController.PendingLogistics > 0
-                ? " · <b>+" + gameController.PendingLogistics + "</b> tomorrow"
+                ? Loc.T("planning.pending", " · <b>+{0}</b> tomorrow", gameController.PendingLogistics)
                 : "");
 
         beginSearchLabel.text =
             gameController.ExpeditionsPlannedToday > 0
-                ? "BEGIN SEARCH"
-                : "END DAY";
+                ? Loc.T("planning.1388", "BEGIN SEARCH")
+                : Loc.T("planning.1389", "END DAY");
 
         rescuedText.text =
-            "TOTAL RESCUED: " +
-            gameController.TotalRescued +
-            " / " +
-            gameController.TotalSurvivors;
+            Loc.T("planning.total", "TOTAL RESCUED: {0} / {1}", gameController.TotalRescued, gameController.TotalSurvivors);
 
         resultText.text =
-            "<b>LAST SEARCH</b>\n" +
+            Loc.T("planning.1391", "<b>LAST SEARCH</b>\n") +
             gameController.LastDaySummary;
 
         RescueNode selectedNode = null;
@@ -193,15 +179,15 @@ public class RescuePlanningUI : MonoBehaviour
 
         if (selectedNode == null)
         {
-            selectedText.text = "SELECTED LOCATION: <b>NONE</b>";
+            selectedText.text = Loc.T("planning.1392", "SELECTED LOCATION: <b>NONE</b>");
             assignmentText.text =
-                "Status: <b>No location selected</b>\n" +
-                "Points assigned: <b>0</b>";
+                Loc.T("planning.1393", "Status: <b>No location selected</b>\n") +
+                Loc.T("planning.1394", "Points assigned: <b>0</b>");
             return;
         }
 
         selectedText.text =
-            "SELECTED LOCATION: <b>" + selectedNode.nodeId.ToUpper() + "</b>";
+            Loc.T("planning.selected", "SELECTED LOCATION: <b>{0}</b>", Loc.Authored(selectedNode.nodeId).ToUpper());
         assignmentText.text = BuildSelectedNodeDetails(selectedNode);
     }
 
@@ -213,8 +199,8 @@ public class RescuePlanningUI : MonoBehaviour
         if (node == null)
         {
             return truth
-                ? truthColor + "Designer truth is visible. Select a node for its hidden values.</color>"
-                : "Select a node to see what players know about it.";
+                ? truthColor + Loc.T("planning.1396", "Designer truth is visible. Select a node for its hidden values.</color>")
+                : Loc.T("planning.1397", "Select a node to see what players know about it.");
         }
 
         RescueNodeDefinition definition =
@@ -223,49 +209,44 @@ public class RescuePlanningUI : MonoBehaviour
         if (truth)
         {
             string truthNote =
-                definition != null && !string.IsNullOrWhiteSpace(definition.truthNote)
+                Loc.Current.IsSource && definition != null && !string.IsNullOrWhiteSpace(definition.truthNote)
                     ? definition.truthNote
-                    : "DIFF " + node.difficulty + " · HERE " + node.survivorCount + ".";
+                    : Loc.T("planning.truth", "DIFF {0} · HERE {1}.", node.difficulty, node.survivorCount);
 
-            return truthColor + "<b>Truth:</b> " + truthNote + "</color>";
+            return truthColor + Loc.T("planning.1400", "<b>Truth:</b> ") + truthNote + "</color>";
         }
 
         string playerNote =
             definition != null && !string.IsNullOrWhiteSpace(definition.playerNote)
-                ? definition.playerNote
-                : "No report for this location.";
+                ? Loc.Authored(definition.playerNote)
+                : Loc.T("planning.1401", "No report for this location.");
 
-        return "<b>Intel:</b> " + playerNote;
+        return Loc.T("planning.1402", "<b>Intel:</b> ") + playerNote;
     }
 
     private string BuildSelectedNodeDetails(RescueNode node)
     {
         int assignedGroups =
             gameController.GetAssignedGroups(node.nodeId);
+        string assigned = Loc.T("old.points", "Points assigned: <b>{points}</b>", assignedGroups);
 
         if (!node.explored)
         {
             return
-                "Status: <b>Unexplored</b>\n" +
-                "Points assigned: <b>" +
-                assignedGroups +
-                "</b>";
+                Loc.T("planning.1403", "Status: <b>Unexplored</b>\n") + assigned;
         }
 
         if (!node.reached)
         {
             return
-                "Status: <b>Blocked · " + (scenarioController.Spec.CumulativeCosts ? "crossing cost " : "needs ") + node.difficulty + " points</b>" +
-                "\nPoints assigned: <b>" +
-                assignedGroups +
-                "</b>";
+                (scenarioController.Spec.CumulativeCosts
+                    ? Loc.T("planning.cost", "Status: <b>Blocked · crossing cost {0} points</b>", node.difficulty)
+                    : Loc.T("planning.needs", "Status: <b>Blocked · needs {0} points</b>", node.difficulty)) +
+                "\n" + assigned;
         }
 
         return
-            "Status: <b>Passed</b>" +
-            "\nPoints assigned: <b>" +
-            assignedGroups +
-            "</b>";
+            Loc.T("planning.1410", "Status: <b>Passed</b>") + "\n" + assigned;
     }
 
     private void BuildPrototypeInterface()
@@ -324,15 +305,15 @@ public class RescuePlanningUI : MonoBehaviour
         resultText = CreateText(planningContent.transform, "ResultText", pad, -resultTop, contentWidth, PanelHeight - resultTop - buttonsTop - 24f, true, 28, TextAnchor.UpperLeft);
 
         float smallWidth = (contentWidth - gap * 2f) / 3f;
-        CreateButton(planningContent.transform, "RemoveGroupButton", "- POINT", pad, pad + buttonHeight + gap, smallWidth, buttonHeight, RemoveGroup);
-        CreateButton(planningContent.transform, "AddGroupButton", "+ POINT", pad + smallWidth + gap, pad + buttonHeight + gap, smallWidth, buttonHeight, AddGroup);
-        CreateButton(planningContent.transform, "ClearPlanButton", "CLEAR PLAN", pad + (smallWidth + gap) * 2f, pad + buttonHeight + gap, smallWidth, buttonHeight, ClearPlan);
-        beginSearchLabel = CreateButton(planningContent.transform, "BeginSearchButton", "BEGIN SEARCH", pad, pad, contentWidth, buttonHeight, BeginSearch, 34)
+        CreateButton(planningContent.transform, "RemoveGroupButton", Loc.T("planning.1411", "- POINT"), pad, pad + buttonHeight + gap, smallWidth, buttonHeight, RemoveGroup);
+        CreateButton(planningContent.transform, "AddGroupButton", Loc.T("planning.1412", "+ POINT"), pad + smallWidth + gap, pad + buttonHeight + gap, smallWidth, buttonHeight, AddGroup);
+        CreateButton(planningContent.transform, "ClearPlanButton", Loc.T("planning.1413", "CLEAR PLAN"), pad + (smallWidth + gap) * 2f, pad + buttonHeight + gap, smallWidth, buttonHeight, ClearPlan);
+        beginSearchLabel = CreateButton(planningContent.transform, "BeginSearchButton", Loc.T("planning.1388", "BEGIN SEARCH"), pad, pad, contentWidth, buttonHeight, BeginSearch, 34)
             .GetComponentInChildren<Text>();
 
         gameOverTitleText = CreateText(gameOverContent.transform, "GameOverTitle", pad, -180f, contentWidth, 70f, false, 46, TextAnchor.MiddleCenter, true);
         gameOverScoreText = CreateText(gameOverContent.transform, "GameOverScore", pad, -270f, contentWidth, 110f, true, 36, TextAnchor.MiddleCenter);
-        CreateButton(gameOverContent.transform, "RestartButton", "RESTART", (PanelWidth - 420f) / 2f, 110f, 420f, 72f, RestartGame, 34);
+        CreateButton(gameOverContent.transform, "RestartButton", Loc.T("planning.1414", "RESTART"), (PanelWidth - 420f) / 2f, 110f, 420f, 72f, RestartGame, 34);
         gameOverContent.SetActive(false);
 
         if (DesignerView.Available)
@@ -342,9 +323,9 @@ public class RescuePlanningUI : MonoBehaviour
             float toggleY = 30f + PanelHeight + 10f;
             float toggleWidth = (PanelWidth - gap) / 2f;
 
-            playerViewButton = CreateButton(canvasObject.transform, "PlayerViewButton", "PLAYER VIEW", 30f, toggleY, toggleWidth, toggleHeight, ShowPlayerView, 26)
+            playerViewButton = CreateButton(canvasObject.transform, "PlayerViewButton", Loc.T("planning.1415", "PLAYER VIEW"), 30f, toggleY, toggleWidth, toggleHeight, ShowPlayerView, 26)
                 .GetComponent<Image>();
-            truthViewButton = CreateButton(canvasObject.transform, "DesignerTruthButton", "DESIGNER TRUTH", 30f + toggleWidth + gap, toggleY, toggleWidth, toggleHeight, ShowDesignerTruth, 26)
+            truthViewButton = CreateButton(canvasObject.transform, "DesignerTruthButton", Loc.T("planning.1416", "DESIGNER TRUTH"), 30f + toggleWidth + gap, toggleY, toggleWidth, toggleHeight, ShowDesignerTruth, 26)
                 .GetComponent<Image>();
         }
     }

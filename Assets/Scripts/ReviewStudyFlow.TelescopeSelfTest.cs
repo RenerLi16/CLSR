@@ -8,8 +8,9 @@ using CLSR.Presentation;
 using CLSR.Simulation;
 using UnityEngine;
 
-// Development self-test for the Cedar Valley telescope phase. Plays the first three of the six rounds
-// through the same actions the buttons perform (nine private turns), and checks ordering,
+// Development self-test for the Cedar Valley telescope phase. Plays the four-round designer
+// walkthrough through the same actions the buttons perform (twelve private turns with real
+// 10-second sightings), then one extra look at a site holding four people, and checks ordering,
 // privacy resets, camera behaviour, the viewing clock, survivor figures against the
 // simulation, and that a sighting leaves the rescue simulation untouched.
 // Editor: Tools > Cedar Valley > Telescope > Run Self-Test In Play Mode (also writes captures).
@@ -100,27 +101,30 @@ public sealed partial class ReviewStudyFlow
         yield return null;
         Check(UsesTelescope, "scenario session in Cedar Valley uses the telescope");
 
+        // The designer walkthrough: sightings, then joint plans (destinations priced jointly).
         string[][] looks =
         {
-            new[] { "C3", "R5", "C3" },  // day 1: a repeat selection by a different player, and the farthest site
-            new[] { "C2", "W2", "R1" },  // day 2: two sites cleared on day 1, and the nearest site
-            new[] { "C3", "N3", "W4" },  // day 3: C3 cleared on day 2
+            new[] { "C1", "W2", "N2" },
+            new[] { "C2", "W3", "W4" },
+            new[] { "R2", "R4", "N1" },
+            new[] { "R3", "R5", "C3" },
         };
         List<ExpeditionAssignment>[] plans =
         {
-            // six-round rules: destinations priced jointly (4 of 4, 1 of 2, 2 of 3)
-            Plan(("C2", 0), ("W2", 0)),
-            Plan(("C3", 0)),
-            Plan(("N2", 0)),
+            Plan(("W1", 0), ("C1", 0)),
+            Plan(("C2", 0), ("R1", 0)),
+            Plan(("W3", 0), ("R2", 0)),
+            Plan(("N2", 0), ("R5", 0), ("C3", 0)),
         };
-        int sightings = 0;
-        bool sawReportBeforeDay2 = false;
+        int[] totals = { 1, 2, 6, 18 };
+        int sightings = 0, leakBase = -1;
+        Check(FourRounds, "the four-round rules are in force");
 
-        for (int day = 1; day <= 3; day++)
+        for (int day = 1; day <= 4; day++)
         {
             yield return null;
-            Check(phase == Phase.Observe && game.CurrentDay == day, $"day {day} begins on the shared map (phase {phase}, day {game.CurrentDay})");
-            if (day == 2) Check(sawReportBeforeDay2, "day 2 intelligence report was shown and acknowledged before the day 2 sightings");
+            Check(phase == Phase.Observe && game.CurrentDay == day, $"round {day} begins on the shared map (phase {phase}, round {game.CurrentDay})");
+            string publicBefore = DevPublicFingerprint;
             StartPrivateJudgments();
             for (int p = 0; p < 3; p++)
             {
@@ -129,7 +133,8 @@ public sealed partial class ReviewStudyFlow
                     $"day {day} player {p + 1}: neutral handoff screen first");
                 Check(NodeSelectionManager.Instance == null || NodeSelectionManager.Instance.SelectedNode == null,
                     "  no site selected on the handoff screen");
-                Check(draft.Count == 0 && answers.Count == 0, "  previous player's plan and form are cleared");
+                Check(draft.Count == 0 && survey.AnsweredCount == 0, "  previous player's plan and form are cleared");
+                Check(DevPublicFingerprint == publicBefore, "  public information is the same as for player 1");
                 Check(sighting == null || !sighting.IsActive || sighting.Current == TelescopeSighting.Stage.FadingIn,
                     "  no telescope view is left on screen");
                 bool ui = day == 1 && p == 0;
@@ -141,6 +146,7 @@ public sealed partial class ReviewStudyFlow
                 captureUi = ui;
                 yield return RunSighting(day, p, looks[day - 1][p]);
                 sightings++;
+                if (sightings == 2) leakBase = LiveAssets();
                 Check(phase == Phase.Initial && player == p, $"  player {p + 1} goes straight into the private initial judgment");
                 if (ui) { yield return Wait(0.5f); yield return Shot("ui_6_initial.png"); }
                 draft.Clear();
@@ -149,8 +155,19 @@ public sealed partial class ReviewStudyFlow
                 FinishInitialJudgment();
             }
             yield return null;
-            Check(phase == Phase.Discuss, $"day {day}: discussion follows the third judgment (phase {phase})");
+            Check(phase == Phase.Discuss, $"round {day}: discussion follows the third judgment (phase {phase})");
             Check(initialResponses.Count == 3, "  three initial judgments recorded");
+            Check(scenario.Simulation.ObservationsReleased && roundRelease != null && roundRelease.Completed == 3,
+                $"  the three completed sightings were released at the start of discussion ({roundRelease?.Completed})");
+            if (day == 2)
+            {
+                PublicView view = scenario.View();
+                Check(view.Get("C1").BranchVerified && view.Get("C1").BranchEstimate == 5 &&
+                      view.Get("W1").BranchVerified && view.Get("W1").BranchEstimate == 5 && view.Get("W1").BranchRemaining == 4,
+                    "  round 2 discussion opens with Cliff 2 → 5 and West 8 → 5 (4 remaining)");
+                Note("  " + ReleaseSummary());
+                yield return Shot("ui_7_round2_discussion.png");
+            }
 
             // provisional plan -> intervention -> reconsider -> final plan -> ratings -> results
             SetDraft(plans[day - 1]);
@@ -172,7 +189,8 @@ public sealed partial class ReviewStudyFlow
                 FinishPreOutcome();
             }
             yield return null;
-            Check(phase == Phase.Result, $"  day {day} resolves (phase {phase})");
+            Check(phase == Phase.Result, $"  round {day} resolves (phase {phase})");
+            Check(game.TotalRescued == totals[day - 1], $"  running total {game.TotalRescued} (expected {totals[day - 1]})");
             AdvanceLiteBoard();
             for (int p = 0; p < 3; p++)
             {
@@ -181,17 +199,26 @@ public sealed partial class ReviewStudyFlow
                 FinishPostOutcome();
             }
             yield return null;
-            if (phase == Phase.BranchReport)
-            {
-                sawReportBeforeDay2 |= day == 1;
-                Note("intelligence report: " + string.Join(" | ", scenario.PendingBranchReportMessages()));
-                AcknowledgeBranchReport();
-            }
         }
         yield return null;
-        Check(phase == Phase.Observe && game.CurrentDay == 4 && !game.GameOver,
-            $"after round 3 the six-round run continues to round 4 (phase {phase}, round {game.CurrentDay})");
-        Check(sightings == 9, $"nine private telescope turns ({sightings})");
+        Check(game.GameOver && game.TotalRescued == 18 && phase == Phase.ScenarioResult && session.Scores.Count == 1,
+            $"after round 4 the run ends with 18 rescued (phase {phase}, rescued {game.TotalRescued})");
+        Check(sightings == 12, $"twelve private telescope turns ({sightings})");
+
+        int leaked = LiveAssets() - leakBase;
+        Check(leaked <= 2, $"ten more sightings leave no meshes, materials or render textures behind ({leaked:+0;-0;0})");
+
+        // A site holding four people: reach C1, then look at C3 (two unreached sites out) in round 2.
+        game.RestartGame();
+        roundRelease = null;
+        Check(game.TrySetPlan(Plan(("C1", 0))) && game.ConfirmPlan(1), "restart: round 1 reaches C1");
+        Go(Phase.Observe);
+        StartPrivateJudgments();
+        yield return null;
+        Go(Phase.TelescopeSelect);
+        Check(TelescopeBlockReason("C3") == null, "  C3 is in range once C1 is reached");
+        yield return RunSighting(2, 0, "C3");
+        sightings++;
 
         if (Application.isEditor) yield return FramingReview();
 
@@ -204,6 +231,8 @@ public sealed partial class ReviewStudyFlow
     }
 
     private bool captureUi;
+
+    private static int LiveAssets() => Resources.FindObjectsOfTypeAll<Mesh>().Length + Resources.FindObjectsOfTypeAll<Material>().Length + Resources.FindObjectsOfTypeAll<RenderTexture>().Length;
 
     // Editor: a capture of the Game view including the IMGUI interface.
     private static void ScreenShotNow(string name)
@@ -404,9 +433,9 @@ public sealed partial class ReviewStudyFlow
         }
     }
 
-    // Editor: frames every selectable site at each supported resolution (all figures shown,
-    // focus on the aim point), checks every figure lies inside the frame at a recognizable size,
-    // and writes a capture per site.
+    // Editor: frames every selectable site at each supported resolution (all figures shown, focus on the
+    // aim point) and checks every person, through the whole look, against the real two-circle outline and
+    // the lower scale; checks walking, occlusion by props and by each other; writes captures per site.
     private IEnumerator FramingReview()
     {
         while (sighting != null && sighting.IsActive) yield return null;
@@ -503,22 +532,64 @@ public sealed partial class ReviewStudyFlow
             }
             yield return null;
             yield return null;
+            Motion(site, blockers);
+            Separation(cam, site, d);
             foreach (Vector2Int res in resolutions)
             {
+                cam.fieldOfView = TelescopeSighting.FovFor(site, d, res.x / (float)res.y);
+                var sight = new BinocularSight(res.x, res.y);
+                float edge = float.MaxValue, low = float.MaxValue, smallest = float.MaxValue;
+                // the whole look, for every person: nobody may touch the edge or the lower scale at any moment
+                for (float t = 0f; t <= TelescopeOptics.ViewSeconds + 5f; t += .5f) // the walk starts with the flight, not with the clock
+                    foreach (SurvivorFigure fig in site.survivors)
+                    {
+                        if (t > 0f && fig.pose != SurvivorFigure.Pose.Walking) continue;
+                        fig.ShowAt(t);
+                        Rect box = Rect.MinMaxRect(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+                        foreach (Vector2 v in Silhouette(cam, fig, res.x, res.y))
+                        {
+                            edge = Mathf.Min(edge, -sight.Distance(v.x, v.y));
+                            low = Mathf.Min(low, sight.CenterY + (BinocularSight.ScaleHeight - .045f) * sight.Radius - v.y);
+                            box = Rect.MinMaxRect(Mathf.Min(box.xMin, v.x), Mathf.Min(box.yMin, v.y), Mathf.Max(box.xMax, v.x), Mathf.Max(box.yMax, v.y));
+                        }
+                        if (fig.pose != SurvivorFigure.Pose.Seated) smallest = Mathf.Min(smallest, box.height);
+                    }
+                Check(edge > 0f && low > 0f && smallest * 1080f / res.y >= 150f,
+                    $"  {site.nodeId} at {res.x}x{res.y}: everyone stays inside the two circles (closest {edge:0} px from the edge, {low:0} px above the scale; smallest standing person {smallest:0} px)");
+                if (res.x != 1280 && res.x != 1024) continue;
+                foreach (SurvivorFigure fig in site.survivors) fig.ShowAt(2f);
                 Texture2D shot = Render(cam, res.x, res.y);
-                bool inside = true;
-                float minHeight = float.MaxValue;
-                foreach (SurvivorFigure fig in site.survivors)
-                {
-                    Rect r = ScreenBounds(cam, fig.transform, res.x, res.y);
-                    inside &= r.xMin >= res.x * .01f && r.xMax <= res.x * .99f && r.yMin >= res.y * .01f && r.yMax <= res.y * .99f;
-                    if (fig.pose != SurvivorFigure.Pose.Seated) minHeight = Mathf.Min(minHeight, r.height);
-                }
-                float minHeight1080 = minHeight * 1080f / res.y;
-                Check(inside && minHeight1080 >= 90f,
-                    $"  {site.nodeId} at {res.x}x{res.y}: figures inside frame, smallest standing figure {minHeight:0} px");
-                if (res.x == 1280 || res.x == 1024) SaveCapture(shot, $"framing_{site.nodeId}_{res.x}x{res.y}.png");
+                SaveCapture(Masked(shot), $"framing_{site.nodeId}_{res.x}x{res.y}.png");
                 Destroy(shot);
+            }
+            cam.fieldOfView = TelescopeSighting.FovFor(site, d, 16f / 9f);
+            if (site.nodeId is "N1" or "C3")
+            {
+                // the same instant with nobody, one person and everyone; then out of focus, as each look starts, and sharp
+                foreach (int count in new[] { 0, 1, site.Capacity })
+                {
+                    site.ShowSurvivors(count);
+                    foreach (SurvivorFigure fig in site.survivors) if (fig.gameObject.activeSelf) fig.ShowAt(2f);
+                    Texture2D shot = Render(cam, 1280, 720);
+                    SaveCapture(Masked(shot), $"people_{site.nodeId}_{count}.png");
+                    Destroy(shot);
+                }
+                foreach (var (name, focus) in new[] { ("start", d - site.focusRange), ("focused", d) })
+                {
+                    dof.FocusDistance = focus;
+                    Texture2D shot = Render(cam, 1280, 720);
+                    SaveCapture(Masked(shot), $"focus_{site.nodeId}_{name}.png");
+                    Destroy(shot);
+                }
+                dof.FocusDistance = d;
+                for (int i = 0; i < 100; i++) // ten seconds at ten frames a second
+                {
+                    foreach (SurvivorFigure fig in site.survivors) fig.ShowAt(4f + i * .1f);
+                    Texture2D shot = Render(cam, 640, 360);
+                    SaveCapture(Masked(shot), $"motion_{site.nodeId}/f{i:000}.png");
+                    Destroy(shot);
+                    if (i % 10 == 0) yield return null;
+                }
             }
             site.HideSurvivors();
         }
@@ -534,11 +605,114 @@ public sealed partial class ReviewStudyFlow
         if (framing != null) framing.enabled = true;
     }
 
+    /// <summary>Walking pace, planted feet and repeatable poses, measured on the posed figures themselves.</summary>
+    private void Motion(TelescopeSite site, HashSet<Collider> terrain)
+    {
+        float Ground(Vector3 at) => Physics.RaycastAll(at + Vector3.up * 3f, Vector3.down, 8f).Where(h => terrain.Contains(h.collider)).Select(h => h.point.y).DefaultIfEmpty(at.y).Max();
+        foreach (SurvivorFigure fig in site.survivors)
+        {
+            fig.ShowAt(3.7f);
+            Quaternion once = fig.armL.rotation; Vector3 place = fig.transform.position;
+            fig.ShowAt(9f); fig.ShowAt(3.7f);
+            bool same = Quaternion.Angle(once, fig.armL.rotation) < .01f && (place - fig.transform.position).sqrMagnitude < 1e-8f;
+            if (fig.pose != SurvivorFigure.Pose.Walking) { if (!same) Check(false, $"  {site.nodeId}: '{fig.name}' does not repeat its pose"); continue; }
+            const float dt = 1f / 60f;
+            float distance = 0f, slip = 0f, worst = 0f, sink = 0f, knee = 0f;
+            Vector3 last = Vector3.zero, planted = Vector3.zero;
+            bool standing = false;
+            for (int i = 0; i <= 600; i++)
+            {
+                fig.ShowAt(i * dt);
+                Vector3 at = fig.transform.position, sole = fig.shinL.TransformPoint(new Vector3(0f, -fig.shinLength, 0f));
+                if (i > 0) distance += Vector3.Distance(at, last);
+                last = at;
+                float up = sole.y - Ground(sole); // the terrain under the foot, not under the body
+                sink = Mathf.Min(sink, up);
+                knee = Mathf.Max(knee, Quaternion.Angle(fig.legL.rotation, fig.shinL.rotation));
+                if (up < .02f)
+                {
+                    if (!standing) planted = sole;
+                    slip = new Vector2(sole.x - planted.x, sole.z - planted.z).magnitude;
+                    worst = Mathf.Max(worst, slip);
+                    standing = true;
+                }
+                else standing = false;
+            }
+            float speed = distance / 10f;
+            Check(same && speed > .60f && speed < .78f && worst < .05f && sink > -.06f && knee > 25f,
+                $"  {site.nodeId}: walker measured at {speed:0.00} m/s; a standing foot drifts {worst * 100f:0.0} cm at most and sinks {-sink * 100f:0.0} cm (corners included), knees bend up to {knee:0} degrees, poses repeat");
+        }
+    }
+
+    /// <summary>People may pass each other, but each can be told apart for most of the look.</summary>
+    private void Separation(Camera cam, TelescopeSite site, float d)
+    {
+        const int w = 640, h = 360;
+        cam.fieldOfView = TelescopeSighting.FovFor(site, d, w / (float)h);
+        var people = site.survivors.OrderBy(f => Vector3.Distance(cam.transform.position, f.transform.position)).ToList();
+        var clear = new int[people.Count];
+        const int samples = 8;
+        float worst = 1f;
+        for (int k = 0; k < samples; k++)
+        {
+            foreach (SurvivorFigure f in people) f.ShowAt(4f + k * 1.4f);
+            people = people.OrderBy(f => Vector3.Distance(cam.transform.position, f.transform.position)).ToList();
+            var covered = new bool[w * h];
+            foreach (SurvivorFigure f in people)
+            {
+                bool[] mask = Mask(cam, f.transform, w, h, 0);
+                int all = 0, seen = 0;
+                for (int i = 0; i < mask.Length; i++)
+                    if (mask[i]) { all++; if (!covered[i]) seen++; covered[i] = true; }
+                float share = all > 0 ? seen / (float)all : 0f;
+                worst = Mathf.Min(worst, share);
+                if (share >= .7f) clear[site.survivors.IndexOf(f)]++;
+            }
+        }
+        Check(clear.All(c => c >= samples * 3 / 4), $"  {site.nodeId}: each of {people.Count} people stands clear of the others in at least {clear.Min()} of {samples} moments (least visible once {worst:P0})");
+    }
+
+    /// <summary>Every fourth corner of the figure as drawn, in screen pixels (y down).</summary>
+    private static IEnumerable<Vector2> Silhouette(Camera cam, SurvivorFigure fig, int w, int h)
+    {
+        cam.aspect = w / (float)h;
+        Matrix4x4 view = cam.projectionMatrix * cam.worldToCameraMatrix;
+        cam.ResetAspect();
+        foreach (MeshFilter part in fig.GetComponentsInChildren<MeshFilter>())
+        {
+            if (part.name == "Contact shadow") continue;
+            Matrix4x4 m = view * part.transform.localToWorldMatrix;
+            Vector3[] v = Corners(part.sharedMesh);
+            for (int i = 0; i < v.Length; i += 4)
+            {
+                Vector3 p = m.MultiplyPoint(v[i]);
+                yield return new Vector2((p.x * .5f + .5f) * w, (.5f - p.y * .5f) * h);
+            }
+        }
+    }
+
+    private static readonly Dictionary<Mesh, Vector3[]> corners = new();
+    private static Vector3[] Corners(Mesh mesh) => corners.TryGetValue(mesh, out Vector3[] v) ? v : corners[mesh] = mesh.vertices;
+
+    /// <summary>The camera picture with the same outline the screen draws around it.</summary>
+    private static Texture2D Masked(Texture2D shot)
+    {
+        var sight = new BinocularSight(shot.width, shot.height);
+        Color32[] px = shot.GetPixels32();
+        for (int y = 0; y < shot.height; y++)
+            for (int x = 0; x < shot.width; x++)
+                if (!sight.Contains(x + .5f, shot.height - y - .5f)) px[y * shot.width + x] = new Color32(9, 13, 18, 255);
+        shot.SetPixels32(px);
+        shot.Apply();
+        return shot;
+    }
+
     private static Texture2D Render(Camera cam, int w, int h)
     {
         var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
         RenderTexture previous = cam.targetTexture;
         cam.targetTexture = rt;
+        cam.aspect = w / (float)h; // the window may have another shape
         cam.Render();
         cam.targetTexture = previous;
         RenderTexture.active = rt;
@@ -551,30 +725,9 @@ public sealed partial class ReviewStudyFlow
         return tex;
     }
 
-    // Projected bounds (pixels, y up) of everything rendered under a transform, for a w x h target.
-    private static Rect ScreenBounds(Camera cam, Transform t, int w, int h)
-    {
-        float aspect = cam.aspect;
-        cam.aspect = w / (float)h;
-        float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
-        foreach (Renderer r in t.GetComponentsInChildren<Renderer>())
-        {
-            Bounds b = r.bounds;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 c = new((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
-                Vector3 v = cam.WorldToViewportPoint(c);
-                x0 = Mathf.Min(x0, v.x * w); x1 = Mathf.Max(x1, v.x * w);
-                y0 = Mathf.Min(y0, v.y * h); y1 = Mathf.Max(y1, v.y * h);
-            }
-        }
-        cam.aspect = aspect;
-        return x0 > x1 ? new Rect(0, 0, 0, 0) : Rect.MinMaxRect(x0, y0, x1, y1);
-    }
-
     // Pixels covered by a detail (and a 2 px border, where its edges are): the detail alone is
     // rendered on a spare layer against black, without depth of field.
-    private static bool[] Mask(Camera cam, Transform detail, int w, int h)
+    private static bool[] Mask(Camera cam, Transform detail, int w, int h, int border = 2)
     {
         const int spare = 31;
         var layers = new List<(GameObject g, int layer)>();
@@ -601,8 +754,8 @@ public sealed partial class ReviewStudyFlow
         {
             Color32 c = px[y * w + x];
             if (c.r + c.g + c.b < 6) continue;
-            for (int dy = -2; dy <= 2; dy++)
-            for (int dx = -2; dx <= 2; dx++)
+            for (int dy = -border; dy <= border; dy++)
+            for (int dx = -border; dx <= border; dx++)
             {
                 int xx = x + dx, yy = y + dy;
                 if (xx >= 0 && yy >= 0 && xx < w && yy < h) on[yy * w + xx] = true;
@@ -656,7 +809,9 @@ public sealed partial class ReviewStudyFlow
 #if UNITY_EDITOR
         if (string.IsNullOrEmpty(selfTestOutput)) return;
         System.IO.Directory.CreateDirectory(selfTestOutput);
-        System.IO.File.WriteAllBytes(System.IO.Path.Combine(selfTestOutput, name), shot.EncodeToPNG());
+        string file = System.IO.Path.Combine(selfTestOutput, name);
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
+        System.IO.File.WriteAllBytes(file, shot.EncodeToPNG());
 #endif
     }
 

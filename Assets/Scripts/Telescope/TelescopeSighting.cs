@@ -40,8 +40,20 @@ public sealed class TelescopeSighting : MonoBehaviour
     public float FadeAlpha { get; private set; }
     public float AimDistance { get; private set; }
 
+    /// <summary>People drawn at the observed site in this view.</summary>
+    public int FiguresShown { get; private set; }
+    /// <summary>Strength of the binocular mask: fades in with the optical zoom and stays until the view is black.</summary>
+    public float MaskAlpha => Current switch
+    {
+        Stage.Zooming => TelescopeOptics.SmoothStep(clock / TelescopeOptics.ZoomSeconds * 1.6f),
+        Stage.Settling or Stage.Viewing or Stage.FadingOut => 1f,
+        _ => 0f,
+    };
+
     /// <summary>Raised once the map view has been restored (behind the fade).</summary>
     public event Action Restored;
+    /// <summary>Raised when the sighting moves on to another stage.</summary>
+    public event Action<Stage> StageChanged;
 
     private Camera cam;
     private GraphCameraFraming framing;
@@ -100,7 +112,8 @@ public sealed class TelescopeSighting : MonoBehaviour
 
         HideMapOverlays();
         foreach (TelescopeSite s in from.sites) if (s != null && s != target) s.HideSurvivors();
-        target.ShowSurvivors(Mathf.Clamp(survivorsHere, 0, target.Capacity));
+        FiguresShown = Mathf.Clamp(survivorsHere, 0, target.Capacity);
+        target.ShowSurvivors(FiguresShown);
 
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = Mathf.Max(startFar, 3000f);
@@ -118,8 +131,12 @@ public sealed class TelescopeSighting : MonoBehaviour
         Vector3 toSite = target.aim.position - position;
         aimDistance = toSite.magnitude;
         rotation = Quaternion.LookRotation(toSite, Vector3.up);
-        fieldOfView = TelescopeOptics.FovForFrame(target.frameHeight, aimDistance);
+        fieldOfView = FovFor(target, aimDistance, Screen.width / (float)Mathf.Max(1, Screen.height));
     }
+
+    /// <summary>The site's frame fills the round picture, so every window shape shows the same scene at the same share of it.</summary>
+    public static float FovFor(TelescopeSite target, float aimDistance, float aspect) =>
+        TelescopeOptics.FovForFrame(target.frameHeight / BinocularSight.DiameterShare(aspect), aimDistance);
 
     /// <summary>Applies the sighting's clip depth for a site (used by the editor framing review).</summary>
     public static void SetSightlineClip(float depth) => Shader.SetGlobalFloat(ClipId, Mathf.Max(0f, depth));
@@ -213,7 +230,7 @@ public sealed class TelescopeSighting : MonoBehaviour
     private void Hold()
     {
         cam.transform.SetPositionAndRotation(eyePos, aimRot);
-        cam.fieldOfView = aimFov;
+        cam.fieldOfView = aimFov = FovFor(site, AimDistance, cam.aspect); // follows a resized window
         Shader.SetGlobalFloat(ClipId, clipDepth);
     }
 
@@ -221,6 +238,7 @@ public sealed class TelescopeSighting : MonoBehaviour
     {
         Current = stage;
         clock = 0f;
+        StageChanged?.Invoke(stage);
     }
 
     private void HideMapOverlays()

@@ -8,7 +8,7 @@ Shader "CLSR/Winter Cast Shadow"
     Properties
     {
         _MainTex ("Falloff atlas (alpha)", 2D) = "white" {}
-        _Strength ("Strength", Range(0,1)) = 1
+        _Strength ("Strength", Range(0,2)) = 1
         _EdgeSkip ("Skip below", Range(0,0.5)) = 0.06
     }
     SubShader
@@ -41,7 +41,7 @@ Shader "CLSR/Winter Cast Shadow"
             }
             fixed4 frag (v2f i) : SV_Target
             {
-                half s = tex2D(_MainTex, i.uv).a * i.color.a * _Strength;
+                half s = min(tex2D(_MainTex, i.uv).a * i.color.a * _Strength, 0.92h);
                 clip(s - _EdgeSkip);
                 s *= 1 - WinterHazeAmount(i.wpos);
                 return fixed4(lerp(fixed3(1, 1, 1), i.color.rgb, s), 1);

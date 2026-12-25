@@ -1,0 +1,5 @@
+# Recorded sessions stay out of the repository. Only the scripted, fictional example is kept.
+*.csv
+!synthetic_cedar_research.csv
+truth.json
+!synthetic_truth.json

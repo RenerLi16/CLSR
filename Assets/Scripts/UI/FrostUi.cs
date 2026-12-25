@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CLSR.Simulation;
 using UnityEngine;
 
 /// <summary>
@@ -15,7 +16,7 @@ using UnityEngine;
 /// mark. Each screen calls <see cref="BeginScreen"/> at the top of OnGUI and
 /// <see cref="EndScreen"/> at the end.
 /// </summary>
-internal static class FrostUi
+internal static partial class FrostUi
 {
     // ------------------------------------------------------------------ palette
     internal static readonly Color Surface = new Color32(16, 22, 27, 247);
@@ -69,21 +70,43 @@ internal static class FrostUi
     }
 
     // ------------------------------------------------------------------ fonts and text roles
+    // English keeps its own three faces. Another language brings two: a regular one, and a strong one that also
+    // stands in for the slab. Both come with the game, so no build depends on the fonts of the computer it runs on.
     private static Font slab, sans, sansStrong;
-    internal static Font SlabFont => slab ??= Resources.Load<Font>("CLSRFonts/JosefinSlab-SemiBold") ?? ReviewStudyFlow.StudyFont;
-    internal static Font SansFont => sans ??= Resources.Load<Font>("CLSRFonts/OpenSans-Regular") ?? SlabFont;
-    internal static Font SansStrongFont => sansStrong ??= Resources.Load<Font>("CLSRFonts/OpenSans-SemiBold") ?? SansFont;
+    private static readonly Dictionary<string, Font> languageFonts = new Dictionary<string, Font>();
+    private static Font EnglishSlab => slab ??= Resources.Load<Font>("CLSRFonts/JosefinSlab-SemiBold") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+    private static Font EnglishSans => sans ??= Resources.Load<Font>("CLSRFonts/OpenSans-Regular") ?? EnglishSlab;
+    private static Font EnglishStrong => sansStrong ??= Resources.Load<Font>("CLSRFonts/OpenSans-SemiBold") ?? EnglishSans;
+    internal static Font SlabFont => FaceOf(Loc.Current, true) ?? EnglishSlab;
+    internal static Font SansFont => FaceOf(Loc.Current, false) ?? EnglishSans;
+    internal static Font SansStrongFont => FaceOf(Loc.Current, true) ?? EnglishStrong;
+
+    /// <summary>The bundled face of one language, or null for the languages that use the game's own.</summary>
+    internal static Font FaceOf(Language language, bool strong)
+    {
+        string path = strong ? language.StrongFont : language.RegularFont;
+        if (path == null) return null;
+        if (!languageFonts.TryGetValue(path, out Font font) || font == null) languageFonts[path] = font = Resources.Load<Font>(path);
+        return font;
+    }
+
+    internal static Font EnglishFace => EnglishStrong;
+
+    /// <summary>A face for characters outside the game's own Latin fonts, whatever language is on screen.</summary>
+    internal static Font WideFace(bool strong) => FaceOf(Languages.SimplifiedChinese, strong) ?? (strong ? EnglishStrong : EnglishSans);
 
     internal static GUIStyle Title, Heading, Number, Body, BodyStrong, Secondary, Caption, ButtonLabel, OptionLabel,
         StatusText, FieldText, Mono;
     private static float builtFor = -1f;
+    private static int builtLanguage = -1;
     private static Texture2D plate, glass, ring;
 
     internal static void Ensure()
     {
         float s = S;
-        if (Title != null && Mathf.Approximately(builtFor, s) && plate != null) return;
+        if (Title != null && Mathf.Approximately(builtFor, s) && builtLanguage == Loc.Revision && plate != null) return;
         builtFor = s;
+        builtLanguage = Loc.Revision;
         GUIStyle Make(Font font, float size, Color color, bool wrap = true, TextAnchor anchor = TextAnchor.UpperLeft) =>
             new GUIStyle(GUIStyle.none)
             {
@@ -147,9 +170,18 @@ internal static class FrostUi
         Ensure();
         index = 0;
         Event input = Event.current;
+        if (input.type == EventType.Repaint)
+        {
+            screenOrigin = GUIUtility.GUIToScreenPoint(Vector2.zero);
+            DropStaleBrowserField();
+        }
+#if UNITY_EDITOR
+        if (input.type == EventType.Repaint) Drawn.Clear();
+#endif
         if (input.type == EventType.MouseDown) focusVisible = false;
         if (input.type != EventType.KeyDown || lastCount == 0) return;
         bool typing = GUIUtility.keyboardControl != 0 && focusTextField != null;
+        if (typing && Composing) return; // the input method's candidate list owns every key, Enter and Tab included
         switch (input.keyCode)
         {
             case KeyCode.Tab:
@@ -188,9 +220,12 @@ internal static class FrostUi
         }
     }
 
+    /// <summary>An input method is still putting a word together (Chinese and other composed typing).</summary>
+    internal static bool Composing => !string.IsNullOrEmpty(Input.compositionString);
+
     private static void Move(int direction)
     {
-        focusVisible = true;
+        focusVisible = focusMoved = true;
         focus = focus < 0 ? (direction > 0 ? 0 : lastCount - 1) : (focus + direction + lastCount) % lastCount;
         GUIUtility.keyboardControl = 0;
         focusTextField = null;
@@ -200,15 +235,31 @@ internal static class FrostUi
     internal static void EndScreen()
     {
         if (Event.current.type == EventType.Repaint || Event.current.type == EventType.Layout) lastCount = index;
+        if (Event.current.type == EventType.Repaint) focusMoved = false;
         if (Event.current.type == EventType.KeyDown || Event.current.type == EventType.Used)
         {
             activate = -1;
             stepSlider = 0;
         }
         if (focus >= lastCount) focus = -1;
+        Quiet = Modal = Inert = false;
     }
 
     internal static int FocusIndex => focus;
+
+    private static bool focusMoved;
+    private static Rect focusedRect;
+    /// <summary>The control with keyboard focus, in window pixels.</summary>
+    internal static Rect FocusedRect => focusedRect;
+    /// <summary>Controls drawn so far on this screen.</summary>
+    internal static int ControlCount => index;
+
+    /// <summary>A key press just moved focus to a control drawn since <paramref name="first"/>: where it is, in window pixels.</summary>
+    internal static bool FocusMovedInto(int first, out Rect at)
+    {
+        at = focusedRect;
+        return focusMoved && Event.current.type == EventType.Repaint && focus >= first && focus < index;
+    }
 
     /// <summary>Put keyboard focus on a control index (drawing order); visible draws the ring now.</summary>
     internal static void SetFocus(int id, bool visible)
@@ -225,14 +276,53 @@ internal static class FrostUi
         focusVisible = false;
         focusTextField = null;
         GUIUtility.keyboardControl = 0;
+        CloseBrowserField();
     }
+
+    /// <summary>While set, controls draw but take no keyboard focus (a panel is open above them).</summary>
+    internal static bool Modal;
+
+    /// <summary>While set, controls are only drawn: no press, hover or keyboard focus (a form shown as a preview).</summary>
+    internal static bool Inert;
 
     private static int Register(Rect rect, bool enabled)
     {
+#if UNITY_EDITOR
+        GameViewInput.AimPointer();
+#endif
+        if (Modal || Inert) return -2;
         int id = index++;
         Event input = Event.current;
         if (enabled && input.type == EventType.MouseDown && rect.Contains(input.mousePosition)) focus = id;
+        if (focusVisible && id == focus && input.type == EventType.Repaint) focusedRect = ToScreen(rect);
         return id;
+    }
+
+    private static bool Press(Rect rect)
+    {
+        if (Inert) return false;
+        bool pressed = PressAt(rect);
+        if (pressed) ByKeyboard = false;
+        return pressed;
+    }
+
+    private static bool PressAt(Rect rect)
+    {
+#if UNITY_EDITOR
+        if (GameViewInput.Dispatching)
+        {
+            // Unity would let a control scrolled out of sight take the press when the real mouse is over the view
+            bool scripted = GameViewInput.ClippedPress(rect, GUI.enabled);
+            bool was = GUI.enabled;
+            GUI.enabled = false;
+            GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            GUI.enabled = was;
+            return scripted;
+        }
+        return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+#else
+        return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+#endif
     }
 
     private static bool IsFocused(int id) => focusVisible && focus == id;
@@ -241,8 +331,26 @@ internal static class FrostUi
     {
         if (activate != id || !enabled) return false;
         activate = -1;
+        ByKeyboard = true;
         return true;
     }
+
+    /// <summary>The control that just reported a click was activated from the keyboard.</summary>
+    internal static bool ByKeyboard { get; private set; }
+
+    /// <summary>A press (pointer or key) on a control that is shown but unavailable.</summary>
+    private static bool PressedWhileOff(Rect rect, int id, bool enabled)
+    {
+        if (enabled) return false;
+        if (activate == id) { activate = -1; ByKeyboard = true; return true; }
+        Event input = Event.current;
+        if (input.type != EventType.MouseDown || input.button != 0 || !rect.Contains(input.mousePosition)) return false;
+        ByKeyboard = false;
+        return true;
+    }
+
+    /// <summary>A rectangle of the current GUI group in window pixels.</summary>
+    internal static Rect ToScreen(Rect rect) => new Rect(GUIUtility.GUIToScreenPoint(rect.position) - screenOrigin, rect.size);
 
     // ------------------------------------------------------------------ primitives
     internal static void Fill(Rect rect, Color color)
@@ -279,13 +387,60 @@ internal static class FrostUi
         LineSegment(b, c, color, w);
     }
 
+#if UNITY_EDITOR
+    /// <summary>Every line of text in sight this frame, in window pixels, for the layout checks.</summary>
+    internal static readonly List<(string text, Rect rect, int size)> Drawn = new List<(string text, Rect rect, int size)>();
+#endif
+
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private static void NoteText(string text, Rect rect, GUIStyle style)
+    {
+#if UNITY_EDITOR
+        if (Event.current.type == EventType.Repaint && !string.IsNullOrEmpty(text) && GameViewInput.InSight(rect)) Drawn.Add((text, ToScreen(rect), style.fontSize));
+#endif
+    }
+
+    /// <summary>One line or paragraph of laid-out text.</summary>
+    internal static void Label(string text, GUIStyle style)
+    {
+        text = Wrapped(text, style, ContentWidth);
+        GUILayout.Label(text, style);
+        if (Event.current.type == EventType.Repaint) NoteText(text, GUILayoutUtility.GetLastRect(), style);
+    }
+
     internal static void Text(Rect rect, string text, GUIStyle style, Color? color = null)
     {
         if (Event.current.type != EventType.Repaint || rect.width <= 0) return;
+        text = Wrapped(text, style, rect.width);
+        NoteText(text, rect, style);
         Color previous = style.normal.textColor;
         if (color.HasValue) style.normal.textColor = color.Value;
-        style.Draw(rect, new GUIContent(text), false, false, false, false);
+        var content = new GUIContent(WithoutArrows(text));
+        style.Draw(rect, content, false, false, false, false);
+        if (content.text != text) DrawArrows(rect, text, content, style);
         style.normal.textColor = previous;
+    }
+
+    // The interface font has no arrow, and a web page cannot borrow one from the system as the Editor does.
+    // The words keep a gap of the same width everywhere and the arrow is drawn into it.
+    private const string ArrowGap = "    ";
+    internal static string WithoutArrows(string text) => text != null && text.IndexOf('→') >= 0 ? text.Replace("→", ArrowGap) : text;
+
+    private static void DrawArrows(Rect rect, string text, GUIContent content, GUIStyle style)
+    {
+        Color ink = style.normal.textColor;
+        float w = Mathf.Max(1.5f, style.fontSize * .085f), head = style.fontSize * .23f;
+        for (int i = text.IndexOf('→'), seen = 0; i >= 0; i = text.IndexOf('→', i + 1), seen++)
+        {
+            int at = i + seen * (ArrowGap.Length - 1);
+            Vector2 from = style.GetCursorPixelPosition(rect, content, at), to = style.GetCursorPixelPosition(rect, content, at + ArrowGap.Length);
+            if (to.x <= from.x) continue; // the line broke inside the gap
+            float y = from.y + style.fontSize * .78f; // the middle of the small letters
+            var tip = new Vector2(to.x - w * .5f, y);
+            LineSegment(new Vector2(from.x + w * .5f, y), tip, ink, w);
+            LineSegment(tip + new Vector2(-head, -head), tip, ink, w);
+            LineSegment(tip + new Vector2(-head, head), tip, ink, w);
+        }
     }
 
     /// <summary>Text on the map: always on a solid chip, never only an outline over snow.</summary>
@@ -305,28 +460,29 @@ internal static class FrostUi
     internal static void Panel(Rect rect)
     {
         Ensure();
+        if (Quiet) { Fill(rect, QuietSurface); return; }
         Fill(rect, Surface);
         if (Event.current.type == EventType.Repaint) ReviewStudyFlow.DrawFrame(rect, glass, 22f * S);
     }
 
     // ------------------------------------------------------------------ text roles (layout)
-    internal static void TitleText(string text) => GUILayout.Label(text, Title);
+    internal static void TitleText(string text) => Label(text, Title);
 
     internal static void HeadingText(string text)
     {
-        GUILayout.Label(text, Heading);
+        Label(text, Heading);
         GUILayout.Space(Gap * .75f);
     }
 
     internal static void BodyText(string text, bool strong = false)
     {
-        GUILayout.Label(text, strong ? BodyStrong : Body);
+        Label(text, strong ? BodyStrong : Body);
         GUILayout.Space(Gap * .75f);
     }
 
     internal static void SecondaryText(string text)
     {
-        GUILayout.Label(text, Secondary);
+        Label(text, Secondary);
         GUILayout.Space(Gap * .5f);
     }
 
@@ -334,7 +490,7 @@ internal static class FrostUi
     internal static void Section(string caption)
     {
         GUILayout.Space(Gap);
-        GUILayout.Label(caption.ToUpperInvariant(), Caption);
+        Label(caption.ToUpperInvariant(), Caption);
         Rect rule = GUILayoutUtility.GetRect(1f, Mathf.Max(1f, S), GUILayout.ExpandWidth(true));
         Fill(new Rect(rule.x, rule.y + 2f, rule.width, 1f), Line);
         GUILayout.Space(Gap * .75f);
@@ -344,10 +500,9 @@ internal static class FrostUi
     internal static void Status(string text, Tone tone = Tone.Info)
     {
         Ensure();
-        var content = new GUIContent(text);
         float pad = 10f * S;
         GUIStyle style = tone == Tone.Info ? Body : StatusText;
-        float height = style.CalcHeight(content, Mathf.Max(10f, ContentWidth - 2 * pad - 4f * S)) + 2 * pad;
+        float height = Height(text, style, Mathf.Max(10f, ContentWidth - 2 * pad - 4f * S)) + 2 * pad;
         Rect box = GUILayoutUtility.GetRect(1f, height, GUILayout.ExpandWidth(true));
         Color accent = tone == Tone.Action ? Amber : tone == Tone.Warning ? Oxide : tone == Tone.Success ? Rescued : Frost;
         Fill(box, SurfaceSunken);
@@ -358,19 +513,24 @@ internal static class FrostUi
     }
 
     // ------------------------------------------------------------------ buttons
+    /// <summary>The button just laid out, in the current area's coordinates.</summary>
+    internal static Rect LastButton { get; private set; }
+
     internal static bool Button(string label, Kind kind = Kind.Secondary, bool enabled = true, string disabledReason = null,
         float minHeight = 0f)
     {
         Ensure();
-        var content = new GUIContent(label);
-        float textHeight = ButtonLabel.CalcHeight(content, ContentWidth - 28f * S) + 14f * S;
+        float textHeight = Height(label, ButtonLabel, ContentWidth - 28f * S) + 14f * S;
         Rect rect = GUILayoutUtility.GetRect(1f, Mathf.Max(minHeight > 0 ? minHeight : ControlHeight, textHeight),
             GUILayout.ExpandWidth(true));
         bool clicked = ButtonAt(rect, label, kind, enabled);
+        LastButton = rect;
+        if (kind == Kind.Primary && Event.current.type == EventType.Repaint)
+            LastPrimary = ToScreen(rect);
         if (!enabled && !string.IsNullOrEmpty(disabledReason))
         {
             GUILayout.Space(2f * S);
-            GUILayout.Label(disabledReason, Secondary);
+            Label(disabledReason, Secondary);
         }
         GUILayout.Space(Gap * .75f);
         return clicked;
@@ -383,7 +543,7 @@ internal static class FrostUi
         int id = Register(rect, enabled);
         bool was = GUI.enabled;
         GUI.enabled = was && enabled;
-        bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        bool clicked = Press(rect);
         GUI.enabled = was;
         clicked |= TakeActivation(id, enabled);
         if (Event.current.type == EventType.Repaint)
@@ -392,6 +552,15 @@ internal static class FrostUi
             bool hover = enabled && rect.Contains(Event.current.mousePosition);
             bool down = hover && Input.GetMouseButton(0);
             Rect body = down ? new Rect(rect.x, rect.y + 1.5f, rect.width, rect.height) : rect;
+            if (Quiet)
+            {
+                bool strong = kind == Kind.Primary && enabled;
+                Fill(body, !enabled ? SurfaceSunken : strong ? (down ? ActionDown : hover ? ActionHover : ActionFill) : hover ? SurfaceHover : SurfaceRaised);
+                Text(new Rect(body.x + 12f * s, body.y + 2f, body.width - 24f * s, body.height - 4f), label, labelStyle ?? ButtonLabel,
+                    !enabled ? Disabled : strong ? (Color)FrostUiTheme.Coal : Enamel);
+                if (IsFocused(id)) FocusRing(rect);
+                return clicked && enabled;
+            }
             Fill(new Rect(body.x + 3, body.y + 3, body.width - 6, body.height - 6),
                 !enabled ? SurfaceSunken : down ? SurfaceSunken : hover ? SurfaceHover : SurfaceRaised);
             Color tint = !enabled ? new Color(1f, 1f, 1f, .45f) : hover || kind == Kind.Primary ? Color.white : new Color(.82f, .88f, .91f, .95f);
@@ -414,16 +583,25 @@ internal static class FrostUi
 
     // ------------------------------------------------------------------ options, checkboxes
     /// <summary>A radio-style choice row. Selected: amber dot, amber edge and a check mark.</summary>
+    internal static bool Option(string label, bool selected, out Rect rect)
+    {
+        bool clicked = Option(label, selected);
+        rect = lastOption;
+        return clicked;
+    }
+
+    private static Rect lastOption;
+
     internal static bool Option(string label, bool selected, bool enabled = true, string detail = null)
     {
         Ensure();
         float s = S;
         float indicator = 18f * s, left = 14f * s + indicator + 10f * s, right = 34f * s;
-        var content = new GUIContent(label);
         float width = Mathf.Max(20f, ContentWidth - left - right);
-        float h = (detail != null ? BodyStrong : OptionLabel).CalcHeight(content, width) +
-                  (detail != null ? Secondary.CalcHeight(new GUIContent(detail), width) + 2f * s : 0f) + 14f * s;
+        float h = Height(label, detail != null ? BodyStrong : OptionLabel, width) +
+                  (detail != null ? Height(detail, Secondary, width) + 2f * s : 0f) + 14f * s;
         Rect probe = GUILayoutUtility.GetRect(1f, Mathf.Max(SmallControlHeight, h), GUILayout.ExpandWidth(true));
+        lastOption = probe;
         bool clicked = OptionAt(probe, label, selected, enabled, detail);
         GUILayout.Space(Gap * .5f);
         return clicked;
@@ -437,7 +615,7 @@ internal static class FrostUi
         int id = Register(rect, enabled);
         bool was = GUI.enabled;
         GUI.enabled = was && enabled;
-        bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        bool clicked = Press(rect);
         GUI.enabled = was;
         clicked |= TakeActivation(id, enabled);
         if (Event.current.type == EventType.Repaint)
@@ -447,7 +625,12 @@ internal static class FrostUi
             Border(rect, selected ? Amber : Line, selected ? Mathf.Max(1.5f, 1.5f * s) : 1f);
             GUIStyle style = selected ? new GUIStyle(BodyStrong) { alignment = TextAnchor.MiddleCenter, wordWrap = false }
                                       : new GUIStyle(OptionLabel) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
-            float tw = style.CalcSize(new GUIContent(label)).x, check = selected ? 16f * s : 0f;
+            float tw = style.CalcSize(new GUIContent(label)).x, check = selected ? 16f * s : 0f, room = rect.width - check - 8f * s;
+            if (tw > room) // a long label in a narrow chip: a little smaller, never outside its box
+            {
+                style.fontSize = Mathf.FloorToInt(style.fontSize * room / tw);
+                tw = style.CalcSize(new GUIContent(label)).x;
+            }
             float x = rect.center.x - (tw + check) * .5f;
             if (selected) Check(new Rect(x - 2f * s, rect.center.y - 7f * s, 14f * s, 14f * s), Amber);
             Text(new Rect(x + check, rect.y, tw + 4, rect.height), label, style, !enabled ? Disabled : selected ? Amber : Enamel);
@@ -463,12 +646,12 @@ internal static class FrostUi
         int id = Register(rect, enabled);
         bool was = GUI.enabled;
         GUI.enabled = was && enabled;
-        bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        bool clicked = Press(rect);
         GUI.enabled = was;
         clicked |= TakeActivation(id, enabled);
         if (Event.current.type == EventType.Repaint)
         {
-            bool hover = enabled && rect.Contains(Event.current.mousePosition);
+            bool hover = enabled && !Inert && rect.Contains(Event.current.mousePosition);
             Fill(rect, selected ? SurfaceSelected : hover ? SurfaceHover : SurfaceRaised);
             Border(rect, selected ? Amber : Line, selected ? Mathf.Max(1.5f, 1.5f * s) : 1f);
             float indicator = 18f * s;
@@ -494,11 +677,11 @@ internal static class FrostUi
             }
             float left = mark.xMax + 10f * s, right = 34f * s;
             Rect labelRect = new(left, rect.y + 7f * s, rect.xMax - left - right, rect.height - 14f * s);
-            float labelHeight = OptionLabel.CalcHeight(new GUIContent(label), labelRect.width);
+            float labelHeight = Height(label, OptionLabel, labelRect.width);
             if (detail == null) labelRect = new Rect(labelRect.x, rect.center.y - labelHeight / 2f, labelRect.width, labelHeight + 2);
             Text(labelRect, label, detail == null ? OptionLabel : BodyStrong, enabled ? Enamel : Disabled);
             if (detail != null)
-                Text(new Rect(left, rect.y + 7f * s + BodyStrong.CalcHeight(new GUIContent(label), labelRect.width) + 2f * s,
+                Text(new Rect(left, rect.y + 7f * s + Height(label, BodyStrong, labelRect.width) + 2f * s,
                     rect.xMax - left - right, rect.height), detail, Secondary);
             if (selected && !square)
                 Check(new Rect(rect.xMax - 26f * s, rect.center.y - 8f * s, 16f * s, 16f * s), Amber);
@@ -507,12 +690,22 @@ internal static class FrostUi
         return clicked && enabled;
     }
 
+    /// <summary>A compact on/off row. Returns true when pressed.</summary>
+    internal static bool CheckRow(string label, bool value, out Rect rect)
+    {
+        Ensure();
+        float h = Height(label, OptionLabel, Mathf.Max(20f, ContentWidth - 74f * S)) + 10f * S;
+        rect = GUILayoutUtility.GetRect(1f, Mathf.Max(SmallControlHeight, h), GUILayout.ExpandWidth(true));
+        bool clicked = OptionAt(rect, label, value, true, null, square: true);
+        GUILayout.Space(Gap * .4f);
+        return clicked;
+    }
+
     internal static bool Checkbox(string label, bool value, bool enabled = true)
     {
         Ensure();
         float s = S;
-        var content = new GUIContent(label);
-        float h = OptionLabel.CalcHeight(content, Mathf.Max(20f, ContentWidth - 74f * s)) + 14f * s;
+        float h = Height(label, OptionLabel, Mathf.Max(20f, ContentWidth - 74f * s)) + 14f * s;
         Rect probe = GUILayoutUtility.GetRect(1f, Mathf.Max(SmallControlHeight, h), GUILayout.ExpandWidth(true));
         bool clicked = OptionAt(probe, label, value, enabled, null, square: true);
         GUILayout.Space(Gap * .5f);
@@ -527,7 +720,7 @@ internal static class FrostUi
     {
         Ensure();
         float s = S;
-        GUILayout.Label(label, BodyStrong);
+        Label(label, BodyStrong);
         GUILayout.Space(4f * s);
         Rect rect = GUILayoutUtility.GetRect(1f, 30f * s, GUILayout.ExpandWidth(true));
         int id = Register(rect, true);
@@ -568,12 +761,23 @@ internal static class FrostUi
         return value;
     }
 
-    internal static string TextArea(string name, string value, int limit, float minHeight)
+    internal static string TextArea(string name, string value, int limit, float minHeight) => TextArea(name, value, limit, minHeight, out _);
+
+    internal static string TextArea(string name, string value, int limit, float minHeight, out Rect rect)
     {
         Ensure();
+        // answers are the player's own words in any script, whatever language the screen is in
+        FieldText.font = LineBreaks.HasWide(value) || Composing ? WideFace(false) : SansFont;
         float fieldHeight = Mathf.Max(minHeight * S, FieldText.CalcHeight(new GUIContent(value ?? ""), ContentWidth) + 8f);
-        Rect rect = GUILayoutUtility.GetRect(1f, fieldHeight, GUILayout.ExpandWidth(true));
+        rect = GUILayoutUtility.GetRect(1f, fieldHeight, GUILayout.ExpandWidth(true));
         int id = Register(rect, true);
+        if (UsesBrowserField)
+        {
+            string typed = BrowserField(name, value ?? "", limit, rect, id);
+            Label(Loc.T("field.length", "{0} / {1} characters", typed.Length, limit), Secondary);
+            GUILayout.Space(Gap);
+            return typed;
+        }
         if (focus == id && focusVisible && focusTextField != name && Event.current.type == EventType.Repaint)
         {
             focusTextField = name;
@@ -588,7 +792,7 @@ internal static class FrostUi
             Border(rect, editing ? Amber : Line, editing ? Mathf.Max(1.5f, 1.5f * S) : 1f);
             if (IsFocused(id) && !editing) FocusRing(rect);
         }
-        GUILayout.Label((result?.Length ?? 0) + " / " + limit + " characters", Secondary);
+        Label(Loc.T("field.length", "{0} / {1} characters", result?.Length ?? 0, limit), Secondary);
         GUILayout.Space(Gap);
         return result;
     }
@@ -609,15 +813,22 @@ internal static class FrostUi
         if (framing == null || map.width < 220f * S || map.height < 160f * S) return;
         Rect bar = ZoomRect(map);
         float s = S, button = SmallControlHeight, gap = 4f * s;
-        Fill(new Rect(bar.x - 4f * s, bar.y - 4f * s, bar.width + 8f * s, bar.height + 8f * s), new Color(.06f, .09f, .11f, .86f));
+        if (!Quiet) Fill(new Rect(bar.x - 4f * s, bar.y - 4f * s, bar.width + 8f * s, bar.height + 8f * s), new Color(.06f, .09f, .11f, .86f));
         if (ButtonAt(new Rect(bar.x, bar.y, bar.width, button), "+", Kind.Secondary, framing.CanZoomIn)) framing.ZoomIn();
-        if (ButtonAt(new Rect(bar.x, bar.y + button + gap, bar.width, button), "Reset", Kind.Secondary,
+        if (ButtonAt(new Rect(bar.x, bar.y + button + gap, bar.width, button), Loc.T("handoff.465", "Reset"), Kind.Secondary,
                 !framing.IsDefaultView)) framing.ResetView();
         if (ButtonAt(new Rect(bar.x, bar.yMax - button, bar.width, button), "−", Kind.Secondary, framing.CanZoomOut)) framing.ZoomOut();
     }
 
     // ------------------------------------------------------------------ private hand-off
     /// <summary>The opaque pass-the-device screen shared by every mode. Returns true when Ready is pressed.</summary>
+    private static Vector2 screenOrigin;
+    internal static Rect HandoffReady { get; private set; }
+    /// <summary>Screen rectangle of the last primary layout button drawn (the panel footer's action).</summary>
+    internal static Rect LastPrimary { get; private set; }
+
+    internal static string PlayerName(int number) => Loc.T("hud.number", "Player {player}", number);
+
     internal static bool Handoff(int playerNumber, string purpose, string note = null)
     {
         Ensure();
@@ -629,26 +840,48 @@ internal static class FrostUi
         float x = box.x + 28f * s, width = box.width - 56f * s, y = box.y + 24f * s;
         Text(new Rect(x, y, width, 20f * s), purpose.ToUpperInvariant(), Caption);
         y += 26f * s;
-        Text(new Rect(x, y, width, 46f * s), "Player " + playerNumber, Title, Amber);
+        Text(new Rect(x, y, width, 46f * s), PlayerName(playerNumber), Quiet ? QuietTitle : Title, Amber);
         y += 48f * s;
-        Text(new Rect(x, y, width, 48f * s), "Pass the device to Player " + playerNumber + ". Other players, please look away.", Body);
-        y += Body.CalcHeight(new GUIContent("Pass the device to Player " + playerNumber + ". Other players, please look away."), width) + 8f * s;
+        string pass = Loc.T("hud.handoff.prompt", "Pass the device to Player {player}. Other players, please look away.", playerNumber);
+        Text(new Rect(x, y, width, 48f * s), pass, Body);
+        y += Height(pass, Body, width) + 8f * s;
         if (note != null) Text(new Rect(x, y, width, 40f * s), note, Secondary);
         Rect ready = new(box.center.x - 110f * s, box.yMax - 24f * s - ControlHeight, 220f * s, ControlHeight);
-        return ButtonAt(ready, "Ready", Kind.Primary);
+        HandoffReady = ready;
+        return ButtonAt(ready, Loc.T("handoff.469", "Ready"), Kind.Primary);
+    }
+
+    /// <summary>The standard flow's hand-off over an opaque cover: whose turn it is, and Ready.</summary>
+    internal static bool HandoffCard(int playerNumber)
+    {
+        Ensure();
+        float s = S, pad = 28f * s;
+        Fill(new Rect(0, 0, Screen.width, Screen.height), FrostUiTheme.Coal);
+        string title = PlayerName(playerNumber), subtitle = Loc.T("handoff.470", "Private judgments");
+        float w = Mathf.Min(340f * s, Screen.width - 32f), width = w - 2f * pad;
+        float titleHeight = Height(title, QuietTitle, width), subtitleHeight = Height(subtitle, Body, width);
+        float h = pad + titleHeight + 2f * s + subtitleHeight + 20f * s + ControlHeight + pad;
+        Rect box = new((Screen.width - w) * .5f, (Screen.height - h) * .5f, w, h);
+        Panel(box);
+        float x = box.x + pad, y = box.y + pad;
+        Text(new Rect(x, y, width, titleHeight), title, QuietTitle, Amber);
+        Text(new Rect(x, y + titleHeight + 2f * s, width, subtitleHeight), subtitle, Body);
+        HandoffReady = new Rect(x, box.yMax - pad - ControlHeight, width, ControlHeight);
+        return ButtonAt(HandoffReady, Loc.T("handoff.469", "Ready"), Kind.Primary);
     }
 
     // ------------------------------------------------------------------ telescope
-    /// <summary>Top-left plate: who is looking at what, and one short private line.</summary>
+    /// <summary>Top-left plate: who is looking at what, one short line if there is anything to say, and a value.</summary>
     internal static void TelescopePlate(string who, string line, string valueLabel = null, string value = null)
     {
         Ensure();
+        if (Quiet) { QuietTelescopePlate(who, line, valueLabel, value); return; }
         float s = S, p = Pad;
         float w = Mathf.Min(340f * s, Screen.width * .42f), h = (valueLabel != null ? 104f : 76f) * s;
         Rect plateRect = new(p, p, w, h);
         Panel(plateRect);
         Text(new Rect(plateRect.x + 16f * s, plateRect.y + 13f * s, w - 32f * s, 18f * s), who.ToUpperInvariant(), Caption);
-        Text(new Rect(plateRect.x + 16f * s, plateRect.y + 35f * s, w - 32f * s, 24f * s), line, Body);
+        if (line != null) Text(new Rect(plateRect.x + 16f * s, plateRect.y + 35f * s, w - 32f * s, 24f * s), line, Body);
         if (valueLabel != null)
         {
             Text(new Rect(plateRect.x + 16f * s, plateRect.y + 66f * s, w - 100f * s, 24f * s), valueLabel, BodyStrong);
@@ -660,6 +893,7 @@ internal static class FrostUi
     internal static void TelescopeClock(float secondsLeft, float totalSeconds)
     {
         Ensure();
+        if (Quiet) { QuietTelescopeClock(secondsLeft, totalSeconds); return; }
         float s = S;
         int secs = Mathf.CeilToInt(secondsLeft);
         Rect box = new(Screen.width * .5f - 70f * s, Pad, 140f * s, 58f * s);
@@ -684,10 +918,13 @@ internal static class FrostUi
     {
         Ensure();
         float s = S;
-        Rect box = new(dial.x - 250f * s, dial.yMax + 34f * s, 236f * s, 28f * s);
+        Rect box = Quiet ? QuietInstructionRect : new Rect(dial.x - 250f * s, dial.yMax + 34f * s, 236f * s, 28f * s);
         if (box.yMax > Screen.height - 4f) box.y = Screen.height - 4f - box.height;
+        string hint = Loc.T("handoff.471", "Drag the wheel or scroll to focus.");
+        var line = new GUIStyle(Secondary) { wordWrap = false, alignment = TextAnchor.MiddleCenter };
+        if (Quiet) box.xMin = box.xMax - line.CalcSize(new GUIContent(hint)).x - 20f * s; // always one full line
         Fill(box, new Color(.06f, .09f, .11f, .88f));
-        Text(new Rect(box.x + 10f * s, box.y + 5f * s, box.width - 16f * s, box.height), "Drag the wheel or scroll to focus", Secondary, Enamel);
+        Text(new Rect(box.x + 6f * s, box.y, box.width - 12f * s, box.height), hint, line, Enamel);
     }
 
     private static Texture2D dialShade;
@@ -701,8 +938,8 @@ internal static class FrostUi
         Rect housing = new(dial.x - 9f * s, dial.y - 30f * s, dial.width + 18f * s, dial.height + 60f * s);
         Panel(housing);
         var cap = new GUIStyle(Caption) { alignment = TextAnchor.MiddleCenter };
-        Text(new Rect(housing.x, housing.y + 7f * s, housing.width, 16f * s), "FAR", cap);
-        Text(new Rect(housing.x, housing.yMax - 24f * s, housing.width, 16f * s), "NEAR", cap);
+        Text(new Rect(housing.x, housing.y + 7f * s, housing.width, 16f * s), Loc.T("handoff.472", "FAR"), cap);
+        Text(new Rect(housing.x, housing.yMax - 24f * s, housing.width, 16f * s), Loc.T("handoff.473", "NEAR"), cap);
         if (dialShade == null)
             dialShade = ReviewStudyFlow.CreateMask(4, 128, (x, y) =>
                 (byte)Mathf.RoundToInt(255f * Mathf.Sqrt(Mathf.Max(0f, Mathf.Sin(Mathf.PI * (y + .5f) / 128f)))));

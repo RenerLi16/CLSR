@@ -108,13 +108,13 @@ public sealed partial class ReviewStudyFlow
     }
 
     private string TacticalPhaseName() => phase switch {
-        Phase.Practice => "PRACTICE PLANNING ACTIVE",
-        Phase.PracticeResult => "PRACTICE SEARCH COMPLETE",
-        Phase.Discuss => "TEAM PLANNING ACTIVE",
-        Phase.Reconsider => "RECONSIDERATION WINDOW ACTIVE",
-        Phase.FinalPlan => "FINAL PLAN AUTHORIZATION",
-        Phase.Result => "SEARCH OUTCOME RECEIVED",
-        _ => "MISSION STATUS UPDATED"
+        Phase.Practice => Loc.T("tactical.1517", "PRACTICE PLANNING ACTIVE"),
+        Phase.PracticeResult => Loc.T("tactical.1518", "PRACTICE SEARCH COMPLETE"),
+        Phase.Discuss => Loc.T("tactical.1519", "TEAM PLANNING ACTIVE"),
+        Phase.Reconsider => Loc.T("tactical.1520", "RECONSIDERATION WINDOW ACTIVE"),
+        Phase.FinalPlan => Loc.T("tactical.1521", "FINAL PLAN AUTHORIZATION"),
+        Phase.Result => Loc.T("tactical.1522", "SEARCH OUTCOME RECEIVED"),
+        _ => Loc.T("tactical.1523", "MISSION STATUS UPDATED")
     };
 
     private void DrawTacticalHud()
@@ -179,30 +179,30 @@ public sealed partial class ReviewStudyFlow
     private void DrawTacticalObjectives()
     {
         Rect menu = TacticalMenuButtonRect;
-        if (TacticalButton(menu, "MENU", "Mission and view controls", true, tacticalMenuOpen))
+        if (TacticalButton(menu, Loc.T("tactical.1524", "MENU"), Loc.T("tactical.1525", "Mission and view controls"), true, tacticalMenuOpen))
             tacticalMenuOpen = !tacticalMenuOpen;
 
         Rect panel = TacticalObjectivesRect;
         DrawTacticalPanel(panel, TacticalPanel);
         float s = TacticalScale, pad = 8f * s;
         TacticalTextAt(new Rect(panel.x + pad, panel.y + 3f * s, panel.width - 2 * pad, 18f * s),
-            "MISSION STATUS", tacticalHeading, TacticalGold);
+            Loc.T("tactical.1526", "MISSION STATUS"), tacticalHeading, TacticalGold);
         DrawTacticalRule(panel.x + pad, panel.y + 21f * s, panel.width - 2 * pad);
         int knownTotal = TacticalKnownSurvivorTotal();
-        DrawTacticalMetric(panel, 27f, "RESCUED", knownTotal > 0 ? $"{game.TotalRescued} / {knownTotal}" : game.TotalRescued.ToString());
+        DrawTacticalMetric(panel, 27f, Loc.T("tactical.1527", "RESCUED"), knownTotal > 0 ? $"{game.TotalRescued} / {knownTotal}" : game.TotalRescued.ToString());
         if (SharedRounds)
         {
             int cost = IsLitePlanning ? PlanCost(draft) : 0;
-            DrawTacticalMetric(panel, 47f, "BALANCE", $"{game.LogisticsRemaining}");
-            DrawTacticalMetric(panel, 67f, "PLAN COST", cost > game.LogisticsRemaining
-                ? $"{cost} (short {cost - game.LogisticsRemaining})" : $"{cost} · {draft.Count} teams");
-            DrawTacticalMetric(panel, 87f, "ROUND", $"{DisplayRound} / {game.TotalDays}");
+            DrawTacticalMetric(panel, 47f, Loc.T("tactical.1529", "BALANCE"), $"{game.LogisticsRemaining}");
+            DrawTacticalMetric(panel, 67f, Loc.T("tactical.1531", "PLAN COST"), cost > game.LogisticsRemaining
+                ? Loc.T("tactical.1532", "{0} (short {1})", cost, cost - game.LogisticsRemaining) : Loc.T("tactical.1533", "{0} · {1} teams", cost, draft.Count));
+            DrawTacticalMetric(panel, 87f, Loc.T("tactical.1534", "ROUND"), $"{DisplayRound} / {game.TotalDays}");
             return;
         }
         int available = Mathf.Max(0, game.LogisticsRemaining - draft.Sum(item => item.assignedGroups));
-        DrawTacticalMetric(panel, 47f, "AVAILABLE LP", available.ToString());
-        DrawTacticalMetric(panel, 67f, "DISPATCHES", $"{draft.Count} / {game.MaxExpeditionsPerDay}");
-        DrawTacticalMetric(panel, 87f, "OPERATION DAY", $"{game.CurrentDay} / {game.TotalDays}");
+        DrawTacticalMetric(panel, 47f, Loc.T("tactical.1536", "AVAILABLE LP"), available.ToString());
+        DrawTacticalMetric(panel, 67f, Loc.T("tactical.1537", "DISPATCHES"), $"{draft.Count} / {game.MaxExpeditionsPerDay}");
+        DrawTacticalMetric(panel, 87f, Loc.T("tactical.1539", "OPERATION DAY"), $"{game.CurrentDay} / {game.TotalDays}");
     }
 
     // The true survivor total is hidden information until the scenario ends.
@@ -239,7 +239,7 @@ public sealed partial class ReviewStudyFlow
         DrawTacticalPanel(panel, TacticalPanelStrong);
         bool timed = phase is Phase.Discuss or Phase.Reconsider;
         int seconds = LiteSecondsRemaining;
-        string value = timed ? $"{seconds / 60:00}:{seconds % 60:00}" : $"DAY {game.CurrentDay:00}";
+        string value = timed ? $"{seconds / 60:00}:{seconds % 60:00}" : Loc.T("tactical.1541", "DAY {0:00}", game.CurrentDay);
         Color timerColor = timed && seconds <= 15 ? TacticalDanger : TacticalWarning;
         TacticalTextAt(new Rect(panel.x, panel.y, panel.width, 18f * s), value, tacticalTimer, timerColor);
         TacticalTextAt(new Rect(panel.x, panel.y + 17f * s, panel.width, 12f * s), TacticalStageLabel(),
@@ -247,12 +247,12 @@ public sealed partial class ReviewStudyFlow
     }
 
     private string TacticalStageLabel() => phase switch {
-        Phase.Practice => "PRACTICE",
-        Phase.PracticeResult => "RESULT",
-        Phase.Discuss => "DISCUSS",
-        Phase.Reconsider => "RECONSIDER",
-        Phase.FinalPlan => "FINAL PLAN",
-        _ => "OUTCOME"
+        Phase.Practice => Loc.T("tactical.1542", "PRACTICE"),
+        Phase.PracticeResult => Loc.T("tactical.1543", "RESULT"),
+        Phase.Discuss => Loc.T("tactical.1544", "DISCUSS"),
+        Phase.Reconsider => Loc.T("tactical.1545", "RECONSIDER"),
+        Phase.FinalPlan => Loc.T("lite.1479", "FINAL PLAN"),
+        _ => Loc.T("tactical.1546", "OUTCOME")
     };
 
     private void DrawTacticalNotice()
@@ -279,12 +279,12 @@ public sealed partial class ReviewStudyFlow
         float s = TacticalScale, pad = 7f * s;
         DrawTacticalPanel(panel, TacticalPanelStrong);
         TacticalTextAt(new Rect(panel.x + pad, panel.y + 3f * s, panel.width - 2 * pad, 15f * s),
-            string.IsNullOrWhiteSpace(interventionLabel) ? "DECISION SUPPORT" : interventionLabel.ToUpperInvariant(),
+            string.IsNullOrWhiteSpace(interventionLabel) ? Loc.T("tactical.1547", "DECISION SUPPORT") : interventionLabel.ToUpperInvariant(),
             tacticalHeading, TacticalGold);
         DrawTacticalRule(panel.x + pad, panel.y + 19f * s, panel.width - 2 * pad);
         Rect textRect = new(panel.x + pad, panel.y + 23f * s, panel.width - 2 * pad, panel.height - 27f * s);
         GUIStyle wrapped = new(tacticalSmall) { wordWrap = true };
-        float contentHeight = wrapped.CalcHeight(new GUIContent(message), textRect.width - 18f * s);
+        float contentHeight = FrostUi.Height(message, wrapped, textRect.width - 18f * s);
         if (contentHeight <= textRect.height)
             TacticalTextAt(textRect, message, wrapped, TacticalText);
         else
@@ -304,7 +304,7 @@ public sealed partial class ReviewStudyFlow
         Rect map = new(panel.x + 5f * s, panel.y + 5f * s, panel.width - 10f * s, panel.height - 10f * s);
         if (!TryTacticalMapBounds(out Camera camera, out float minX, out float maxX, out float minY, out float maxY))
         {
-            TacticalTextAt(map, "MAP DATA UNAVAILABLE", tacticalCentered, TacticalDim);
+            TacticalTextAt(map, Loc.T("tactical.1548", "MAP DATA UNAVAILABLE"), tacticalCentered, TacticalDim);
             return;
         }
 
@@ -430,12 +430,12 @@ public sealed partial class ReviewStudyFlow
         GraphCameraFraming camera = GetMapCamera();
         float gap = 1f * TacticalScale, width = (strip.width - 4f * gap) / 3f;
         bool available = camera != null;
-        if (TacticalButton(new Rect(strip.x + gap, strip.y + gap, width, strip.height - 2 * gap), "−", "Zoom out",
+        if (TacticalButton(new Rect(strip.x + gap, strip.y + gap, width, strip.height - 2 * gap), "−", Loc.T("round.212", "Zoom out"),
             available && camera.CanZoomOut)) camera.ZoomOut();
         if (TacticalButton(new Rect(strip.x + 2 * gap + width, strip.y + gap, width, strip.height - 2 * gap),
-            "FIT", "Fit the complete map", available && !camera.IsDefaultView)) camera.ResetView();
+            Loc.T("tactical.1549", "FIT"), Loc.T("tactical.1550", "Fit the complete map"), available && !camera.IsDefaultView)) camera.ResetView();
         if (TacticalButton(new Rect(strip.x + 3 * gap + 2 * width, strip.y + gap, width, strip.height - 2 * gap),
-            "+", "Zoom in", available && camera.CanZoomIn)) camera.ZoomIn();
+            "+", Loc.T("round.210", "Zoom in"), available && camera.CanZoomIn)) camera.ZoomIn();
     }
 
     private void DrawTacticalToolbar()
@@ -444,19 +444,19 @@ public sealed partial class ReviewStudyFlow
         float cell = bar.height / 4f;
         RescueNode selected = TacticalSelectedNode();
         // Selection happens on the map; this control only closes a selection.
-        if (TacticalButton(new Rect(bar.x, bar.y, bar.width, cell), selected != null ? "CLOSE" : "SELECT",
-            selected != null ? "Clear the selected location" : "Click a location on the map to select it",
+        if (TacticalButton(new Rect(bar.x, bar.y, bar.width, cell), selected != null ? Loc.T("lite.1490", "CLOSE") : Loc.T("tactical.1551", "SELECT"),
+            selected != null ? Loc.T("tactical.1552", "Clear the selected location") : Loc.T("tactical.1553", "Click a location on the map to select it"),
             selected != null, selected != null))
             ClearTacticalSelection();
-        if (TacticalButton(new Rect(bar.x, bar.y + cell, bar.width, cell), "EDIT", "Edit the selected dispatch",
+        if (TacticalButton(new Rect(bar.x, bar.y + cell, bar.width, cell), Loc.T("tactical.1554", "EDIT"), Loc.T("tactical.1555", "Edit the selected dispatch"),
             IsLitePlanning && selected != null, liteDestination != null))
         {
             if (liteDestination == null) OpenLiteDraft(selected);
             else CloseLiteDraft();
         }
-        if (TacticalButton(new Rect(bar.x, bar.y + 2 * cell, bar.width, cell), "ROUTE", "Planned route overlay",
+        if (TacticalButton(new Rect(bar.x, bar.y + 2 * cell, bar.width, cell), Loc.T("tactical.1556", "ROUTE"), Loc.T("tactical.1557", "Planned route overlay"),
             draft.Count > 0, draft.Count > 0 && tacticalRoutesVisible)) tacticalRoutesVisible = !tacticalRoutesVisible;
-        if (TacticalButton(new Rect(bar.x, bar.y + 3 * cell, bar.width, cell), "CLEAR", "Clear today's plan",
+        if (TacticalButton(new Rect(bar.x, bar.y + 3 * cell, bar.width, cell), Loc.T("tactical.1558", "CLEAR"), Loc.T("tactical.1559", "Clear today's plan"),
             IsLitePlanning && draft.Count > 0))
         {
             draft.Clear(); liteRouteSlots.Clear(); CloseLiteDraft(); error = null;
@@ -475,8 +475,8 @@ public sealed partial class ReviewStudyFlow
         if (node == null)
         {
             TacticalTextAt(new Rect(panel.x + pad, panel.y + pad, panel.width - 2 * pad, 18f * s),
-                IsLiteResult ? "AFTER ACTION REPORT" : "SELECT A LOCATION", tacticalHeading, TacticalGold);
-            string detail = IsLiteResult ? game.LastDaySummary : "Click a map node to inspect its authorized field data.";
+                IsLiteResult ? Loc.T("dispatchUi.1560", "AFTER ACTION REPORT") : Loc.T("dispatchUi.1561", "SELECT A LOCATION"), tacticalHeading, TacticalGold);
+            string detail = IsLiteResult ? game.LastDaySummary : Loc.T("dispatchUi.1562", "Click a map node to inspect its authorized field data.");
             GUIStyle wrapped = new(tacticalSmall) { wordWrap = true };
             TacticalTextAt(new Rect(panel.x + pad, panel.y + 28f * s, panel.width - 2 * pad,
                 panel.height - 34f * s), detail, wrapped, TacticalMuted);
@@ -494,12 +494,12 @@ public sealed partial class ReviewStudyFlow
         TacticalTextAt(new Rect(identity.x, identity.y, identity.width, 18f * s), node.nodeId.ToUpperInvariant(),
             tacticalHeading, TacticalGoldBright);
         TacticalTextAt(new Rect(identity.x, identity.y + 18f * s, identity.width, 15f * s),
-            "SEARCH LOCATION", tacticalTiny, TacticalMuted);
+            Loc.T("dispatchUi.1563", "SEARCH LOCATION"), tacticalTiny, TacticalMuted);
         PublicNode known = scenario.GetPublicNode(node.nodeId);
         NodeDiscovery discovery = known?.Discovery ?? NodeDiscovery.Unexplored;
         bool rescuedHere = known != null && known.SurvivorsRescuedHere;
-        string status = rescuedHere ? "RESCUE COMPLETE" : discovery == NodeDiscovery.Reached ? "ACCESS SECURED" :
-            discovery == NodeDiscovery.Blocked ? "ROUTE BLOCKED" : "UNEXPLORED";
+        string status = rescuedHere ? Loc.T("dispatchUi.1564", "RESCUE COMPLETE") : discovery == NodeDiscovery.Reached ? Loc.T("dispatchUi.1565", "ACCESS SECURED") :
+            discovery == NodeDiscovery.Blocked ? Loc.T("dispatchUi.1566", "ROUTE BLOCKED") : Loc.T("dispatchUi.1567", "UNEXPLORED");
         Color statusColor = rescuedHere || discovery == NodeDiscovery.Reached ? TacticalSuccess :
             discovery == NodeDiscovery.Blocked ? TacticalWarning : TacticalText;
         TacticalTextAt(new Rect(identity.x, identity.y + 39f * s, identity.width, 17f * s), status,
@@ -513,28 +513,28 @@ public sealed partial class ReviewStudyFlow
                 identity.height - 57f * s), note, wrapped, TacticalMuted);
         }
 
-        TacticalTextAt(new Rect(stats.x, stats.y, stats.width, 16f * s), "FIELD INTELLIGENCE", tacticalHeading, TacticalMuted);
-        DrawTacticalInspectorMetric(stats, 20f, SharedRounds ? "SITE COST" : scenario.Spec.CumulativeCosts ? "Crossing cost" : "MINIMUM LP",
+        TacticalTextAt(new Rect(stats.x, stats.y, stats.width, 16f * s), Loc.T("dispatchUi.1568", "FIELD INTELLIGENCE"), tacticalHeading, TacticalMuted);
+        DrawTacticalInspectorMetric(stats, 20f, SharedRounds ? Loc.T("dispatchUi.1569", "SITE COST") : scenario.Spec.CumulativeCosts ? Loc.T("lite.1495", "Crossing cost") : Loc.T("dispatchUi.1570", "MINIMUM LP"),
             Known(SharedRounds ? known?.SiteCost : known?.KnownDifficulty));
-        DrawTacticalInspectorMetric(stats, 39f, "SURVIVORS HERE", Known(known?.KnownRemainingHere));
+        DrawTacticalInspectorMetric(stats, 39f, Loc.T("dispatchUi.1571", "SURVIVORS HERE"), Known(known?.KnownRemainingHere));
         bool frontier = known != null && !known.KnownRemainingBeyond.HasValue && known.KnownBranchRemaining.HasValue;
-        DrawTacticalInspectorMetric(stats, 58f, frontier ? "BRANCH TOTAL" : "SURVIVORS BEYOND",
+        DrawTacticalInspectorMetric(stats, 58f, frontier ? Loc.T("dispatchUi.1572", "BRANCH TOTAL") : Loc.T("dispatchUi.1573", "SURVIVORS BEYOND"),
             Known(known?.KnownRemainingBeyond ?? known?.KnownBranchRemaining));
 
         ExpeditionAssignment assignment = draft.Find(item => item.targetNodeId == node.nodeId);
-        TacticalTextAt(new Rect(ops.x, ops.y, ops.width, 16f * s), "OPERATIONS", tacticalHeading, TacticalMuted);
+        TacticalTextAt(new Rect(ops.x, ops.y, ops.width, 16f * s), Loc.T("dispatchUi.1574", "OPERATIONS"), tacticalHeading, TacticalMuted);
         if (SharedRounds)
         {
             PublicView view = scenario.View();
-            DrawTacticalInspectorMetric(ops, 20f, "ROUTE ALONE", view.StandalonePrice(node.nodeId).ToString());
-            DrawTacticalInspectorMetric(ops, 39f, assignment != null ? "SAVED IF REMOVED" : "ADD TO PLAN",
+            DrawTacticalInspectorMetric(ops, 20f, Loc.T("dispatchUi.1575", "ROUTE ALONE"), view.StandalonePrice(node.nodeId).ToString());
+            DrawTacticalInspectorMetric(ops, 39f, assignment != null ? Loc.T("dispatchUi.1576", "SAVED IF REMOVED") : Loc.T("dispatchUi.1577", "ADD TO PLAN"),
                 (assignment != null ? RemovalSaving(view, node.nodeId) : view.MarginalPrice(DraftTargets, node.nodeId)).ToString());
-            DrawTacticalInspectorMetric(ops, 58f, "ROUTE DEPTH", node.depth.ToString());
+            DrawTacticalInspectorMetric(ops, 58f, Loc.T("dispatchUi.1578", "ROUTE DEPTH"), node.depth.ToString());
             return;
         }
-        DrawTacticalInspectorMetric(ops, 20f, "PLANNED LP", (assignment?.assignedGroups ?? 0).ToString());
-        DrawTacticalInspectorMetric(ops, 39f, "EDITING LP", liteDestination != null ? liteDraftPoints.ToString() : "—");
-        DrawTacticalInspectorMetric(ops, 58f, "ROUTE DEPTH", node.depth.ToString());
+        DrawTacticalInspectorMetric(ops, 20f, Loc.T("dispatchUi.1579", "PLANNED LP"), (assignment?.assignedGroups ?? 0).ToString());
+        DrawTacticalInspectorMetric(ops, 39f, Loc.T("dispatchUi.1580", "EDITING LP"), liteDestination != null ? liteDraftPoints.ToString() : "—");
+        DrawTacticalInspectorMetric(ops, 58f, Loc.T("dispatchUi.1578", "ROUTE DEPTH"), node.depth.ToString());
     }
 
     private static string Known(int? value) => value.HasValue ? value.Value.ToString() : "?";
@@ -561,16 +561,16 @@ public sealed partial class ReviewStudyFlow
 
         if (IsLiteResult)
         {
-            TacticalTextAt(line1, "DISPATCH RESOLVED", tacticalHeading, TacticalGold);
-            TacticalTextAt(line2, "Review the outcome, then continue.", wrapped, TacticalMuted);
+            TacticalTextAt(line1, Loc.T("dispatchUi.1581", "DISPATCH RESOLVED"), tacticalHeading, TacticalGold);
+            TacticalTextAt(line2, Loc.T("dispatchUi.1582", "Review the outcome, then continue."), wrapped, TacticalMuted);
             return;
         }
 
         bool shared = SharedRounds;
         int budget = shared ? game.LogisticsRemaining : Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining);
         int used = shared ? PlanCost(draft) : draft.Sum(leg => leg.assignedGroups);
-        TacticalTextAt(line1, shared ? $"PLAN  {used}/{budget} PTS · {draft.Count} TEAMS" + (used > budget ? $" · SHORT {used - budget}" : "")
-                : $"PLAN  {used}/{budget} LP · {draft.Count}/{game.MaxExpeditionsPerDay} TEAMS",
+        TacticalTextAt(line1, shared ? Loc.T("dispatchUi.1583", "PLAN  {0}/{1} PTS · {2} TEAMS", used, budget, draft.Count) + (used > budget ? Loc.T("dispatchUi.1584", " · SHORT {0}", used - budget) : "")
+                : Loc.T("dispatchUi.1585", "PLAN  {0}/{1} LP · {2}/{3} TEAMS", used, budget, draft.Count, game.MaxExpeditionsPerDay),
             tacticalHeading, used > budget ? TacticalDanger : TacticalGold);
         string detail;
         Color color = TacticalMuted;
@@ -584,21 +584,23 @@ public sealed partial class ReviewStudyFlow
             string id = liteDestination.nodeId;
             PublicView view = scenario.View();
             detail = draft.Any(leg => leg.targetNodeId == id)
-                ? $"{id} is in the plan; removing it saves {RemovalSaving(view, id)}. Press DEL to remove."
-                : $"{id}: {AddLabel(view.MarginalPrice(DraftTargets, id))} ({view.StandalonePrice(id)} alone). Press OK to add.";
+                ? Loc.T("dispatchUi.1586", "{0} is in the plan; removing it saves {1}. Press DEL to remove.", Shown(id), RemovalSaving(view, id))
+                : Loc.T("dispatchUi.1587", "{0}: add for {1} ({2} alone). Press OK to add.", Shown(id), Pts(view.MarginalPrice(DraftTargets, id)), view.StandalonePrice(id));
         }
         else if (liteDestination != null)
         {
             ExpeditionAssignment editing = draft.Find(leg => leg.targetNodeId == liteDestination.nodeId);
             int max = LiteDraftMax(editing);
             detail = max == 0
-                ? (draft.Count >= game.MaxExpeditionsPerDay ? "Team limit reached for today." : "No LP left today.")
-                : $"{liteDestination.nodeId}: {liteDraftPoints} LP (up to {max}). Press OK to {(editing == null ? "add" : "save")}.";
+                ? (draft.Count >= game.MaxExpeditionsPerDay ? Loc.T("dispatchUi.1588", "Team limit reached for today.") : Loc.T("dispatchUi.1589", "No LP left today."))
+                : editing == null
+                    ? Loc.T("old.tactical.add", "{site}: {points} LP (up to {max}). Press OK to add.", Shown(liteDestination.nodeId), liteDraftPoints, max)
+                    : Loc.T("old.tactical.save", "{site}: {points} LP (up to {max}). Press OK to save.", Shown(liteDestination.nodeId), liteDraftPoints, max);
         }
         else if (draft.Count == 0)
             detail = phase == Phase.FinalPlan && provisional != null
-                ? "Provisional: " + Describe(provisional)
-                : "No teams planned. Click a location to plan a dispatch.";
+                ? Loc.T("tactical.provisional", "Provisional: {0}", Describe(provisional))
+                : Loc.T("dispatchUi.1592", "No teams planned. Click a location to plan a dispatch.");
         else
             detail = Describe(draft);
         TacticalTextAt(line2, detail, wrapped, color);
@@ -620,35 +622,35 @@ public sealed partial class ReviewStudyFlow
         if (shared)
         {
             // Destinations only: OK adds the selected site to the plan; there are no per-team points.
-            if (TacticalButton(Cell(0), "OK", "Add this destination to the plan", IsLitePlanning && liteDestination != null &&
+            if (TacticalButton(Cell(0), Loc.T("dispatchUi.1593", "OK"), Loc.T("dispatchUi.1594", "Add this destination to the plan"), IsLitePlanning && liteDestination != null &&
                 assignment == null)) { ToggleDestination(liteDestination.nodeId); CloseLiteDraft(); }
-            TacticalButton(Cell(1), "+", "No per-team points in this game", false);
-            TacticalButton(Cell(2), "−", "No per-team points in this game", false);
+            TacticalButton(Cell(1), "+", Loc.T("dispatchUi.1595", "No per-team points in this game"), false);
+            TacticalButton(Cell(2), "−", Loc.T("dispatchUi.1595", "No per-team points in this game"), false);
         }
         else
         {
-            if (TacticalButton(Cell(0), "OK", "Add or save this dispatch", IsLitePlanning && liteDestination != null &&
+            if (TacticalButton(Cell(0), Loc.T("dispatchUi.1593", "OK"), Loc.T("dispatchUi.1596", "Add or save this dispatch"), IsLitePlanning && liteDestination != null &&
                 max > 0 && liteDraftPoints >= 1 && liteDraftPoints <= max)) SaveLiteDraft(liteDestination.nodeId, assignment, max);
-            if (TacticalButton(Cell(1), "+", "Add one logistics point", IsLitePlanning && liteDestination != null && liteDraftPoints < max))
+            if (TacticalButton(Cell(1), "+", Loc.T("dispatchUi.1597", "Add one logistics point"), IsLitePlanning && liteDestination != null && liteDraftPoints < max))
                 liteDraftPoints++;
-            if (TacticalButton(Cell(2), "−", "Remove one logistics point", IsLitePlanning && liteDestination != null && liteDraftPoints > 1))
+            if (TacticalButton(Cell(2), "−", Loc.T("dispatchUi.1598", "Remove one logistics point"), IsLitePlanning && liteDestination != null && liteDraftPoints > 1))
                 liteDraftPoints--;
         }
-        if (TacticalButton(Cell(3), "CTR", "Center camera on selection", selected != null && Camera.main != null))
+        if (TacticalButton(Cell(3), Loc.T("dispatchUi.1599", "CTR"), Loc.T("dispatchUi.1600", "Center camera on selection"), selected != null && Camera.main != null))
             GetMapCamera()?.CenterOnWorldPoint(selected.transform.position);
-        if (TacticalButton(Cell(4), "FIT", "Fit the complete map", GetMapCamera() is GraphCameraFraming framing && !framing.IsDefaultView))
+        if (TacticalButton(Cell(4), Loc.T("tactical.1549", "FIT"), Loc.T("tactical.1550", "Fit the complete map"), GetMapCamera() is GraphCameraFraming framing && !framing.IsDefaultView))
             GetMapCamera()?.ResetView();
-        if (TacticalButton(Cell(5), "X", "Clear selection", selected != null)) ClearTacticalSelection();
-        if (TacticalButton(Cell(6), "DEL", "Remove selected dispatch", IsLitePlanning && assignment != null))
+        if (TacticalButton(Cell(5), "X", Loc.T("dispatchUi.1601", "Clear selection"), selected != null)) ClearTacticalSelection();
+        if (TacticalButton(Cell(6), Loc.T("dispatchUi.1602", "DEL"), Loc.T("dispatchUi.1603", "Remove selected dispatch"), IsLitePlanning && assignment != null))
         {
             draft.Remove(assignment); liteRouteSlots.Remove(assignment.targetNodeId); CloseLiteDraft();
         }
-        if (TacticalButton(Cell(7), "CLR", "Clear all dispatches", IsLitePlanning && draft.Count > 0))
+        if (TacticalButton(Cell(7), Loc.T("dispatchUi.1604", "CLR"), Loc.T("dispatchUi.1605", "Clear all dispatches"), IsLitePlanning && draft.Count > 0))
         {
             draft.Clear(); liteRouteSlots.Clear(); CloseLiteDraft(); error = null;
         }
-        string advance = IsLiteResult ? "NEXT" : "GO";
-        if (TacticalButton(Cell(8), advance, IsLiteResult ? "Continue" : "Authorize the current plan", ready, false, true))
+        string advance = IsLiteResult ? Loc.T("dispatchUi.1606", "NEXT") : Loc.T("dispatchUi.1607", "GO");
+        if (TacticalButton(Cell(8), advance, IsLiteResult ? Loc.T("round.216", "Continue") : Loc.T("dispatchUi.1608", "Authorize the current plan"), ready, false, true))
             AdvanceLiteBoard();
     }
 
@@ -660,9 +662,9 @@ public sealed partial class ReviewStudyFlow
         DrawTacticalPanel(panel, TacticalPanelStrong);
         float pad = 5f * s, row = 31f * s;
         if (TacticalButton(new Rect(panel.x + pad, panel.y + pad, panel.width - 2 * pad, row),
-            "RESUME", "Close menu")) tacticalMenuOpen = false;
+            Loc.T("dispatchUi.1609", "RESUME"), Loc.T("dispatchUi.1610", "Close menu"))) tacticalMenuOpen = false;
         if (TacticalButton(new Rect(panel.x + pad, panel.y + pad + row + 3f * s, panel.width - 2 * pad, row),
-            "RESET CAMERA", "Restore full-map view", GetMapCamera() != null)) GetMapCamera()?.ResetView();
+            Loc.T("dispatchUi.1611", "RESET CAMERA"), Loc.T("dispatchUi.1612", "Restore full-map view"), GetMapCamera() != null)) GetMapCamera()?.ResetView();
     }
 
     private void ClearTacticalSelection()
@@ -740,7 +742,7 @@ public sealed partial class ReviewStudyFlow
         if (Event.current.type != EventType.Repaint || rect.width <= 0 || rect.height <= 0) return;
         Color previous = style.normal.textColor;
         style.normal.textColor = color;
-        style.Draw(rect, new GUIContent(value ?? string.Empty), false, false, false, false);
+        style.Draw(rect, new GUIContent(FrostUi.Wrapped(value ?? string.Empty, style, rect.width)), false, false, false, false);
         style.normal.textColor = previous;
     }
 }

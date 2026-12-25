@@ -55,6 +55,9 @@ SITE_FIELDS = ("id", "parent", "known_difficulty", "initial_branch_report",
                "known_remaining_beyond", "available_cache_reward")
 SHARED_SITE_FIELDS = SITE_FIELDS + ("reached", "route_quote", "branch_estimate",
                                     "remaining_destinations", "average_remaining_quote")
+# Four-round rules: released telescope progress per branch (counts only) and each site's own outcome.
+TELESCOPE_SITE_FIELDS = SHARED_SITE_FIELDS + ("rescued_here", "branch_verified", "branch_remaining",
+                                              "sites_observed", "observations_needed")
 
 
 def path_from_camp(target, parents):
@@ -99,9 +102,12 @@ def validate_destinations(plan, parents, costs, reached, budget):
 
 
 def validate_shared_request(context):
+    telescope = "carry_limit" in context
     fields(context, "shared_path_costs", "day", "total_days", "points_available", "upcoming_grants",
            "sites", "released_route_reports", "provisional_plan", "provisional_plan_cost",
-           "initial_judgments")
+           "initial_judgments", *(("carry_limit",) if telescope else ()))
+    if telescope:
+        integer(context["carry_limit"], 0, 100)
     require(context["shared_path_costs"] is True)
     integer(context["total_days"], 1, 14)
     integer(context["day"], 1, context["total_days"])
@@ -115,7 +121,7 @@ def validate_shared_request(context):
     require(type(sites) is list and 1 <= len(sites) <= 64)
     parents, costs, reached, quotes, roots = {}, {}, set(), {}, {}
     for site in sites:
-        fields(site, *SHARED_SITE_FIELDS)
+        fields(site, *(TELESCOPE_SITE_FIELDS if telescope else SHARED_SITE_FIELDS))
         node, parent = site["id"], site["parent"]
         site_id(node)
         site_id(parent)
@@ -143,6 +149,28 @@ def validate_shared_request(context):
         if parent != "Camp":
             require(site["initial_branch_report"] is None and site["branch_estimate"] is None
                     and site["remaining_destinations"] is None and average is None)
+        if telescope:
+            # A reached site reveals only its own outcome; nothing beyond it or about a sub-branch.
+            require(site["known_remaining_beyond"] is None and site["known_branch_remaining"] is None)
+            if site["rescued_here"] is not None:
+                integer(site["rescued_here"], 0, 100)
+                require(site["reached"])
+            else:
+                require(not site["reached"])
+            names = ("branch_verified", "branch_remaining", "sites_observed", "observations_needed")
+            if parent == "Camp":
+                require(type(site["branch_verified"]) is bool)
+                integer(site["sites_observed"], 0, 100)
+                integer(site["observations_needed"], 1, 100)
+                if site["branch_estimate"] is None:
+                    # No public number: only before confirmation, and then nowhere else either.
+                    require(not site["branch_verified"] and site["branch_remaining"] is None
+                            and site["initial_branch_report"] is None)
+                else:
+                    integer(site["branch_remaining"], 0, 100)
+                    require(site["branch_remaining"] <= site["branch_estimate"])
+            else:
+                require(all(site[name] is None for name in names))
         roots[node] = parent == "Camp"
     for target in parents:
         seen = set()
@@ -310,10 +338,14 @@ def build_mock_response(request):
         provider = "mock"
         plan = context["provisional_plan"]
         cost = context["provisional_plan_cost"]
+        carry = context.get("carry_limit")
         if plan:
             targets = ", ".join(leg["target"] for leg in plan)
             message = (f"Test recommendation: send teams to {targets} for {cost} "
                        f"{'point' if cost == 1 else 'points'}. Reached trail is free; each new site is paid once.")
+        elif carry is not None:
+            message = (f"Test recommendation: send no teams this round. At most {carry} unspent "
+                       f"{'point carries' if carry == 1 else 'points carry'} into the next round; the rest expire.")
         else:
             message = "Test recommendation: send no teams this round and keep the balance for later rounds."
     elif condition == DIRECT:

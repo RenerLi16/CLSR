@@ -1,0 +1,22 @@
+{
+  "version": "rescue-support-v3",
+  "game": "0123456789abcdef0123456789abcdef",
+  "request_id": "11111111111111111111111111111111",
+  "lock_id": "22222222222222222222222222222222",
+  "round": 2,
+  "condition": "direct_recommendation",
+  "provider": "openai",
+  "model": "gpt-5.4-mini-2026-03-17",
+  "prompt_version": "cedar-v3.rules-1.roles-1.schema-1.cedar-catalog-1",
+  "catalog_version": "cedar-catalog-1",
+  "question_id": null,
+  "phrasing_id": null,
+  "plan_id": "p5",
+  "reason_id": "completes_confirmed_branch",
+  "limit_id": "nothing_carried",
+  "targets": ["B3"],
+  "cost": 2,
+  "matches_provisional": false,
+  "message": "I recommend B3 for 2 LP. It reaches every unreached site in Stone Creek, where 4 confirmed people remain. It leaves no points to carry into the next round.",
+  "usage": {"reported": true, "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
+}

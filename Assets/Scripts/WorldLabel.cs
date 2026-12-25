@@ -24,7 +24,8 @@ public class WorldLabel : MonoBehaviour
     public string Content
     {
         get { return text.text; }
-        set { text.text = value; }
+        // Unity breaks lines at spaces first. In a language without spaces, one inside "C3 …" would end the line early.
+        set { text.text = CLSR.Simulation.Loc.Current.Unspaced && value != null ? value.Replace(' ', '\u00A0') : value; }
     }
 
     public static WorldLabel Create(

@@ -32,30 +32,40 @@ def check_snapshots(log):
 
     for context in snapshots.values():
         assert context["shared_path_costs"] is True and "daily_cap" not in context
+        assert context["carry_limit"] == 2 and context["total_days"] == 4
         assert all(site["available_cache_reward"] is None for site in context["sites"])
-    assert day1["day"] == 1 and day1["total_days"] == 6 and day1["points_available"] == 4
-    assert day1["upcoming_grants"] == [2, 2, 2, 2, 2] and day1["released_route_reports"] == []
-    assert day1["provisional_plan"] == [{"target": "W4"}] and day1["provisional_plan_cost"] == 4
-    assert site(day1, "R1")["branch_estimate"] == 6 and site(day1, "C1")["branch_estimate"] == 1
-    assert site(day1, "W3")["route_quote"] == 3 and site(day1, "W4")["route_quote"] == 4
-    assert site(day1, "W1")["average_remaining_quote"] == 3.5 and site(day1, "W1")["remaining_destinations"] == 2
-    assert "N3" not in (site(day1, "N1")["initial_branch_note"] or "")
-    assert site(day1, "C3")["known_remaining_here"] is None
+        assert all(site["known_remaining_beyond"] is None and site["known_branch_remaining"] is None
+                   for site in context["sites"])
+        assert site(context, "C3")["known_remaining_here"] is None and site(context, "C3")["rescued_here"] is None
+        assert context["released_route_reports"] == []
+    assert day1["day"] == 1 and day1["points_available"] == 2 and day1["upcoming_grants"] == [2, 4, 6]
+    assert day1["provisional_plan"] == [{"target": "W1"}, {"target": "C1"}] and day1["provisional_plan_cost"] == 2
+    assert site(day1, "W1")["branch_estimate"] == 8 and site(day1, "C1")["branch_estimate"] == 2
+    assert site(day1, "W1")["sites_observed"] == 1 and site(day1, "W1")["observations_needed"] == 3
+    assert site(day1, "C1")["sites_observed"] == 1 and site(day1, "C1")["observations_needed"] == 2
+    assert site(day1, "R1")["sites_observed"] == 0 and site(day1, "R1")["observations_needed"] == 3
+    assert not any(site(day1, root)["branch_verified"] for root in ("N1", "W1", "R1", "C1"))
+    assert site(day1, "W3")["route_quote"] == 4 and site(day1, "W4")["route_quote"] == 4
+    assert site(day1, "W1")["average_remaining_quote"] == 4.0 and site(day1, "N1")["average_remaining_quote"] == 3.5
+    assert site(day1, "W2")["sites_observed"] is None and site(day1, "W2")["branch_verified"] is None
     assert day1["initial_judgments"][2] == {"branch": None, "reason": None, "plan": []}
-    assert pending["points_available"] == 6 and pending["released_route_reports"] == []
-    assert site(pending, "R1")["branch_estimate"] == 6
-    assert day2["day"] == 2 and day2["points_available"] == 6 and len(day2["released_route_reports"]) == 1
-    assert "River Road: 6 → 4" in day2["released_route_reports"][0]
-    assert "Cliff" not in day2["released_route_reports"][0]
-    assert site(day2, "R1")["branch_estimate"] == 4 and site(day2, "C1")["branch_estimate"] == 1
-    assert day2["provisional_plan_cost"] == 6  # standalone 3 + 4 + 1 = 8
-    assert day4["day"] == 4 and day4["points_available"] == 4 and len(day4["released_route_reports"]) == 2
-    assert "Cliff Pass: 1 → 7" in day4["released_route_reports"][1]
-    assert site(day4, "C1")["branch_estimate"] == 7
-    assert site(day4, "W4")["reached"] and site(day4, "W4")["route_quote"] == 0
-    assert site(day4, "W1")["remaining_destinations"] == 0 and site(day4, "W1")["average_remaining_quote"] is None
-    assert reset["points_available"] == 4 and reset["released_route_reports"] == []
-    assert site(reset, "C1")["branch_estimate"] == 1 and not site(reset, "W4")["reached"]
+    assert pending["day"] == 2 and pending["points_available"] == 2 and pending["upcoming_grants"] == [4, 6]
+    assert site(pending, "W1")["reached"] and site(pending, "W1")["rescued_here"] == 1
+    assert site(pending, "C1")["rescued_here"] == 0 and site(pending, "W1")["branch_remaining"] == 7
+    assert site(pending, "C1")["branch_estimate"] == 2 and not site(pending, "C1")["branch_verified"]
+    assert day2["day"] == 2 and day2["provisional_plan_cost"] == 2
+    assert site(day2, "C1")["branch_verified"] and site(day2, "C1")["branch_estimate"] == 5
+    assert site(day2, "C1")["branch_remaining"] == 5 and site(day2, "C1")["initial_branch_report"] == 2
+    assert site(day2, "W1")["branch_verified"] and site(day2, "W1")["branch_estimate"] == 5
+    assert site(day2, "W1")["branch_remaining"] == 4 and site(day2, "W1")["initial_branch_report"] == 8
+    assert not site(day2, "N1")["branch_verified"] and site(day2, "N1")["branch_estimate"] == 5
+    assert day4["day"] == 4 and day4["points_available"] == 8 and day4["upcoming_grants"] == []
+    assert site(day4, "W2")["reached"] and site(day4, "W2")["route_quote"] == 0
+    assert site(day4, "W1")["remaining_destinations"] == 2 and site(day4, "W1")["average_remaining_quote"] == 2.0
+    assert reset["day"] == 1 and reset["points_available"] == 2
+    assert all(not site(reset, root)["branch_verified"] and site(reset, root)["sites_observed"] == 0
+               for root in ("N1", "W1", "R1", "C1"))
+    assert site(reset, "C1")["branch_estimate"] == 2 and not site(reset, "W1")["reached"]
 
 
 def main():

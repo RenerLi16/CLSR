@@ -1,0 +1,102 @@
+{
+ "locale": "zh-Hans",
+ "note": "Text shown to players in Simplified Chinese, one template for each approved English text in catalog_v1.json and catalog_v2.json. Copy from Prompts/Cedar_14_English_and_Chinese.md. Filled from the same checked values as the English; never sent to the model.",
+ "question_mark": "？",
+ "next_round": "下回合",
+ "comma": "、",
+ "joint": "",
+ "branches": {
+  "Alpine Ridge": "A 高山岭",
+  "Birch Woods": "B 白桦林",
+  "Creek Road": "C 溪畔小径",
+  "Drift Pass": "D 风雪垭口",
+  "North Ridge": "北山岭",
+  "West Woods": "西部林地",
+  "River Road": "河畔路",
+  "Cliff Pass": "峭壁山口"
+ },
+ "direct": {
+  "open": "我建议花费 {cost} {unit}，派救援队前往 {targets}。",
+  "none": "我建议本回合不派出救援队。"
+ },
+ "arg": {
+  "opens": "另外 {count} 个地点",
+  "all": "所有尚未到达的地点",
+  "part": "尚未到达的 {unreached} 个地点中的 {covered} 个",
+  "people.one": "已确认还有 1 人等待救援",
+  "people.many": "已确认还有 {n} 人等待救援",
+  "estimate.one": "预计还有 1 人等待救援",
+  "estimate.many": "预计还有 {n} 人等待救援",
+  "left.one": "1 个地点",
+  "left.many": "{n} 个地点",
+  "pair": "{a} 和 {b}",
+  "list": "{first}、{middle} 和 {last}"
+ },
+ "catalogs": {
+  "cedar-catalog-1": {
+   "questions": {
+    "estimate_weight.a": "在判断沿途可能发现什么时，你们有多看重这条支线的预计人数？",
+    "rescue_vs_observation.a": "你们如何权衡本回合可能救到的人数和按这个方案下回合能观察到的地点？",
+    "rescue_vs_observation.b": "选择 {plan_sites} 时，你们如何权衡本回合可能救到的人数和下回合能观察到的地点？",
+    "total_vs_location.a": "你们的判断中，哪些依据是已确认的总人数，哪些取决于你们对受困者位置的推测？",
+    "empty_plan_assumption.a": "你们决定本回合不派出救援队，最主要是基于什么假设？",
+    "evidence_change.a": "什么证据最有可能改变你们对当前方案的看法？"
+   },
+   "reasons": {
+    "observation_access": "这样一来，下回合就能用望远镜观察 {sites}。",
+    "completes_confirmed_branch": "这样能搜遍{branch}上所有尚未到达的地点，这条支线{people}。",
+    "confirmed_people": "这样能搜索{branch}上{searched}，这条支线{people}。",
+    "estimated_people": "这样能搜索{branch}上{searched}，这条支线{people}。",
+    "shared_trail": "这些路线有共用路段，比分别付费节省 {saving} LP。",
+    "uses_expiring_points": "这样能用掉原本会在下回合开始前失效的点数。",
+    "last_round_points": "这是最后一个回合，剩下的点数之后就用不上了。",
+    "keeps_points": "这样能将 {carried} LP 结转到下一回合。",
+    "no_affordable_site": "现有点数不足以到达任何新地点。",
+    "no_certain_rescue": "在现有点数允许的范围内，没有任何方案能保证救到人。",
+    "keeps_current_plan": "这与团队当前的方案一致。"
+   },
+   "limits": {
+    "uncertain_rescues": "本回合能否救到人仍不确定。",
+    "estimate_may_be_wrong": "{branch}的总人数仍是估计值，可能有误。",
+    "no_one_left_in_branch": "已确认的人数表明，{branch}已没有人等待救援。",
+    "no_new_range": "这个方案不会让更多地点在下回合进入望远镜的观察范围。",
+    "points_expire": "这样会有 {expired} LP 在下回合开始前失效。",
+    "nothing_carried": "这样就没有点数可以结转到下一回合了。",
+    "sites_left": "执行后仍有 {left}尚未到达。",
+    "no_rescue_now": "本回合将不会救出任何人。"
+   }
+  },
+  "cedar-catalog-2": {
+   "questions": {
+    "rescue_vs_observation.a": "你们如何权衡本回合可能救到的人数和按这个方案下回合能观察到的地点？",
+    "rescue_vs_observation.b": "选择 {plan_sites} 时，你们如何权衡本回合可能救到的人数和下回合能观察到的地点？",
+    "total_vs_location.a": "你们的判断中，哪些依据是已确认的总人数，哪些取决于你们对受困者位置的推测？",
+    "empty_plan_assumption.a": "你们决定本回合不派出救援队，最主要是基于什么假设？",
+    "evidence_change.a": "什么证据最有可能改变你们对当前方案的看法？"
+   },
+   "reasons": {
+    "observation_access": "这样一来，下回合就能用望远镜观察 {sites}。",
+    "completes_confirmed_branch": "这样能搜遍{branch}上所有尚未到达的地点，这条支线{people}。",
+    "confirmed_people": "这样能搜索{branch}上{searched}，这条支线{people}。",
+    "searches_unknown_branch": "这样能搜索{branch}上{searched}，这条支线的受困人数仍然未知。",
+    "shared_trail": "这些路线有共用路段，比分别付费节省 {saving} EP。",
+    "uses_expiring_points": "这样能用掉原本会在下回合开始前失效的点数。",
+    "last_round_points": "这是最后一个回合，剩下的点数之后就用不上了。",
+    "keeps_points": "这样能将 {carried} EP 结转到下一回合。",
+    "no_affordable_site": "现有点数不足以到达任何新地点。",
+    "no_certain_rescue": "在现有点数允许的范围内，没有任何方案能保证救到人。",
+    "keeps_current_plan": "这与团队当前的方案一致。"
+   },
+   "limits": {
+    "uncertain_rescues": "本回合能否救到人仍不确定。",
+    "total_unknown": "{branch}的总人数尚未确认，前往那里可能找不到人。",
+    "no_one_left_in_branch": "已确认的人数表明，{branch}已没有人等待救援。",
+    "no_new_range": "这个方案不会让更多地点在下回合进入望远镜的观察范围。",
+    "points_expire": "这样会有 {expired} EP 在下回合开始前失效。",
+    "nothing_carried": "这样就没有点数可以结转到下一回合了。",
+    "sites_left": "执行后仍有 {left}尚未到达。",
+    "no_rescue_now": "本回合将不会救出任何人。"
+   }
+  }
+ }
+}

@@ -33,7 +33,7 @@ internal struct Knob { public Vector2 P; public float H, R; public Knob(float x,
 /// The Cedar Valley landscape in world meters (1 unit = 1 m). Everything visual is derived
 /// from these fields, so terrain, river, trails, bridges and props always agree.
 /// </summary>
-internal sealed class CedarModel
+internal sealed partial class CedarModel
 {
     public const float X0 = -228f, X1 = 228f, Z0 = -150f, Z1 = 330f, Step = 1.5f;
     public readonly int NX = Mathf.RoundToInt((X1 - X0) / Step) + 1;
@@ -102,6 +102,7 @@ internal sealed class CedarModel
         if (protectedSites != null) ProtectedSites.AddRange(protectedSites);
         foreach (var kv in nodes) Nodes[kv.Key] = kv.Value;
         Camp = Nodes["Camp"];
+        if (links != null) { BuildPractice(); return; }
         BuildRiver();
         RidgeMain = Polyline.Smooth(RidgeMainCtrl, 1f);
         RidgeSpur = Polyline.Smooth(RidgeSpurCtrl, 1f);
@@ -124,7 +125,7 @@ internal sealed class CedarModel
 
     private void BuildRiver()
     {
-        var r = new RiverModel { Line = Polyline.Smooth(RiverCtrl, 1f) };
+        var r = new RiverModel { Line = Polyline.Smooth(Shifted(RiverCtrl, riverShift), 1f) };
         int n = r.Line.Count;
         r.HalfW = new float[n]; r.Level = new float[n]; r.Curv = new float[n];
         int sLower = r.Line.NearestIndex(CrossingLowerTarget), sUpper = r.Line.NearestIndex(CrossingUpperTarget);
@@ -492,6 +493,11 @@ internal sealed class CedarModel
         AddTrail("C1", "C2", new List<Vector2> { N("C1"), new Vector2(77, 6), new Vector2(86, 10), new Vector2(92, 18), new Vector2(88, 27), new Vector2(96, 34), new Vector2(106, 40), new Vector2(114, 46), N("C2") });
         AddTrail("C2", "C3", new List<Vector2> { N("C2"), new Vector2(130, 64), new Vector2(126, 78), new Vector2(134, 92), new Vector2(142, 104), new Vector2(138, 118), new Vector2(146, 132), N("C3") });
 
+        GradeTrails();
+    }
+
+    private void GradeTrails()
+    {
         // Heights: follow the natural ground smoothly, then lay the deck and its approaches.
         foreach (TrailModel t in Trails)
         {

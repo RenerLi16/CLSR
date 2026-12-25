@@ -563,7 +563,7 @@ public class GraphCameraFraming : MonoBehaviour
         bottom = margin;
         top = 1f - margin;
 
-        if (ReviewStudyFlow.TryGetLiteMapRect(out Rect board))
+        if (ReviewStudyFlow.TryGetBoardRect(out Rect board))
         {
             left = board.xMin / Screen.width + margin * .5f;
             right = board.xMax / Screen.width - margin * .5f;

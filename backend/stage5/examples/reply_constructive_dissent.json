@@ -1,0 +1,22 @@
+{
+  "version": "rescue-support-v3",
+  "game": "0123456789abcdef0123456789abcdef",
+  "request_id": "11111111111111111111111111111111",
+  "lock_id": "22222222222222222222222222222222",
+  "round": 2,
+  "condition": "constructive_dissent",
+  "provider": "simulation",
+  "model": null,
+  "prompt_version": "cedar-v3.rules-1.roles-1.schema-1.cedar-catalog-1",
+  "catalog_version": "cedar-catalog-1",
+  "question_id": "estimate_weight",
+  "phrasing_id": "a",
+  "plan_id": null,
+  "reason_id": null,
+  "limit_id": null,
+  "targets": [],
+  "cost": 0,
+  "matches_provisional": false,
+  "message": "How much weight are you giving the branch estimate when judging what you might find along this route?",
+  "usage": {"reported": false, "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
+}

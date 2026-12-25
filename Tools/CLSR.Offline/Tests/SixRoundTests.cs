@@ -336,7 +336,7 @@ namespace CLSR.Offline.Tests
         /// harness expectations in step with the C# rules even where Unity cannot be launched.
         /// </summary>
         [Test]
-        public static void UnityHarnessSnapshotExpectationsMatchTheRules()
+        public static void ArchivedSnapshotsStillPassTheBackendContract()
         {
             var sim = new RescueSimulation(Cedar6());
             var judgments = new List<SupportJudgment>
@@ -361,7 +361,10 @@ namespace CLSR.Offline.Tests
             sim.Reset();
             Emit("reset", StudyProtocol.DirectRecommendation, Go());
 
-            string script = "import sys; from backend.tests.run_unity_harness import check_snapshots; check_snapshots(sys.stdin.read()); print('ok')";
+            // The Unity harness now checks the four-round standard run (FourRoundTests); the archived
+            // six-round payloads must still satisfy the backend contract.
+            string script = "import sys, json, base64; from backend.support import validate_request; " +
+                "[validate_request(json.loads(base64.b64decode(l.split()[2]))) for l in sys.stdin.read().splitlines() if l.startswith('CLSR_SNAPSHOT ')]; print('ok')";
             try
             {
                 var start = new ProcessStartInfo("python3", "-B -c \"" + script + "\"")

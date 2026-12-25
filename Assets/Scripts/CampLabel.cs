@@ -1,3 +1,4 @@
+using CLSR.Simulation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -7,6 +8,7 @@ public class CampLabel : MonoBehaviour
     private GameObject labelObject;
     private RectTransform labelTransform;
     private float labelScale;
+    private Text labelText;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void AttachOnSceneLoad()
@@ -39,6 +41,7 @@ public class CampLabel : MonoBehaviour
             return;
         }
 
+        labelText.text = ReviewStudyFlow.DrawsMapLabels ? "" : Loc.T("sign.629", "CAMP"); // lettered by the study screen there
         labelTransform.position =
             transform.position - activeCamera.transform.up * (0.82f * labelScale) -
             activeCamera.transform.forward * 1.25f;
@@ -92,7 +95,9 @@ public class CampLabel : MonoBehaviour
         text.color = FrostUiTheme.Enamel;
         text.alignment = TextAnchor.MiddleCenter;
         text.raycastTarget = false;
+        text.verticalOverflow = VerticalWrapMode.Overflow; // a taller face must not empty the plate
         WorldLabel.AddReadabilityOutline(text);
-        text.text = "CAMP";
+        text.text = Loc.T("sign.629", "CAMP");
+        labelText = text;
     }
 }

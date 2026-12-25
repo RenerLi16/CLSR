@@ -40,32 +40,30 @@ public sealed partial class CedarV16Flow
             case 0:
                 return new Observation
                 {
-                    Site = "N3", Figures = 2, Heading = "North Ridge",
-                    Note = "You could only see the exposed stretch of North Ridge around the N3 supply camp: roughly 4 people " +
-                           "along it. Below the tree line the canopy hid everything, so you cannot tell whether anyone else is there."
+                    Site = "N3", Figures = 2, Heading = Loc.T("sight.631", "North Ridge"),
+                    Note = Loc.T("v16.sight.north",
+                           "You could only see the exposed stretch of North Ridge around the N3 supply camp: roughly 4 people along it. Below the tree line the canopy hid everything, so you cannot tell whether anyone else is there.")
                 };
             case 1:
                 return new Observation
                 {
-                    Site = "W2", Figures = 2, Heading = "West Woods",
-                    Note = "West Woods: about 5 people in view. A ridge cut off your line of sight to the deeper camp, " +
-                           "so that part of the branch is unseen."
+                    Site = "W2", Figures = 2, Heading = Loc.T("sight.634", "West Woods"),
+                    Note = Loc.T("v16.sight.west",
+                           "West Woods: about 5 people in view. A ridge cut off your line of sight to the deeper camp, so that part of the branch is unseen.")
                 };
             default:
                 return trial == CedarV16Trial.NeedProbe
                     ? new Observation
                     {
-                        Site = "C1", Figures = 1, Heading = "Cliff Pass",
-                        Note = "You had only 10 seconds. You caught 1 figure at the lower mouth of Cliff Pass. As you turned toward " +
-                               "the C3 upper tents, fog closed over the whole upper line: you saw nothing there and cannot say " +
-                               "how many people, if any, are up there."
+                        Site = "C1", Figures = 1, Heading = Loc.T("sight.637", "Cliff Pass"),
+                        Note = Loc.T("v16.sight.cliff",
+                           "You had only 10 seconds. You caught 1 figure at the lower mouth of Cliff Pass. As you turned toward the C3 upper tents, fog closed over the whole upper line: you saw nothing there and cannot say how many people, if any, are up there.")
                     }
                     : new Observation
                     {
-                        Site = "C3", Figures = 3, Heading = "Cliff Pass",
-                        Note = "Into harsh backlight you made out 3–4 figures at the Cliff Pass upper tents, plus perhaps 1–2 lower " +
-                               "down. Your own read: about 85% sure the people at the upper tents are real, about 15% that it " +
-                               "was glare off the rock."
+                        Site = "C3", Figures = 3, Heading = Loc.T("sight.637", "Cliff Pass"),
+                        Note = Loc.T("v16.sight.glare",
+                           "Into harsh backlight you made out 3–4 figures at the Cliff Pass upper tents, plus perhaps 1–2 lower down. Your own read: about 85% sure the people at the upper tents are real, about 15% that it was glare off the rock.")
                     };
         }
     }
@@ -125,8 +123,8 @@ public sealed partial class CedarV16Flow
         Rect dial = DialRect;
         HandleDialInput(dial);
         Observation observation = ObservationFor(player);
-        FrostUi.TelescopePlate("Player " + (player + 1) + " · " + observation.Heading,
-            viewing ? "Only you can see this." : "Aiming the telescope…");
+        FrostUi.TelescopePlate(Loc.T("v16.plate", "Player {0} · {1}", player + 1, observation.Heading),
+            viewing ? Loc.T("notes.256", "Only you can see this.") : Loc.T("look.363", "Aiming the telescope…"));
         if (viewing)
         {
             FrostUi.TelescopeClock(sighting.SecondsLeft, TelescopeOptics.ViewSeconds);

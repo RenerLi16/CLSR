@@ -11,12 +11,12 @@ using UnityEngine;
 public class WinterAtmosphere : MonoBehaviour
 {
     [Header("Haze")]
-    [SerializeField] private Color hazeColor = new Color(0.855f, 0.875f, 0.895f);
+    [SerializeField] private Color hazeColor = new Color(0.835f, 0.857f, 0.885f);
     [Tooltip("Playable board in world XZ (x0, z0, x1, z1). Nothing inside it is hazed at overview zoom.")]
     [SerializeField] private Vector4 board = new Vector4(-228f, -150f, 228f, 330f);
     [Tooltip("Haze growth per metre outside the board.")]
-    [SerializeField, Range(0f, 0.05f)] private float outsideDensity = 0.0105f;
-    [SerializeField, Range(0f, 1f)] private float maxHaze = 0.86f;
+    [SerializeField, Range(0f, 0.05f)] private float outsideDensity = 0.0135f;
+    [SerializeField, Range(0f, 1f)] private float maxHaze = 0.9f;
     [Tooltip("Depth haze per metre beyond the focus point, reached at close zoom.")]
     [SerializeField, Range(0f, 0.02f)] private float closeDepthDensity = 0.0042f;
     [SerializeField] private float depthStart = 12f;
@@ -26,7 +26,7 @@ public class WinterAtmosphere : MonoBehaviour
     [SerializeField, Range(0f, 0.01f)] private float perspectiveDepthDensity = 0.0016f;
 
     [Header("Light")]
-    [SerializeField, Range(0f, 1f)] private float wrap = 0.3f;
+    [SerializeField, Range(0f, 1f)] private float wrap = 0.16f;
     [SerializeField, Range(0.2f, 2f)] private float ambientScale = 1f;
     [SerializeField, Range(0.2f, 2f)] private float sunScale = 1f;
     [SerializeField, Range(0.5f, 0.98f)] private float shoulderKnee = 0.8f;

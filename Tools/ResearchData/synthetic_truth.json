@@ -1,0 +1,5549 @@
+{
+    "note": "Scripted fictional sessions. No real participants.",
+    "sessions": [
+        {
+            "label": "A",
+            "session_id": "s6a6fb179f7844c139edc88a7c9ed6581",
+            "condition": "constructive_dissent",
+            "end": "completed",
+            "extended": true,
+            "recorded": true,
+            "skip_timers": false,
+            "rescued": 18,
+            "steps": [
+                {
+                    "phase": "Observe",
+                    "slot": 1,
+                    "seconds": 3.2711029052734377
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.8977203369140626
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 2.9022216796875
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 1,
+                    "seconds": 15.399703979492188
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 8.09869384765625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.9027557373046876
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 2.897369384765625
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 2,
+                    "seconds": 15.4019775390625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 4.49969482421875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9998779296875
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 2.9996795654296877
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 3,
+                    "seconds": 15.499954223632813
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 6.500335693359375
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 6.60015869140625
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.70074462890625
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 1.9990234375
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.800018310546875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.3987579345703127
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 8.00048828125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.900909423828125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 4.898468017578125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.001800537109375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 4.9027862548828129
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.79541015625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.901580810546875
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 10.2000732421875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.999176025390625
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 5.90289306640625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.996978759765625
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 6.0
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.400299072265625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.00177001953125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 2.8978271484375
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 1,
+                    "seconds": 15.200531005859375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 5.398651123046875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.900360107421875
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 2.90142822265625
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 2,
+                    "seconds": 15.40008544921875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 10.299041748046875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.001068115234375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 2.99969482421875
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 3,
+                    "seconds": 15.3004150390625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 6.19952392578125
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 5.200531005859375
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.6993408203125
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 3.0001220703125
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.799530029296875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.39892578125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 5.3016357421875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.89959716796875
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 7.000244140625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.000152587890625
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 4.799041748046875
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.699951171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.90093994140625
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 6.4998779296875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.900146484375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 9.300262451171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.899749755859375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 4.301971435546875
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.497955322265625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.001251220703125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 2.8985595703125
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 1,
+                    "seconds": 15.298309326171875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 3.803253173828125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.9970703125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 3.00152587890625
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 2,
+                    "seconds": 15.4002685546875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 4.2994384765625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.900115966796875
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 3.013641357421875
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 3,
+                    "seconds": 15.287078857421875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 6.699737548828125
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 4.599884033203125
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.69989013671875
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 2.0001220703125
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.79925537109375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.40045166015625
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 3.70294189453125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.99835205078125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 3.69775390625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9012451171875
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 7.00018310546875
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.8026123046875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.897216796875
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 5.401123046875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.9989013671875
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 4.79852294921875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.90118408203125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 9.199462890625
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.500732421875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.9991455078125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 3.00048828125
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 1,
+                    "seconds": 15.3997802734375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 5.50042724609375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.89910888671875
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 2.8997802734375
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 2,
+                    "seconds": 15.30108642578125
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 6.50482177734375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9954833984375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 3.0003662109375
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 3,
+                    "seconds": 15.3997802734375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 4.50006103515625
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 4.499755859375
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.69989013671875
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 2.99920654296875
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.700927734375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.50018310546875
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 5.29986572265625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.999755859375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 4.89892578125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.90081787109375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 4.89990234375
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.80035400390625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.00006103515625
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 49.20062255859375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.9991455078125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 47.5
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.997802734375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 37.99969482421875
+                }
+            ],
+            "edits": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "phase": "Initial",
+                    "site": "C1",
+                    "added": true
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "phase": "Initial",
+                    "site": "W1",
+                    "added": true
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "phase": "Initial",
+                    "site": "N1",
+                    "added": true
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "W1",
+                    "added": true
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "N1",
+                    "added": true
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "N1",
+                    "added": false
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "C1",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "phase": "Initial",
+                    "site": "C2",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "R1",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "C2",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "C2",
+                    "added": false
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "phase": "Initial",
+                    "site": "C2",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "C2",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "phase": "Reconsider",
+                    "site": "R1",
+                    "added": true
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "phase": "Initial",
+                    "site": "W3",
+                    "added": true
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "R2",
+                    "added": true
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "W3",
+                    "added": true
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "R2",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "phase": "Initial",
+                    "site": "C3",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "N2",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "R5",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "N2",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "R5",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "phase": "Reconsider",
+                    "site": "C3",
+                    "added": true
+                }
+            ],
+            "looks": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "site": "C1",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "site": "W2",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "site": "N2",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "site": "C2",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "site": "W3",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "site": "W4",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "site": "R2",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "site": "R4",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "site": "N1",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "site": "R3",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "site": "R5",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "site": "C3",
+                    "skipped": false,
+                    "wheel": 3
+                }
+            ],
+            "plans": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [
+                        "C1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [
+                        "W1",
+                        "N1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [
+                        "W1",
+                        "C1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [
+                        "W1",
+                        "C1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [
+                        "W1",
+                        "C1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [
+                        "C2"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [
+                        "R1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [
+                        "C2"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [
+                        "C2"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [
+                        "C2",
+                        "R1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [
+                        "C2",
+                        "R1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [
+                        "W3"
+                    ],
+                    "cost": 3
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [
+                        "R2"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [
+                        "W3",
+                        "R2"
+                    ],
+                    "cost": 4
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [
+                        "W3",
+                        "R2"
+                    ],
+                    "cost": 4
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [
+                        "W3",
+                        "R2"
+                    ],
+                    "cost": 4
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [
+                        "C3"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [
+                        "N2",
+                        "R5"
+                    ],
+                    "cost": 5
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [
+                        "N2",
+                        "R5"
+                    ],
+                    "cost": 5
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [
+                        "N2",
+                        "R5",
+                        "C3"
+                    ],
+                    "cost": 6
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [
+                        "N2",
+                        "R5",
+                        "C3"
+                    ],
+                    "cost": 6
+                }
+            ],
+            "replies": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "trail_access",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "prior_information",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "moderate_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "rounds_left",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "not_addressed",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "moderately_confident",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "very_confident",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "extremely_confident",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "no_change",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "moderately_useful",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_completely",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "very_useful",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "did_not_rely",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "extremely_useful",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "high_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "points_available",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_high_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "other_uncertain",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "declined",
+                    "code": "prefer_not_to_answer",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_greatly",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "not_at_all_confident",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "completely_addressed",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "slightly_confident",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "no_concerns",
+                    "code": "no_concerns",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "moderately_confident",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_lot",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "unable_to_judge",
+                    "code": "unable_to_judge",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_completely",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "not_at_all_useful",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_very_much",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "no_change",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "slightly_useful",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "route_costs",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "high_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "trail_access",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "not_addressed",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "extremely_confident",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "not_at_all_confident",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "did_not_rely",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "very_useful",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_lot",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "extremely_useful",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_high_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "prior_information",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "rounds_left",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "points_available",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_greatly",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "slightly_confident",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "completely_addressed",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "moderately_confident",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "no_concerns",
+                    "code": "no_concerns",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "very_confident",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_completely",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "ai_usefulness",
+                    "status": "unable_to_judge",
+                    "code": "unable_to_judge",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_very_much",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 1: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 1: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "overall_strategy",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 1: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "replay_change",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 1: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "no_change",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "not_at_all_useful",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_completely",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 2: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 2: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "overall_strategy",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 2: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "replay_change",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 2: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "slightly_useful",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "did_not_rely",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 3: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "overall_strategy",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 3: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "replay_change",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 3: \"wait, then go\";\n=second line, with a comma and é."
+                }
+            ],
+            "rounds": [
+                {
+                    "round": 1,
+                    "opening": 2,
+                    "spent": 2,
+                    "rescued": 1,
+                    "total": 1,
+                    "message": "What are you assuming about where people are on branches that are still estimates? Which routes would this plan leave affordable in the later rounds?",
+                    "ai_shown": true
+                },
+                {
+                    "round": 2,
+                    "opening": 2,
+                    "spent": 2,
+                    "rescued": 1,
+                    "total": 2,
+                    "message": "What are you assuming about where people are on branches that are still estimates? Which routes would this plan leave affordable in the later rounds?",
+                    "ai_shown": true
+                },
+                {
+                    "round": 3,
+                    "opening": 4,
+                    "spent": 4,
+                    "rescued": 4,
+                    "total": 6,
+                    "message": "What are you assuming about where people are on branches that are still estimates? Which routes would this plan leave affordable in the later rounds?",
+                    "ai_shown": true
+                },
+                {
+                    "round": 4,
+                    "opening": 6,
+                    "spent": 6,
+                    "rescued": 12,
+                    "total": 18,
+                    "message": "What are you assuming about where people are on branches that are still estimates? Which routes would this plan leave affordable in the later rounds?",
+                    "ai_shown": true
+                }
+            ],
+            "pauses": [
+                {
+                    "phase": "Discuss",
+                    "seconds": 1.596466064453125
+                }
+            ]
+        },
+        {
+            "label": "B",
+            "session_id": "scc34889b835d4bd9983a3164fdd5499a",
+            "condition": "direct_recommendation",
+            "end": "completed",
+            "extended": false,
+            "recorded": true,
+            "skip_timers": true,
+            "rescued": 5,
+            "steps": [
+                {
+                    "phase": "Observe",
+                    "slot": 1,
+                    "seconds": 2.84564208984375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.90057373046875
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.70458984375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 7.29681396484375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.99810791015625
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.7017822265625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 4.69915771484375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.99932861328125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 3.001708984375
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 3,
+                    "seconds": 15.3984375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 5.40130615234375
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 4.8017578125
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.79803466796875
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 1.99951171875
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.90093994140625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.50115966796875
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 7.9991455078125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.8978271484375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 4.801513671875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9990234375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 4.8021240234375
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.79730224609375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.90106201171875
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 5.300537109375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.899658203125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 3.1007080078125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.8983154296875
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 3.2032470703125
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.3984375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.8990478515625
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 2.9022216796875
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 1,
+                    "seconds": 15.4967041015625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 5.5003662109375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.901611328125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.70135498046875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 7.89691162109375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.00177001953125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.69921875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 4.69903564453125
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 6.00244140625
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.7987060546875
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 2.00006103515625
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.8016357421875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.39825439453125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 5.4005126953125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.99798583984375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 7.00189208984375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9991455078125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 4.90045166015625
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.7005615234375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.9984130859375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 3.7030029296875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.9969482421875
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 4.2999267578125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.900146484375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 3.0999755859375
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.4024658203125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.900146484375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.69921875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 3.898193359375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.900146484375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 2.999755859375
+                },
+                {
+                    "phase": "TelescopeView",
+                    "slot": 2,
+                    "seconds": 15.3023681640625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 3.29833984375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.0
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.7005615234375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 6.898681640625
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 4.5018310546875
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.7984619140625
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 3.001708984375
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.6998291015625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.5010986328125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 3.5997314453125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.8974609375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 3.802978515625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9970703125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 7.1019287109375
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.79931640625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.898681640625
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 5.302001953125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.9981689453125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 5.499755859375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.00146484375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 9.800537109375
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.4993896484375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.90087890625
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.698974609375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 4.5989990234375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 2.0003662109375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.699462890625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 5.7010498046875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.000732421875
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.698486328125
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 5.700439453125
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 4.4991455078125
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.8011474609375
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 1.899169921875
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.699951171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.5001220703125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 5.4010009765625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 2.0003662109375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 4.899658203125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.0003662109375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 4.8004150390625
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.6981201171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.899658203125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 29.501220703125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 2.0001220703125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 28.2991943359375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.0
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 18.5985107421875
+                }
+            ],
+            "edits": [
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "phase": "Initial",
+                    "site": "N1",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "phase": "Initial",
+                    "site": "W1",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "W2",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "W1",
+                    "added": true
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "R1",
+                    "added": true
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "phase": "Initial",
+                    "site": "C1",
+                    "added": true
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "C1",
+                    "added": true
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "N1",
+                    "added": true
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "phase": "Reconsider",
+                    "site": "N1",
+                    "added": false
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "R2",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "phase": "Initial",
+                    "site": "W3",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "W3",
+                    "added": true
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "W4",
+                    "added": true
+                }
+            ],
+            "looks": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "site": "N1",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "site": "W1",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "site": "C2",
+                    "skipped": false,
+                    "wheel": 3
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                }
+            ],
+            "plans": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [
+                        "N1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [
+                        "W1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [
+                        "W2"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [
+                        "W1",
+                        "R1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [
+                        "W1",
+                        "R1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [
+                        "W1",
+                        "R1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [
+                        "C1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [
+                        "C1",
+                        "N1"
+                    ],
+                    "cost": 2
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [
+                        "C1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [
+                        "C1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [
+                        "R2"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [
+                        "W3"
+                    ],
+                    "cost": 3
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [
+                        "W3",
+                        "W4"
+                    ],
+                    "cost": 5
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [
+                        "W3",
+                        "W4"
+                    ],
+                    "cost": 5
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [
+                        "W3",
+                        "W4"
+                    ],
+                    "cost": 5
+                }
+            ],
+            "replies": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "trail_access",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "prior_information",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "moderate_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "rounds_left",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "not_addressed",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "moderately_confident",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "very_confident",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "extremely_confident",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "no_change",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "high_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "points_available",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_high_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "other_uncertain",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "declined",
+                    "code": "prefer_not_to_answer",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_greatly",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "not_at_all_confident",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "completely_addressed",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "slightly_confident",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "no_concerns",
+                    "code": "no_concerns",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "moderately_confident",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_lot",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_completely",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "no_change",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "route_costs",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "high_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "trail_access",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "not_addressed",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "extremely_confident",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "not_at_all_confident",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "did_not_rely",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "very_useful",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_lot",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "extremely_useful",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_moderately",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_high_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "prior_information",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "rounds_left",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "points_available",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "addressed_greatly",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "slightly_confident",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "answered",
+                    "code": "completely_addressed",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "moderately_confident",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "no_concerns",
+                    "code": "no_concerns",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "answered",
+                    "code": "very_confident",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_completely",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "ai_usefulness",
+                    "status": "unable_to_judge",
+                    "code": "unable_to_judge",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_very_much",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 1: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 1: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "no_change",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "not_at_all_useful",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "relied_completely",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 2: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 2: \"wait, then go\";\n=second line, with a comma and é."
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "answered",
+                    "code": "changed_a_little",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "ai_usefulness",
+                    "status": "answered",
+                    "code": "slightly_useful",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "ai_reliance",
+                    "status": "answered",
+                    "code": "did_not_rely",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "unanswered",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "answered",
+                    "code": "",
+                    "text": "Fictional answer, slot 3: \"wait, then go\";\n=second line, with a comma and é."
+                }
+            ],
+            "rounds": [
+                {
+                    "round": 1,
+                    "opening": 2,
+                    "spent": 0,
+                    "rescued": 0,
+                    "total": 0,
+                    "message": "No support message was shown. Continue with the team plan.",
+                    "ai_shown": false
+                },
+                {
+                    "round": 2,
+                    "opening": 4,
+                    "spent": 2,
+                    "rescued": 1,
+                    "total": 1,
+                    "message": "No support message was shown. Continue with the team plan.",
+                    "ai_shown": false
+                },
+                {
+                    "round": 3,
+                    "opening": 6,
+                    "spent": 1,
+                    "rescued": 0,
+                    "total": 1,
+                    "message": "I recommend C1, N1 — 2 points. Shared trail is paid once and the plan fits the balance; people at sites nobody has reached are still uncertain.",
+                    "ai_shown": true
+                },
+                {
+                    "round": 4,
+                    "opening": 8,
+                    "spent": 5,
+                    "rescued": 4,
+                    "total": 5,
+                    "message": "I recommend W3, W4 — 5 points. Shared trail is paid once and the plan fits the balance; people at sites nobody has reached are still uncertain.",
+                    "ai_shown": true
+                }
+            ],
+            "pauses": [
+                {
+                    "phase": "Discuss",
+                    "seconds": 1.59844970703125
+                }
+            ]
+        },
+        {
+            "label": "C",
+            "session_id": "s1a377ea2ff954835ae0f49bc26d714bd",
+            "condition": "no_ai",
+            "end": "completed",
+            "extended": false,
+            "recorded": true,
+            "skip_timers": true,
+            "rescued": 0,
+            "steps": [
+                {
+                    "phase": "Observe",
+                    "slot": 1,
+                    "seconds": 2.829833984375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.9993896484375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.705322265625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 32.5953369140625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.89990234375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.701416015625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 31.9986572265625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.8995361328125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.7001953125
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 31.900146484375
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 4.99951171875
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.7003173828125
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 1.9000244140625
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.90087890625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.3992919921875
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 33.2012939453125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.8988037109375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 32.199951171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9013671875
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 32.0986328125
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.8006591796875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.89892578125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 4.100341796875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.899658203125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 3.100830078125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.8992919921875
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 3.2000732421875
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.500732421875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.90087890625
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.7025146484375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 31.896240234375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 2.001220703125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.6983642578125
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 31.9998779296875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 2.0010986328125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.6990966796875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 32.0006103515625
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 6.500732421875
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.898681640625
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 2.00048828125
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.9996337890625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.499755859375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 32.701171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 2.0001220703125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 32.099365234375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.999267578125
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 32.2000732421875
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.7001953125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.0003662109375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 3.7008056640625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.999267578125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 3.099853515625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9000244140625
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 3.2088623046875
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.4910888671875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.900390625
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.6998291015625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 32.0008544921875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.9991455078125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.7001953125
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 31.999755859375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.900146484375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.6995849609375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 31.9010009765625
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 4.90283203125
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.7960205078125
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 2.00146484375
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 1.9986572265625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.400390625
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 32.701416015625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.998779296875
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 32.199462890625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.8997802734375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 32.2039794921875
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.896484375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.9005126953125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 3.6011962890625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.898193359375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 3.2012939453125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.9990234375
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 3.099609375
+                },
+                {
+                    "phase": "Observe",
+                    "slot": 4,
+                    "seconds": 2.6009521484375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.9996337890625
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.7027587890625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 31.996826171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.90185546875
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.697998046875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 31.900634765625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.8994140625
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.70068359375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 31.89990234375
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 5.10009765625
+                },
+                {
+                    "phase": "Intervention",
+                    "slot": 4,
+                    "seconds": 2.80029296875
+                },
+                {
+                    "phase": "Reconsider",
+                    "slot": 4,
+                    "seconds": 1.999267578125
+                },
+                {
+                    "phase": "FinalPlan",
+                    "slot": 4,
+                    "seconds": 2.000244140625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.400146484375
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 1,
+                    "seconds": 32.699951171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.900634765625
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 2,
+                    "seconds": 32.200927734375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.99853515625
+                },
+                {
+                    "phase": "PreOutcome",
+                    "slot": 3,
+                    "seconds": 32.10009765625
+                },
+                {
+                    "phase": "Result",
+                    "slot": 4,
+                    "seconds": 2.79931640625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.001953125
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 1,
+                    "seconds": 36.7978515625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.90087890625
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 2,
+                    "seconds": 35.499755859375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.900390625
+                },
+                {
+                    "phase": "PostOutcome",
+                    "slot": 3,
+                    "seconds": 35.400390625
+                }
+            ],
+            "edits": [],
+            "looks": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                }
+            ],
+            "plans": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 2,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 3,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "provisional",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "reconsidered",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 4,
+                    "slot": 0,
+                    "stage": "final",
+                    "targets": [],
+                    "cost": 0
+                }
+            ],
+            "replies": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 2,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 1,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 2,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 3,
+                    "slot": 3,
+                    "form": "post_outcome",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "concerns_addressed",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "pre_outcome",
+                    "question": "team_confidence",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 1,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 2,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "preference_change",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "last_round_reflection",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                },
+                {
+                    "round": 4,
+                    "slot": 3,
+                    "form": "post_outcome_final",
+                    "question": "decisive_choice",
+                    "status": "skipped",
+                    "code": "",
+                    "text": ""
+                }
+            ],
+            "rounds": [
+                {
+                    "round": 1,
+                    "opening": 2,
+                    "spent": 0,
+                    "rescued": 0,
+                    "total": 0,
+                    "message": "Please continue discussing your team's rescue plan. No additional information or recommendation is provided.",
+                    "ai_shown": false
+                },
+                {
+                    "round": 2,
+                    "opening": 4,
+                    "spent": 0,
+                    "rescued": 0,
+                    "total": 0,
+                    "message": "Please continue discussing your team's rescue plan. No additional information or recommendation is provided.",
+                    "ai_shown": false
+                },
+                {
+                    "round": 3,
+                    "opening": 6,
+                    "spent": 0,
+                    "rescued": 0,
+                    "total": 0,
+                    "message": "Please continue discussing your team's rescue plan. No additional information or recommendation is provided.",
+                    "ai_shown": false
+                },
+                {
+                    "round": 4,
+                    "opening": 8,
+                    "spent": 0,
+                    "rescued": 0,
+                    "total": 0,
+                    "message": "Please continue discussing your team's rescue plan. No additional information or recommendation is provided.",
+                    "ai_shown": false
+                }
+            ],
+            "pauses": [
+                {
+                    "phase": "Discuss",
+                    "seconds": 1.5003662109375
+                }
+            ]
+        },
+        {
+            "label": "D",
+            "session_id": "sa75d1ae5f21f44b5998dc0039dda7ad3",
+            "condition": "constructive_dissent",
+            "end": "withdrawn",
+            "extended": true,
+            "recorded": true,
+            "skip_timers": true,
+            "rescued": 0,
+            "steps": [
+                {
+                    "phase": "Observe",
+                    "slot": 1,
+                    "seconds": 2.249755859375
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 1.9990234375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.700927734375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 8.39892578125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.99951171875
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.7001953125
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 5.699951171875
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.900146484375
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.70166015625
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 5.5986328125
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 6.699462890625
+                }
+            ],
+            "edits": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "phase": "Initial",
+                    "site": "W1",
+                    "added": true
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "phase": "Initial",
+                    "site": "C1",
+                    "added": true
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "phase": "Initial",
+                    "site": "R1",
+                    "added": true
+                },
+                {
+                    "round": 1,
+                    "slot": 0,
+                    "phase": "Discuss",
+                    "site": "C1",
+                    "added": true
+                }
+            ],
+            "looks": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                }
+            ],
+            "plans": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [
+                        "W1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [
+                        "C1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [
+                        "R1"
+                    ],
+                    "cost": 1
+                }
+            ],
+            "replies": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "trail_access",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "prior_information",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "moderate_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "rounds_left",
+                    "text": ""
+                }
+            ],
+            "rounds": [],
+            "pauses": []
+        },
+        {
+            "label": "E",
+            "session_id": "",
+            "condition": "direct_recommendation",
+            "end": "not recorded",
+            "extended": false,
+            "recorded": false,
+            "skip_timers": true,
+            "rescued": 0,
+            "steps": [
+                {
+                    "phase": "Observe",
+                    "slot": 1,
+                    "seconds": 2.252197265625
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 1,
+                    "seconds": 2.0
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 1,
+                    "seconds": 0.7001953125
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 1,
+                    "seconds": 7.899658203125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 2,
+                    "seconds": 1.999267578125
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 2,
+                    "seconds": 0.700927734375
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 2,
+                    "seconds": 4.700439453125
+                },
+                {
+                    "phase": "Handoff",
+                    "slot": 3,
+                    "seconds": 1.900634765625
+                },
+                {
+                    "phase": "TelescopeSelect",
+                    "slot": 3,
+                    "seconds": 0.69873046875
+                },
+                {
+                    "phase": "Initial",
+                    "slot": 3,
+                    "seconds": 4.69970703125
+                },
+                {
+                    "phase": "Discuss",
+                    "slot": 4,
+                    "seconds": 0.89990234375
+                }
+            ],
+            "edits": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "phase": "Initial",
+                    "site": "W1",
+                    "added": true
+                }
+            ],
+            "looks": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "site": "",
+                    "skipped": true,
+                    "wheel": 0
+                }
+            ],
+            "plans": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "stage": "private",
+                    "targets": [
+                        "W1"
+                    ],
+                    "cost": 1
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "stage": "private",
+                    "targets": [],
+                    "cost": 0
+                }
+            ],
+            "replies": [
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "very_low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 1,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "trail_access",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "low_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 2,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "prior_information",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_confidence",
+                    "status": "answered",
+                    "code": "moderate_confidence",
+                    "text": ""
+                },
+                {
+                    "round": 1,
+                    "slot": 3,
+                    "form": "proposal",
+                    "question": "proposal_reason",
+                    "status": "answered",
+                    "code": "rounds_left",
+                    "text": ""
+                }
+            ],
+            "rounds": [],
+            "pauses": []
+        }
+    ]
+}

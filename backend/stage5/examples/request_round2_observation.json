@@ -1,0 +1,58 @@
+{
+  "version": "rescue-support-v3",
+  "game": "0123456789abcdef0123456789abcdef",
+  "request_id": "11111111111111111111111111111111",
+  "lock_id": "22222222222222222222222222222222",
+  "round": 2,
+  "condition": "constructive_dissent",
+  "provider": "simulation",
+  "pins": {"prompt_version": null, "model": null},
+  "last_shown": null,
+  "input": {
+    "board": {
+      "ruleset": "cedar_four_round_v3", "rounds": 4, "grants": [2, 2, 4, 6], "carry_limit": 2,
+      "sites": [
+        {"id": "A1", "parent": "Camp", "cost": 1}, {"id": "A2", "parent": "A1", "cost": 1}, {"id": "A3", "parent": "A2", "cost": 2},
+        {"id": "B1", "parent": "Camp", "cost": 1}, {"id": "B2", "parent": "B1", "cost": 1}, {"id": "B3", "parent": "B2", "cost": 1}
+      ],
+      "branches": [{"root": "A1", "name": "Pine Hollow", "estimate": null}, {"root": "B1", "name": "Stone Creek", "estimate": null}]
+    },
+    "history": [
+      {
+        "round": 1, "opening_lp": 2, "grant": 2, "carry_in": 0,
+        "released": {
+          "progress": [{"root": "A1", "observed": 1}, {"root": "B1", "observed": 2}],
+          "confirmed": [{"root": "B1", "estimate_before": null, "total": 4}]
+        },
+        "provisional": {"targets": ["A2"], "cost": 2},
+        "final": {"targets": ["A1", "B1"], "cost": 2},
+        "result": {
+          "dispatches": [
+            {"target": "A1", "new_sites": ["A1"], "rescued": 1},
+            {"target": "B1", "new_sites": ["B1"], "rescued": 0}
+          ],
+          "sites": [{"id": "A1", "rescued": 1}, {"id": "B1", "rescued": 0}],
+          "rescued": 1, "score": 1, "spent": 2, "balance_after": 0, "carried": 0, "expired": 0
+        }
+      }
+    ],
+    "current": {
+      "round": 2, "opening_lp": 2, "grant": 2, "carry_in": 0,
+      "released": {"progress": [], "confirmed": []},
+      "provisional": {"targets": ["A2"], "cost": 1},
+      "proposals": [
+        {"targets": [], "reason": null, "branch": null},
+        {"targets": ["A2"], "reason": "branch_count", "branch": null},
+        {"targets": ["B2"], "reason": "access", "branch": null}
+      ],
+      "state": {
+        "score": 1, "upcoming_grants": [4, 6], "reached": ["A1", "B1"],
+        "branches": [
+          {"root": "A1", "total": null, "confirmed": false, "observed": 1, "rescued": 1, "remaining": null},
+          {"root": "B1", "total": 4, "confirmed": true, "observed": 2, "rescued": 0, "remaining": 4}
+        ],
+        "quotes": [{"id": "A2", "alone": 1}, {"id": "A3", "alone": 3}, {"id": "B2", "alone": 1}, {"id": "B3", "alone": 2}]
+      }
+    }
+  }
+}

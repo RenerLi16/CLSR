@@ -1,0 +1,70 @@
+{
+  "catalog_version": "cedar-catalog-1",
+  "note": "Text shown to players. status approved: wording from backend/AI_INTERVENTION_PLAN.md or Prompts/Cedar_05_AI_Assistance.md. status pending_review: written during BUILD so that every round has a supported direct recommendation; needs sign-off before study use. New question wordings are in question_drafts_v1.json, which the service never loads.",
+  "questions": [
+    {
+      "id": "estimate_weight",
+      "purpose": "How much the plan leans on a branch total that is still only an estimate.",
+      "when": "plan_uses_estimate",
+      "phrasings": [
+        {"id": "a", "status": "approved", "text": "How much weight are you giving the branch estimate when judging what you might find along this route?"}
+      ]
+    },
+    {
+      "id": "rescue_vs_observation",
+      "purpose": "How the team values possible rescues now against what the plan opens for observation next round.",
+      "when": "observation_tradeoff",
+      "phrasings": [
+        {"id": "a", "status": "approved", "text": "How are you weighing possible rescues now against what your plan lets you observe next round?"},
+        {"id": "b", "status": "approved", "text": "When choosing {plan_sites}, how are you weighing possible rescues now against what you can observe next round?"}
+      ]
+    },
+    {
+      "id": "total_vs_location",
+      "purpose": "Which part of the reasoning rests on a confirmed branch total and which part on where in the branch people might be.",
+      "when": "confirmed_total_spans_sites",
+      "phrasings": [
+        {"id": "a", "status": "approved", "text": "Which parts of your reasoning come from the confirmed total, and which depend on where people might be?"}
+      ]
+    },
+    {
+      "id": "empty_plan_assumption",
+      "purpose": "The assumption behind sending no one this round.",
+      "when": "plan_is_empty_before_last_round",
+      "phrasings": [
+        {"id": "a", "status": "approved", "text": "What assumption matters most to your decision to send no one this round?"}
+      ]
+    },
+    {
+      "id": "evidence_change",
+      "purpose": "What evidence would change the team's view of its plan. Use it when no more specific premise is supported.",
+      "when": "always",
+      "phrasings": [
+        {"id": "a", "status": "approved", "text": "What evidence would most change your assessment of the current plan?"}
+      ]
+    }
+  ],
+  "reasons": [
+    {"id": "observation_access", "status": "approved", "purpose": "The plan brings new sites into telescope range next round.", "text": "That brings {sites} into telescope range next round."},
+    {"id": "completes_confirmed_branch", "status": "pending_review", "purpose": "The plan reaches every unreached site of a branch with a confirmed number of people left.", "text": "It reaches every unreached site in {branch}, where {people}."},
+    {"id": "confirmed_people", "status": "pending_review", "purpose": "The plan searches part of a branch with a confirmed number of people left.", "text": "It searches {searched} in {branch}, where {people}."},
+    {"id": "estimated_people", "status": "pending_review", "purpose": "The plan searches a branch where an estimate suggests people are left.", "text": "It searches {searched} in {branch}, where {people}."},
+    {"id": "shared_trail", "status": "pending_review", "purpose": "The plan's routes share trail that is paid for once.", "text": "These routes share trail, which saves {saving} LP over paying for each one separately."},
+    {"id": "uses_expiring_points", "status": "pending_review", "purpose": "The plan spends points that would expire if nobody were sent.", "text": "It uses points that would otherwise expire before the next round."},
+    {"id": "last_round_points", "status": "pending_review", "purpose": "It is the last round, so unspent points have no later use.", "text": "This is the last round, so unspent points have no later use."},
+    {"id": "keeps_points", "status": "pending_review", "purpose": "The plan carries points into the next round.", "text": "It carries {carried} LP into the next round."},
+    {"id": "no_affordable_site", "status": "pending_review", "purpose": "No unreached site fits the balance.", "text": "No unreached site fits the current balance."},
+    {"id": "no_certain_rescue", "status": "pending_review", "purpose": "In the last round, no affordable plan is certain to rescue anyone.", "text": "No plan within the balance is certain to rescue anyone."},
+    {"id": "keeps_current_plan", "status": "pending_review", "purpose": "The recommendation is the team's current plan.", "text": "It matches the team's current plan."}
+  ],
+  "limits": [
+    {"id": "uncertain_rescues", "status": "approved", "purpose": "It is not known whether anyone is at the sites the plan reaches.", "text": "Rescues this round remain uncertain."},
+    {"id": "estimate_may_be_wrong", "status": "pending_review", "purpose": "The plan relies on a branch total that is still an estimate.", "text": "The total for {branch} is still an estimate and may be wrong."},
+    {"id": "no_one_left_in_branch", "status": "pending_review", "purpose": "The plan enters a branch where confirmed totals show nobody left.", "text": "Confirmed totals show no one left in {branch}."},
+    {"id": "no_new_range", "status": "pending_review", "purpose": "The plan brings no new site into telescope range.", "text": "It adds no new sites to telescope range next round."},
+    {"id": "points_expire", "status": "pending_review", "purpose": "Some unspent points would expire.", "text": "It lets {expired} LP expire before the next round."},
+    {"id": "nothing_carried", "status": "pending_review", "purpose": "No points are left to carry forward.", "text": "It leaves no points to carry into the next round."},
+    {"id": "sites_left", "status": "pending_review", "purpose": "Some sites stay unreached.", "text": "It leaves {left} unreached."},
+    {"id": "no_rescue_now", "status": "pending_review", "purpose": "Sending nobody rescues nobody this round.", "text": "No one would be rescued this round."}
+  ]
+}

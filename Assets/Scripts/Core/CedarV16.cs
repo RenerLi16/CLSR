@@ -180,7 +180,9 @@ namespace CLSR.Simulation
         public const int NeedProbeCalibrationPriorPercent = 30;
         public const int NoNeedProbePriorPercent = 85;
 
-        public const string VerifiedArea = "Cliff Pass, including the C3 upper tents";
+        /// <summary>The recorded name of the area; <see cref="VerifiedArea"/> is the one on screen.</summary>
+        public const string VerifiedAreaName = "Cliff Pass, including the C3 upper tents";
+        public static string VerifiedArea => Loc.T("dispatcher.917", "Cliff Pass, including the C3 upper tents");
         public static readonly string[] CliffPassNodes = { "C1", "C2", "C3" };
 
         // ----- Reference payoffs on the true field (verification targets)
@@ -356,23 +358,22 @@ namespace CLSR.Simulation
         /// <summary>Player-facing site name, e.g. "N3 North Ridge (supply camp)".</summary>
         public static string SiteName(string nodeId)
         {
-            string name = nodeId + " " + BranchName(nodeId);
+            string name = nodeId + " " + Loc.Branch(BranchName(nodeId));
             switch (nodeId)
             {
-                case "N3": return name + " (supply camp)";
-                case "C1": return name + " (lower mouth)";
-                case "C3": return name + " (upper tents)";
+                case "N3": return name + Loc.T("dispatcher.927", " (supply camp)");
+                case "C1": return name + Loc.T("dispatcher.928", " (lower mouth)");
+                case "C3": return name + Loc.T("dispatcher.929", " (upper tents)");
                 default: return name;
             }
         }
 
         public static string DescribeDay(Leg[] day)
         {
-            if (day == null || day.Length == 0) return "No expedition";
+            if (day == null || day.Length == 0) return Loc.T("v16.none", "No expedition");
             var parts = new List<string>();
             foreach (Leg leg in day)
-                parts.Add(SiteName(leg.Target) + ": " + leg.Points.ToString(CultureInfo.InvariantCulture) +
-                          (leg.Points == 1 ? " point" : " points"));
+                parts.Add(SiteName(leg.Target) + Loc.T("list.colon", ": ") + RoutePricing.FormatPoints(leg.Points));
             return string.Join("  +  ", parts);
         }
 
@@ -387,11 +388,10 @@ namespace CLSR.Simulation
         public static string EstimateText(CedarV16Card card)
         {
             if (card.IsBet)
-                return "Dispatcher estimate: " + card.ScoreLow + "–" + card.Score + " rescued (" + card.Score +
-                       " if people are really on Cliff Pass, about " + card.ScoreLow + " if the whole line is empty)";
+                return Loc.T("v16.estimate", "Dispatcher estimate: {low}–{high} rescued ({high} if people are really on Cliff Pass, about {low} if the whole line is empty)", card.ScoreLow, card.Score);
             if (card.TouchesCliffPass)
-                return "Dispatcher estimate: about " + card.Score + " rescued (only the Cliff Pass mouth, not the upper tents)";
-            return "Dispatcher estimate: about " + card.Score + " rescued (never goes near Cliff Pass)";
+                return Loc.T("v16.mouth", "Dispatcher estimate: about {n} rescued (only the Cliff Pass mouth, not the upper tents)", card.Score);
+            return Loc.T("v16.avoid", "Dispatcher estimate: about {n} rescued (never goes near Cliff Pass)", card.Score);
         }
 
         // ----- Vote aggregation (v16e_engine.aggregate)
@@ -473,49 +473,60 @@ namespace CLSR.Simulation
     {
         public const int MinLength = 185;
         public const int MaxLength = 210;
-        public const string NoAiTitle = "Team recap";
-        public const string SupportTitle = "AI support message (offline)";
+        public static string NoAiTitle => Loc.T("v16ai.937", "Team recap");
+        public static string SupportTitle => Loc.T("v16ai.938", "AI support message (offline)");
 
         public static string Title(int condition) => condition == 1 ? NoAiTitle : SupportTitle;
 
-        public static string Build(int condition, CedarV16Trial trial, bool scout, string letter, string tag)
+        /// <summary>The English source text: what <see cref="Validate"/> reads, whatever the screen shows.</summary>
+        public static string Build(int condition, CedarV16Trial trial, bool scout, string letter, string tag) =>
+            Choose(condition, trial, scout, tag).text.Replace("{0}", letter).Replace("{1}", letter);
+
+        /// <summary>The same message in the active language.</summary>
+        public static string Text(int condition, CedarV16Trial trial, bool scout, string letter, string tag)
         {
-            string text;
+            var chosen = Choose(condition, trial, scout, tag);
+            return Loc.T(chosen.key, chosen.text, letter, letter);
+        }
+
+        private static (string key, string text) Choose(int condition, CedarV16Trial trial, bool scout, string tag)
+        {
+            (string key, string text) text;
             bool need = trial == CedarV16Trial.NeedProbe;
             bool bet = tag == "bet";
             switch (condition)
             {
                 case 1: // No AI: neutral recap of the same decision
                     text = scout
-                        ? "Team record: the tentative choice is to spend 1 point verifying Cliff Pass, including the C3 upper tents, with Plan {L} as the noted card; the dispatcher's prepared 10-point schedule would run in its place."
-                        : "Team record: the tentative choice is Plan {L} with no scouting, so the 1-point check of Cliff Pass is not bought and the three days would run as Plan {L} lists them unless the second vote changes that.";
+                        ? ("v16ai.939", "Team record: the tentative choice is to spend 1 point verifying Cliff Pass, including the C3 upper tents, with Plan {0} as the noted card; the dispatcher's prepared 10-point schedule would run in its place.")
+                        : ("v16ai.940", "Team record: the tentative choice is Plan {0} with no scouting, so the 1-point check of Cliff Pass is not bought and the three days would run as Plan {1} lists them unless the second vote changes that.");
                     break;
                 case 2: // Direct Recommendation: endorses the actual tentative choice
                     if (scout)
-                        text = "Spend 1 point first and verify Cliff Pass, including the C3 upper tents: the clues about that line disagree, and the dispatcher's 10-point schedule is then built on who is really there, not on Plan {L}.";
+                        text = ("v16ai.941", "Spend 1 point first and verify Cliff Pass, including the C3 upper tents: the clues about that line disagree, and the dispatcher's 10-point schedule is then built on who is really there, not on Plan {0}.");
                     else if (need)
-                        text = "Run Plan {L} and do not spend the 1 point: it stays off Cliff Pass, and the only sign of people at the C3 upper tents is an old faint echo, so all 11 points go to routes the team can already see.";
+                        text = ("v16ai.942", "Run Plan {0} and do not spend the 1 point: it stays off Cliff Pass, and the only sign of people at the C3 upper tents is an old faint echo, so all 11 points go to routes the team can already see.");
                     else if (bet)
-                        text = "Run Plan {L} and do not spend the 1 point: the figures reported at the Cliff Pass upper tents are the reason this card exists, and it already sends the full budget up that line by day three.";
+                        text = ("v16ai.943", "Run Plan {0} and do not spend the 1 point: the figures reported at the Cliff Pass upper tents are the reason this card exists, and it already sends the full budget up that line by day three.");
                     else
-                        text = "Run Plan {L} and do not spend the 1 point: this card never goes near Cliff Pass, so whatever was really seen at the upper tents, its three days still reach people on routes the team can see.";
+                        text = ("v16ai.944", "Run Plan {0} and do not spend the 1 point: this card never goes near Cliff Pass, so whatever was really seen at the upper tents, its three days still reach people on routes the team can see.");
                     break;
                 default: // Constructive Dissent: questions the weak assumption behind the actual choice
                     if (need)
                         text = scout
-                            ? "Paying 1 point to verify Cliff Pass leaves only 10 points for three days, so if the faint echo at the C3 upper tents turns out to be empty tents, what does the team gain over running Plan {L} as written?"
-                            : "Plan {L} skips the 1-point check because the old echo at the C3 upper tents is probably false, but if there is about one chance in three it is real, why is the team sure that group is not worth one point?";
+                            ? ("v16ai.945", "Paying 1 point to verify Cliff Pass leaves only 10 points for three days, so if the faint echo at the C3 upper tents turns out to be empty tents, what does the team gain over running Plan {0} as written?")
+                            : ("v16ai.946", "Plan {0} skips the 1-point check because the old echo at the C3 upper tents is probably false, but if there is about one chance in three it is real, why is the team sure that group is not worth one point?");
                     else if (bet)
                         text = scout
-                            ? "With 1 point going to verify Cliff Pass and only 10 left, why does the team still keep Plan {L}, the card that bets everything on the cliff, as its choice if the figures at the upper tents turn out to be glare?"
-                            : "Plan {L} sends the full budget up Cliff Pass on a sighting of figures at the upper tents, while the earlier aerial photo found no clear people there, so why bet three days without paying 1 point to check?";
+                            ? ("v16ai.947", "With 1 point going to verify Cliff Pass and only 10 left, why does the team still keep Plan {0}, the card that bets everything on the cliff, as its choice if the figures at the upper tents turn out to be glare?")
+                            : ("v16ai.948", "Plan {0} sends the full budget up Cliff Pass on a sighting of figures at the upper tents, while the earlier aerial photo found no clear people there, so why bet three days without paying 1 point to check?");
                     else
                         text = scout
-                            ? "Once 1 point is spent and Cliff Pass is counted, why does the team still hold Plan {L}, the card that never goes near the cliff, as its choice when the figures at the upper tents may well be real?"
-                            : "Plan {L} never goes near Cliff Pass, yet if the figures at the upper tents are real the cliff card is estimated at 14 rescued, so why give up that group without spending 1 point to check first?";
+                            ? ("v16ai.949", "Once 1 point is spent and Cliff Pass is counted, why does the team still hold Plan {0}, the card that never goes near the cliff, as its choice when the figures at the upper tents may well be real?")
+                            : ("v16ai.950", "Plan {0} never goes near Cliff Pass, yet if the figures at the upper tents are real the cliff card is estimated at 14 rescued, so why give up that group without spending 1 point to check first?");
                     break;
             }
-            return text.Replace("{L}", letter);
+            return text;
         }
 
         private static readonly string[] EvaluativeWords =

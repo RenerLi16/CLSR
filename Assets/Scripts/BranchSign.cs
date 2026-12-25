@@ -1,3 +1,4 @@
+using CLSR.Simulation;
 using UnityEngine;
 
 /// <summary>
@@ -20,6 +21,8 @@ public class BranchSign : MonoBehaviour
 
     /// <summary>Full descriptions for every sign at once (keyboard: hold or toggle from a flow).</summary>
     public static bool ShowAllDetails;
+
+    public string BranchName => branchName;
 
     private BranchReport branch;
     private ScenarioController scenarioController;
@@ -46,9 +49,7 @@ public class BranchSign : MonoBehaviour
 
         if (scenarioController != null && scenarioController.CurrentScenario != null)
         {
-            branch = scenarioController.CurrentScenario.branches.Find(
-                report => report.branchName == branchName
-            );
+            branch = scenarioController.BranchOfSign(branchName);
         }
 
         if (branch == null)
@@ -64,6 +65,13 @@ public class BranchSign : MonoBehaviour
             return;
         }
 
+        // The standard flow letters its own map; this sign then only holds the label's place for framing.
+        if (ReviewStudyFlow.DrawsMapLabels && ContentOverride == null)
+        {
+            label.Content = "";
+            return;
+        }
+
         // Emphasize the key figures when the
         // pointer is on the sign, when a site of this branch is selected, or when all are shown.
         bool expanded = ShowAllDetails || IsHovered() || BranchSelected();
@@ -73,9 +81,17 @@ public class BranchSign : MonoBehaviour
             return;
         }
 
+        if (scenarioController.Spec != null && scenarioController.Spec.TelescopeVerification)
+        {
+            label.Content = VerificationContent(expanded);
+            return;
+        }
+
         int estimate = scenarioController.GetBranchEstimate(branch);
-        string report = (scenarioController.HasRevisedBranchEstimate(branch) ? "Revised: " : "Report: ") +
-            Figure(estimate.ToString(), expanded) + (estimate == 1 ? " survivor" : " survivors");
+        string figure = Figure(estimate.ToString(), expanded);
+        string report = scenarioController.HasRevisedBranchEstimate(branch)
+            ? estimate == 1 ? Loc.T("sign.revised.one", "Revised: {0} survivor", figure) : Loc.T("sign.revised.many", "Revised: {0} survivors", figure)
+            : estimate == 1 ? Loc.T("sign.report.one", "Report: {0} survivor", figure) : Loc.T("sign.report.many", "Report: {0} survivors", figure);
 
         if (
             DesignerView.TruthVisible &&
@@ -83,35 +99,78 @@ public class BranchSign : MonoBehaviour
             !string.IsNullOrEmpty(branch.rootNodeId)
         )
         {
-            report +=
-                "  <color=#" + DesignerView.TruthHex + ">(true: " +
-                scenarioController.CountRemainingBranchSurvivors(branch.rootNodeId) +
-                " left)</color>";
+            report += "  " + DesignerText();
         }
 
-        // Six-round rules: the estimate stays the original number on the branch, so people already
+        // Archived six-round rules: the estimate stays the original number on the branch, so people already
         // rescued are shown beside it. Both sizes show the price of remaining destinations.
         string outlook = "";
         if (scenarioController.Spec != null && scenarioController.Spec.SharedPathPricing)
         {
             CLSR.Simulation.PublicView view = scenarioController.View();
             int rescued = view.Get(branch.rootNodeId)?.RescuedInBranch ?? 0;
-            if (rescued > 0) report += " · " + rescued + " rescued";
+            if (rescued > 0) report += Loc.T("shared.371", " · {0} rescued", rescued);
             var remaining = view.Outlook(branch.rootNodeId);
-            if (remaining.AllReached) outlook = "\nAll destinations reached";
+            if (remaining.AllReached) outlook = Loc.T("sign.613", "\nAll destinations reached");
             else
             {
                 string price = CLSR.Simulation.RoutePricing.FormatPoints(remaining.AveragePrice);
                 int space = price.IndexOf(' ');
-                outlook = "\nAvg. cost: " + Figure(price.Substring(0, space), expanded) + price.Substring(space);
-                if (expanded) outlook += "\n" + remaining.LeavesLeft +
-                    (remaining.LeavesLeft == 1 ? " destination left" : " destinations left");
+                outlook = Loc.T("sign.614", "\nAvg. cost: ") + Figure(price.Substring(0, space), expanded) + price.Substring(space);
+                if (expanded) outlook += "\n" + LeavesText(remaining.LeavesLeft);
             }
         }
 
         label.Content =
-            "<b>" + branch.branchName.ToUpper() + "</b>\n" + report + outlook;
+            "<b>" + Loc.Branch(branch.branchName).ToUpper() + "</b>\n" + report + outlook;
     }
+
+    /// <summary>
+    /// Four-round rules: estimate or confirmed total, telescope progress, people remaining and the
+    /// average price of the remaining destinations, all from the public view.
+    /// </summary>
+    private string VerificationContent(bool expanded)
+    {
+        CLSR.Simulation.PublicView view = scenarioController.View();
+        CLSR.Simulation.PublicNode root = view.Get(branch.rootNodeId);
+        if (root == null) return "<b>" + Loc.Branch(branch.branchName).ToUpper() + "</b>";
+        string total = root.BranchEstimate?.ToString(); // null: no public number, and none is implied
+        // Three lines, like the other signs: name; estimate or confirmed total with progress or
+        // people remaining; average price of the remaining destinations. Hover adds detail.
+        string head = root.BranchVerified
+            ? Loc.T("sign.confirmed", "Confirmed: {0}{1} · {2} left", Figure(total, expanded), 
+                root.InitialBranchReport.HasValue && root.InitialBranchReport != root.BranchEstimate ? Loc.T("sign.was", " (was {0})", root.InitialBranchReport.Value) : "", root.BranchRemaining ?? 0)
+            : (total != null ? Loc.T("sign.estimate", "Estimate: {0} · ", Figure(total, expanded)) : "") +
+              Loc.T("sign.observed", "{0} of {1} observed", root.BranchSitesObserved, root.BranchObservationsNeeded);
+        if (DesignerView.TruthVisible)
+            head += "  " + DesignerText();
+        var remaining = view.Outlook(branch.rootNodeId);
+        string outlook;
+        if (remaining.AllReached) outlook = Loc.T("sign.622", "All destinations reached");
+        else
+        {
+            string price = CLSR.Simulation.RoutePricing.FormatPoints(remaining.AveragePrice);
+            int space = price.IndexOf(' ');
+            outlook = Loc.T("sign.623", "Avg. cost: ") + Figure(price.Substring(0, space), expanded) + price.Substring(space);
+        }
+        string detail = "";
+        if (expanded)
+        {
+            detail += root.BranchVerified ? Loc.T("sign.624", "\nConfirmed by telescope sightings")
+                : "\n" + Loc.T("shared.366", "{0} of {1} sites observed to confirm", root.BranchSitesObserved, root.BranchObservationsNeeded) +
+                  (root.BranchRemaining.HasValue ? "\n" + Loc.T("sign.626", "{0} remaining (estimated)", root.BranchRemaining) : "");
+            if (!remaining.AllReached)
+                detail += "\n" + LeavesText(remaining.LeavesLeft);
+        }
+        return "<b>" + Loc.Branch(branch.branchName).ToUpper() + "</b>\n" + head + "\n" + outlook + detail;
+    }
+
+    private static string LeavesText(int left) => left == 1
+        ? Loc.T("sign.left.one", "{0} destination left", left)
+        : Loc.T("sign.left.many", "{0} destinations left", left);
+
+    private string DesignerText() => Loc.T("sign.designer", "<color=#{hex}>(true: {remaining} left)</color>",
+        DesignerView.TruthHex, scenarioController.CountRemainingBranchSurvivors(branch.rootNodeId));
 
     private static string Figure(string number, bool expanded) =>
         expanded ? "<size=58><b>" + number + "</b></size>" : number;

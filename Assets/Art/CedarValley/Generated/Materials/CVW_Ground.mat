@@ -56,7 +56,7 @@ Material:
     - _AOStrength: 0.55
     - _MacroStrength: 0.08
     - _MacroTile: 180
-    - _NormalStrength: 0.4
+    - _NormalStrength: 0.6
     - _PackedTile: 4
     - _RockTile: 7
     - _SnowTile: 8

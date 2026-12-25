@@ -77,6 +77,22 @@ public class RescueNode : MonoBehaviour
         Debug.Log("Selected node: " + nodeId);
     }
 
+    /// <summary>
+    /// The map-first screens give unreached sites their own colour. It is set on this site's material
+    /// instance only, so the shared node material and the maps that use it keep theirs.
+    /// </summary>
+    public void UseSiteColors(Color resting, Color chosen)
+    {
+        bool untouched = !explored;
+        initialColor = resting;
+        selectedColor = chosen;
+        if (untouched) normalColor = resting;
+        SetColor(selected ? selectedColor : normalColor);
+    }
+
+    /// <summary>The colour the site's disc shows now.</summary>
+    public Color ShownColor => nodeRenderer != null ? nodeRenderer.material.color : Color.clear;
+
     public void LoadDefinition(RescueNodeDefinition definition)
     {
         nodeId = definition.nodeId;

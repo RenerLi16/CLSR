@@ -123,6 +123,9 @@ namespace CLSR.Offline.Tests
             // The participant-facing HUD, hover card and payload must not call truth accessors.
             string[] files = {
                 "Assets/Scripts/ReviewStudyFlow.TacticalHud.cs", "Assets/Scripts/ReviewStudyFlow.LitePanels.cs",
+                "Assets/Scripts/ReviewStudyFlow.Hud.cs", "Assets/Scripts/ReviewStudyFlow.MapLabels.cs",
+                "Assets/Scripts/ReviewStudyFlow.Help.cs", "Assets/Scripts/ReviewStudyFlow.LiteRoutes.cs",
+                "Assets/Scripts/ReviewStudyFlow.SharedRounds.cs",
                 "Assets/Scripts/ReviewSupportSnapshot.cs", "Assets/Scripts/Core/SupportSnapshot.cs",
             };
             var forbidden = new Regex(@"CountRemaining|CountTotalSurvivors|\bTotalSurvivors\b|survivorCount|\.difficulty\b|RemainingHere\(|RemainingBeyond\(|RemainingInSubtree\(|CurrentDifficulty\(");
@@ -217,16 +220,24 @@ namespace CLSR.Offline.Tests
             Assert.Equal(45, StudyProtocol.FurtherDiscussionSeconds, "further discussion");
             Assert.Equal(3, StudyProtocol.Players, "players");
             Assert.Equal(1, StudyProtocol.ScenariosPerSession, "scenarios per session");
-            Assert.Equal(6, StudyProtocol.ScoredRounds, "scored rounds");
+            Assert.Equal(4, StudyProtocol.ScoredRounds, "scored rounds");
+
+            // The three durations are suggestions: sessions name the pacing mode and no action waits for zero.
+            Assert.Equal("advisory_timers_v1", StudyProtocol.PacingMode, "pacing mode in the session metadata");
+            foreach (string file in new[] { "Hud", "Panel", "LiteFrost", "SharedRounds" })
+                Assert.True(!Regex.IsMatch(TestRunner.Source("Assets/Scripts/ReviewStudyFlow." + file + ".cs"),
+                    @"(LiteSecondsRemaining|remaining|phaseEnds[^;]*)\s*(==|<=)\s*0"), file + " gates an action on a clock");
 
             string flow = TestRunner.Source("Assets/Scripts/ReviewStudyFlow.cs");
+            Assert.True(flow.Contains("StudyProtocol.PacingMode"), "pacing mode is logged at session start");
             string support = TestRunner.Source("Assets/Scripts/ReviewStudyFlow.Support.cs");
             Assert.True(flow.Contains("Timed(Phase.Discuss, StudyProtocol.InitialDiscussionSeconds)"), "discussion timer");
             Assert.True(flow.Contains("Timed(Phase.Reconsider, StudyProtocol.FurtherDiscussionSeconds)"), "reconsider timer");
             // Every condition (neutral, sample, mock reply, failure) goes through ShowIntervention's single timer.
             Assert.Equal(1, Regex.Matches(flow + support, @"Timed\(Phase\.Intervention").Count, "one intervention timer");
             Assert.True(support.Contains("Timed(Phase.Intervention, StudyProtocol.InterventionReadingSeconds)"), "reading timer constant");
-            Assert.Equal(4, Regex.Matches(support, @"ShowIntervention\(""").Count, "neutral, offline sample, mock reply, failure");
+            Assert.Equal(1, Regex.Matches(support, @"ShowIntervention\(Loc\.T\(""ai\.399"", ""Practice message""\), PracticeMessage, false\)").Count, "one fixed practice text for every condition");
+            Assert.Equal(1 + 4, Regex.Matches(support, @"ShowIntervention\((Loc\.T\(|UnavailableTitle)").Count, "practice; then neutral, offline sample, mock reply, failure");
         }
 
         [Test]

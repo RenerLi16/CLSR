@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using CLSR.Simulation;
 using UnityEngine;
 
 public sealed partial class ReviewStudyFlow
@@ -9,14 +10,14 @@ public sealed partial class ReviewStudyFlow
     private int liteDraftPoints = 1;
     private GUIStyle liteText, liteSmall, liteCaption, liteHeading, liteNumber, liteTimer,
         liteSupplyLabel, liteDayLabel, liteMeterCaption, liteArrowLabel;
-    private static Font studyFont;
     private float liteStyleScale;
+    private int liteStyleLanguage = -1;
     private Texture2D liteArrowMask, liteArrowEtch, liteLogisticsMask, liteEdgeShade;
 
     private bool IsLitePlanning => phase == Phase.Practice || phase == Phase.Discuss ||
         phase == Phase.Reconsider || phase == Phase.FinalPlan;
     private bool IsLiteResult => phase == Phase.PracticeResult || phase == Phase.Result;
-    private bool UsesLiteBoard => IsLitePlanning || IsLiteResult;
+    private bool UsesLiteBoard => !UsesHud && (IsLitePlanning || IsLiteResult);
     private float LiteScale => FrostUi.ScaleForScreen(.55f);
     private float LitePad => 14f * LiteScale;
     private float LiteTop => 139f * LiteScale;
@@ -55,7 +56,7 @@ public sealed partial class ReviewStudyFlow
 
     private int LiteDraftMax(ExpeditionAssignment current)
     {
-        // Six-round rules: no per-team allocation; the whole balance is available to the plan.
+        // Shared-path rules: no per-team allocation; the whole balance is available to the plan.
         if (SharedRounds) return game.GameOver ? 0 : game.LogisticsRemaining;
         if (current == null && draft.Count >= game.MaxExpeditionsPerDay) return 0;
         return Mathf.Max(0, Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining) -
@@ -85,11 +86,11 @@ public sealed partial class ReviewStudyFlow
 
     private void DrawLiteReadableNote(Rect rect, string value)
     {
-        if (liteText.CalcHeight(new GUIContent(value), rect.width) <= rect.height)
+        if (FrostUi.Height(value, liteText, rect.width) <= rect.height)
             LabelLite(rect, value, liteText);
         else
         {
-            Rect content = new(0, 0, rect.width - 21, liteText.CalcHeight(new GUIContent(value), rect.width - 21));
+            Rect content = new(0, 0, rect.width - 21, FrostUi.Height(value, liteText, rect.width - 21));
             liteNoteScroll = GUI.BeginScrollView(rect, liteNoteScroll, content);
             LabelLite(content, value, liteText);
             GUI.EndScrollView();
@@ -119,33 +120,37 @@ public sealed partial class ReviewStudyFlow
                 break;
             case Phase.Discuss:
                 provisional = CopyPlan();
+                CaptureProvisionalLock();
                 LogPlanLocked("provisional_plan_locked", provisional);
+                RecordLock("provisional_lock", Pressed);
                 StartIntervention();
                 break;
-            case Phase.Reconsider: Go(Phase.FinalPlan); break;
+            case Phase.Reconsider:
+                RecordLock("reconsider_done", Pressed);
+                Go(Phase.FinalPlan);
+                break;
             case Phase.FinalPlan:
                 finalPlan = CopyPlan();
+                finalShown = draft.OrderBy(leg => LiteSlot(leg.targetNodeId)).Select(leg => leg.targetNodeId).ToArray();
+                CaptureFinalLock();
                 LogPlanLocked("final_plan_locked", finalPlan);
-                BeginForms(Phase.PreOutcome);
+                RecordLock("final_lock", Pressed)?.Set("provisional_changed", !SameTargets(provisional, finalPlan));
+                if (InPractice) Go(Phase.PreOutcome); // the preview of the survey, on the same screen
+                else BeginForms(Phase.PreOutcome);
                 break;
-            case Phase.Result: BeginForms(Phase.PostOutcome); break;
+            case Phase.Result:
+                if (InPractice) Go(Phase.PracticeResult);
+                else BeginForms(Phase.PostOutcome);
+                break;
         }
-    }
-
-    private static bool LiteArrowButton(Rect rect, bool ready)
-    {
-        bool enabled = GUI.enabled;
-        GUI.enabled = enabled && ready;
-        bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
-        GUI.enabled = enabled;
-        return pressed;
     }
 
     private void EnsureLiteStyles()
     {
         int size = Mathf.Max(18, Mathf.RoundToInt(21f * LiteScale));
-        if (liteText != null && liteStyleScale == LiteScale) return;
+        if (liteText != null && liteStyleScale == LiteScale && liteStyleLanguage == Loc.Revision) return;
         liteStyleScale = LiteScale;
+        liteStyleLanguage = Loc.Revision;
         liteText = new GUIStyle(GUI.skin.label) { font = FrostUi.SansFont, fontStyle = FontStyle.Normal,
             fontSize = size, wordWrap = true, richText = false,
             normal = { textColor = FrostUiTheme.Enamel }, padding = new RectOffset(0, 0, 0, 0) };
@@ -168,8 +173,7 @@ public sealed partial class ReviewStudyFlow
         EnsureFrostPanelStyles();
     }
 
-    internal static Font StudyFont => studyFont ??= Resources.Load<Font>("CLSRFonts/JosefinSlab-SemiBold") ??
-        Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+    internal static Font StudyFont => FrostUi.SlabFont;
 
     private static Texture2D LiteMask(int width, int height, System.Func<int, int, byte> opacity)
     {
@@ -227,7 +231,7 @@ public sealed partial class ReviewStudyFlow
     {
         if (Event.current.type != EventType.Repaint || rect.width <= 0 || rect.height <= 0) return;
         // Draw every label in the normal state, even when its button is hovered or pressed.
-        GUIContent content = new(text);
+        GUIContent content = new(FrostUi.Wrapped(text, style, rect.width));
         Color previous = style.normal.textColor;
         if (outline)
         {

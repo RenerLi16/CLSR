@@ -33,8 +33,8 @@ public sealed partial class CedarV16Flow : MonoBehaviour
         public bool? SkipTimers;
     }
 
-    private static readonly string[] Conditions = { "Random", "No AI", "Direct Recommendation", "Constructive Dissent" };
-    private static readonly string[] TrialChoices = { "Random", "Three-plan trial", "Two-plan trial" };
+    private static string[] Conditions => new[] { Loc.T("condition.413", "Random"), Loc.T("condition.414", "No AI"), Loc.T("condition.415", "Direct Recommendation"), Loc.T("condition.416", "Constructive Dissent") };
+    private static string[] TrialChoices => new[] { Loc.T("condition.413", "Random"), Loc.T("setupOld.843", "Three-plan trial"), Loc.T("setupOld.844", "Two-plan trial") };
     private const int CaptainSlot = 2; // Player 3 confirms the final decision (reference: the third player is captain)
 
     private static CedarV16Flow active;
@@ -172,13 +172,13 @@ public sealed partial class CedarV16Flow : MonoBehaviour
         string body;
         switch (branch)
         {
-            case "North Ridge": body = "Camp briefing: about 3–5 people\nSupply camp at N3: +5 points the next day"; break;
-            case "West Woods": body = "Camp briefing: about 4–6 people"; break;
-            case "River Road": body = "Camp briefing: about 5–7 people\nOne riverbank section unconfirmed"; break;
+            case "North Ridge": body = Loc.T("setupOld.845", "Camp briefing: about 3–5 people\nSupply camp at N3: +5 points the next day"); break;
+            case "West Woods": body = Loc.T("setupOld.846", "Camp briefing: about 4–6 people"); break;
+            case "River Road": body = Loc.T("setupOld.848", "Camp briefing: about 5–7 people\nOne riverbank section unconfirmed"); break;
             case "Cliff Pass":
-                body = deck == null ? "Doubtful area: scouting can verify it" :
-                    trial == CedarV16Trial.NeedProbe ? "Old record: faint echo near the C3 upper tents\nScouting can verify it (1 point)" :
-                    "Aerial photo: no clear figures\nScouting can verify it (1 point)";
+                body = deck == null ? Loc.T("setupOld.849", "Doubtful area: scouting can verify it") :
+                    trial == CedarV16Trial.NeedProbe ? Loc.T("setupOld.850", "Old record: faint echo near the C3 upper tents\nScouting can verify it (1 point)") :
+                    Loc.T("setupOld.851", "Aerial photo: no clear figures\nScouting can verify it (1 point)");
                 break;
             default: body = ""; break;
         }
@@ -187,7 +187,7 @@ public sealed partial class CedarV16Flow : MonoBehaviour
             int cut = body.IndexOf('\n');
             if (cut > 0) body = body.Substring(0, cut);
         }
-        return "<b>" + branch.ToUpperInvariant() + "</b>\n<color=#C8C8C8>" + body + "</color>";
+        return "<b>" + Loc.Branch(branch).ToUpperInvariant() + "</b>\n<color=#C8C8C8>" + body + "</color>";
     }
 
     private void ReadCommandLine()
@@ -389,8 +389,10 @@ public sealed partial class CedarV16Flow : MonoBehaviour
         string letter = CedarV16Deck.LetterName(tally1.Letter);
         CedarV16Card card = deck.Card(tally1.Letter);
         supportTitle = CedarV16Messages.Title(condition);
-        supportText = CedarV16Messages.Build(condition, trial, tally1.Scout, letter, card.Tag);
-        supportFlags = CedarV16Messages.Validate(condition, supportText, letter, tally1.Scout);
+        supportText = CedarV16Messages.Text(condition, trial, tally1.Scout, letter, card.Tag);
+        // The wording checks read the English source; the shown text comes from the same catalog entry.
+        supportFlags = CedarV16Messages.Validate(condition,
+            CedarV16Messages.Build(condition, trial, tally1.Scout, letter, card.Tag), letter, tally1.Scout);
         LogEvent("support_shown", "condition", StudyProtocol.ConditionCode(condition), "label", supportTitle,
             "message", supportText, "length", supportText.Length, "flags", string.Join(",", supportFlags),
             "tentative_plan_id", card.Id, "tentative_plan_tag", card.Tag, "tentative_scout", tally1.Scout,
@@ -464,7 +466,7 @@ public sealed partial class CedarV16Flow : MonoBehaviour
                 trial == CedarV16Trial.NeedProbe ? "scout_upper_tents_empty" : "scout_cliff_empty";
             reference = CedarV16.Replay(charged, schedule);
             LogEvent("scouting_charged", "cost", CedarV16.ScoutCost, "pool_before", before,
-                "pool_after", scenario.Simulation.Pool, "verified_area", CedarV16.VerifiedArea,
+                "pool_after", scenario.Simulation.Pool, "verified_area", CedarV16.VerifiedAreaName,
                 "occupied", verifiedOccupied);
         }
         else
@@ -496,7 +498,7 @@ public sealed partial class CedarV16Flow : MonoBehaviour
         int before = sim.Pool;
         if (!game.TrySetPlan(assignments))
         {
-            error = "The prepared schedule could not be dispatched (" + sim.Validate(legs) + ").";
+            error = Loc.T("v16.dispatchFailure", "The prepared schedule could not be dispatched ({reason}).", sim.Validate(legs));
             Debug.LogError("v16 day " + (daysRun + 1) + " rejected: " + sim.Validate(legs));
             return false;
         }

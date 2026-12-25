@@ -1,0 +1,1 @@
+Choose one question that would help the team examine an assumption behind its provisional plan. Introduce a relevant way to evaluate that plan. Leave the decision and all alternatives to the team. Select only an eligible question ID. Never provide an action, preferred answer, vote count, private proposal or assertion about what was said.

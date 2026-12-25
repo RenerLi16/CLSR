@@ -1,0 +1,13 @@
+The input is one JSON object with the parts board, completed_rounds, current_round, plans and eligible, in that order.
+
+board: the public map, which never changes. A site's parent is the next site toward Camp, and cost is its price in LP. A branch is named by its first site (root). start_estimate is the first public estimate of the people originally on the branch, and to_confirm is the number of distinct observed sites that confirms the original total.
+
+completed_rounds: every finished round, oldest first. Each entry records changes only, so a branch that is not listed kept its earlier values. released holds what became public at the start of that round's discussion: observed gives the new cumulative count of distinct observed sites, and confirmed gives the estimate shown until then and the confirmed original total. provisional is the team's plan before the pause. final is the plan that was executed, and revision lists the destinations added and removed between the two. An empty targets list means nobody was sent. result gives the dispatches, the people rescued at each newly reached site, the score so far, and the points spent, left, carried and expired.
+
+current_round: the decision in progress. opening_lp is the balance and already includes this round's grant. branches gives each branch's original total and whether it is an estimate or confirmed, the people rescued there, the people remaining under that total, and the sites not reached. price_alone is the price of reaching one site by itself. telescope_range lists the sites observable in this round. provisional is the team's plan now.
+
+current_round.proposals: three anonymous first drafts made in private before the observations were released. Their order has no meaning. A draft may cost more than the balance. The reason codes are branch_count (people in a branch), difficulty (route costs), access (trail connections), previous_search (information from earlier expeditions), days_left (remaining rounds), logistics (available points) and other. null means no answer was given.
+
+plans: arithmetic for a selection of affordable plans, sorted by cost, not by quality. new_sites are the sites paid for. carried and expired describe the unspent points. new_in_range lists the sites that enter telescope range next round. certain_rescues counts only people in a confirmed branch whose every unreached site is covered. even_spread is what the public totals would give if the remaining people were spread evenly over a branch's unreached sites; it is an illustration, not a forecast. trail_saving is the points saved by sharing trail. is_current marks the team's provisional plan.
+
+eligible: the only IDs you may return for this decision.

@@ -32,6 +32,9 @@ namespace CLSR.Simulation
 
     public sealed class BranchReportSpec
     {
+        /// <summary>No public number exists. Never a count and never shown.</summary>
+        public const int Unknown = -1;
+
         public BranchReportSpec(string name, string rootId, int reportedSurvivors, string note)
         {
             Name = name ?? rootId;
@@ -90,9 +93,14 @@ namespace CLSR.Simulation
         public ScenarioSpec(string name, int totalDays, int totalPoints, int dailyCap, int maxExpeditions,
             string briefing, IReadOnlyList<NodeSpec> nodes, IReadOnlyList<BranchReportSpec> branches,
             IReadOnlyList<IntelReportSpec> reports, bool cumulativeCosts = false,
-            IReadOnlyList<int> roundGrants = null)
+            IReadOnlyList<int> roundGrants = null, int carryLimit = -1, bool telescopeVerification = false,
+            string rulesetId = "", bool initialEstimates = true)
         {
             Name = name ?? "";
+            CarryLimit = carryLimit < 0 ? -1 : carryLimit;
+            TelescopeVerification = telescopeVerification;
+            RulesetId = rulesetId ?? "";
+            InitialEstimates = initialEstimates;
             RoundGrants = roundGrants ?? Array.Empty<int>();
             CumulativeCosts = cumulativeCosts;
             TotalDays = totalDays;
@@ -125,11 +133,32 @@ namespace CLSR.Simulation
         /// </summary>
         public IReadOnlyList<int> RoundGrants { get; }
         /// <summary>
-        /// Shared-path rules (the six-round Cedar Valley run): a plan is a set of destinations,
+        /// Shared-path rules (the four-round Cedar Valley run and the archived six-round run): a plan is a set of destinations,
         /// each site costs its authored points the first time any team reaches it, a joint plan
         /// pays every newly reached site once, and the round grants are the only source of points.
         /// </summary>
         public bool SharedPathPricing => RoundGrants.Count > 0;
+        /// <summary>
+        /// Shared-path rounds: the most unspent points that carry into the next round (the rest
+        /// expire before the next grant), or -1 when every unspent point carries over.
+        /// </summary>
+        public int CarryLimit { get; }
+        public bool LimitedCarry => CarryLimit >= 0;
+        /// <summary>
+        /// Telescope coordination (the four-round Cedar Valley run): distinct completed sightings
+        /// confirm a branch's exact original total once a strict majority of its sites has been
+        /// seen. Reaching a site reveals only its own rescue outcome, never totals beyond it.
+        /// </summary>
+        public bool TelescopeVerification { get; }
+        /// <summary>Reaching a site reveals its own outcome only (no subtree or child-branch totals).</summary>
+        public bool LocalRevealOnly => TelescopeVerification;
+        /// <summary>Identifier of the rules in force, for research logs (empty on authored maps).</summary>
+        public string RulesetId { get; }
+        /// <summary>
+        /// False: no branch number is public before it is confirmed. The branch records then hold
+        /// <see cref="BranchReportSpec.Unknown"/>, which <see cref="PublicView"/> never shows.
+        /// </summary>
+        public bool InitialEstimates { get; }
         public int TotalDays { get; }
         public int TotalPoints { get; }
         public bool CumulativeCosts { get; }
@@ -165,6 +194,36 @@ namespace CLSR.Simulation
             return leaves;
         }
 
+        /// <summary>First-level site whose branch contains <paramref name="id"/>, or null for Camp and unknown ids.</summary>
+        public string BranchRootOf(string id)
+        {
+            List<NodeSpec> path = PathFromCamp(id);
+            return path.Count > 0 ? path[0].Id : null;
+        }
+
+        /// <summary>Every non-Camp site of the branch rooted at <paramref name="rootId"/>, in authored order.</summary>
+        public List<string> BranchSites(string rootId)
+        {
+            var sites = new List<string>();
+            foreach (NodeSpec node in Nodes)
+                if (node.Id != CampId && BranchRootOf(node.Id) == rootId) sites.Add(node.Id);
+            return sites;
+        }
+
+        /// <summary>
+        /// Distinct sightings that confirm a branch: a strict majority of its original sites,
+        /// floor(n / 2) + 1. Exactly half is not enough.
+        /// </summary>
+        public int VerificationThreshold(string rootId) => BranchSites(rootId).Count / 2 + 1;
+
+        /// <summary>Hidden: everyone originally on the branch. Released only through verification.</summary>
+        public int OriginalBranchTotal(string rootId)
+        {
+            int total = 0;
+            foreach (string id in BranchSites(rootId)) total += Get(id).Survivors;
+            return total;
+        }
+
         /// <summary>
         /// The same terrain under shared-path round rules: same nodes, site costs and survivor
         /// placements, no storage rewards, and the given round grants, public branch text and
@@ -174,7 +233,7 @@ namespace CLSR.Simulation
             IReadOnlyList<BranchReportSpec> branches, IReadOnlyList<IntelReportSpec> reports)
         {
             if (roundGrants == null || roundGrants.Count == 0)
-                throw new ArgumentException("Shared-path rounds need at least one round grant.", nameof(roundGrants));
+                throw new ArgumentException(Loc.T("scenario.1244", "Shared-path rounds need at least one round grant."), nameof(roundGrants));
             var nodes = new List<NodeSpec>();
             foreach (NodeSpec node in Nodes)
                 nodes.Add(new NodeSpec(node.Id, node.ParentId, node.Depth, node.Difficulty, node.Survivors, 0));
@@ -230,18 +289,20 @@ namespace CLSR.Simulation
         public List<string> Validate()
         {
             var errors = new List<string>();
-            if (TotalDays < 1) errors.Add("Scenario must contain at least one day.");
+            if (TotalDays < 1) errors.Add(Loc.T("scenario.1245", "Scenario must contain at least one day."));
             if (DailyCap < 1 || MaxExpeditions < 1)
-                errors.Add("Scenario must allow at least one logistics point and one expedition per day.");
-            if (TotalPoints < 0) errors.Add("Scenario logistics pool cannot be negative.");
+                errors.Add(Loc.T("scenario.1246", "Scenario must allow at least one logistics point and one expedition per day."));
+            if (TotalPoints < 0) errors.Add(Loc.T("scenario.1247", "Scenario logistics pool cannot be negative."));
+            if (!SharedPathPricing && (LimitedCarry || TelescopeVerification))
+                errors.Add(Loc.T("scenario.1248", "A carry limit and telescope verification need shared-path rounds."));
             if (SharedPathPricing)
             {
-                if (RoundGrants.Count != TotalDays) errors.Add("Shared-path rounds need one grant per round.");
+                if (RoundGrants.Count != TotalDays) errors.Add(Loc.T("scenario.1249", "Shared-path rounds need one grant per round."));
                 foreach (int grant in RoundGrants)
-                    if (grant < 0) errors.Add("Round grants cannot be negative.");
+                    if (grant < 0) errors.Add(Loc.T("scenario.1250", "Round grants cannot be negative."));
                 foreach (NodeSpec node in Nodes)
                     if (node.CacheReward > 0)
-                        errors.Add("Node " + node.Id + " has a storage reward; round grants are the only source of points.");
+                        errors.Add(Loc.T("scenario.reward", "Node {0} has a storage reward; round grants are the only source of points.", node.Id));
             }
 
             var seen = new HashSet<string>();
@@ -249,17 +310,17 @@ namespace CLSR.Simulation
             {
                 if (string.IsNullOrWhiteSpace(node.Id))
                 {
-                    errors.Add("Scenario contains a node with no ID.");
+                    errors.Add(Loc.T("scenario.1253", "Scenario contains a node with no ID."));
                     continue;
                 }
-                if (!seen.Add(node.Id)) errors.Add("Duplicate scenario node ID: " + node.Id);
+                if (!seen.Add(node.Id)) errors.Add(Loc.T("scenario.duplicate", "Duplicate scenario node ID: {0}", node.Id));
                 if (node.Difficulty < 0 || node.Survivors < 0 || node.CacheReward < 0)
-                    errors.Add("Node " + node.Id + " contains a negative value.");
+                    errors.Add(Loc.T("scenario.negative", "Node {0} contains a negative value.", node.Id));
             }
 
             if (!byId.ContainsKey(CampId))
             {
-                errors.Add("Scenario must contain the Camp node.");
+                errors.Add(Loc.T("scenario.1256", "Scenario must contain the Camp node."));
                 return errors;
             }
 
@@ -269,46 +330,53 @@ namespace CLSR.Simulation
                 NodeSpec parent = Get(node.ParentId);
                 if (parent == null)
                 {
-                    errors.Add("Node " + node.Id + " has missing parent " + node.ParentId + ".");
+                    errors.Add(Loc.T("scenario.parent", "Node {0} has missing parent {1}.", node.Id, node.ParentId));
                     continue;
                 }
-                if (node.Depth != parent.Depth + 1) errors.Add("Node " + node.Id + " has an invalid depth.");
+                if (node.Depth != parent.Depth + 1) errors.Add(Loc.T("scenario.depth", "Node {0} has an invalid depth.", node.Id));
                 if (!CumulativeCosts && node.Difficulty < parent.Difficulty)
-                    errors.Add("Difficulty decreases from " + parent.Id + " to " + node.Id + ".");
+                    errors.Add(Loc.T("scenario.decrease", "Difficulty decreases from {0} to {1}.", parent.Id, node.Id));
                 if (PathFromCamp(node.Id).Count == 0)
-                    errors.Add("Node " + node.Id + " does not connect back to Camp.");
+                    errors.Add(Loc.T("scenario.connect", "Node {0} does not connect back to Camp.", node.Id));
             }
 
             foreach (BranchReportSpec branch in Branches)
             {
                 NodeSpec root = Get(branch.RootId);
                 if (root == null || root.ParentId != CampId)
-                    errors.Add("Branch report " + branch.Name + " does not name a first-level node.");
+                    errors.Add(Loc.T("scenario.firstLevel", "Branch report {0} does not name a first-level node.", branch.Name));
+            }
+            if (TelescopeVerification)
+            {
+                if (Reports.Count > 0) errors.Add(Loc.T("scenario.1264", "Telescope verification replaces scheduled reports; remove them."));
+                foreach (NodeSpec node in Nodes)
+                    if (node.ParentId == CampId && node.Id != CampId && FindBranch(node.Id) == null)
+                        errors.Add(Loc.T("scenario.noEstimate", "First-level site {0} has no public branch estimate.", node.Id));
             }
 
             foreach (IntelReportSpec report in Reports)
             {
                 if (report.AfterDay < 1 || report.AfterDay >= TotalDays)
-                    errors.Add("Intelligence report after day " + report.AfterDay + " would never be released.");
+                    errors.Add(Loc.T("scenario.never", "Intelligence report after day {0} would never be released.", report.AfterDay));
                 if (report.NodeId.Length > 0)
                 {
                     NodeSpec node = Get(report.NodeId);
                     if (node == null)
                     {
-                        errors.Add("Intelligence report names unknown node " + report.NodeId + ".");
+                        errors.Add(Loc.T("scenario.unknownNode", "Intelligence report names unknown node {0}.", report.NodeId));
                         continue;
                     }
                     // A revised threshold must keep requirements non-decreasing away from Camp.
                     NodeSpec parent = Get(node.ParentId);
                     if (!CumulativeCosts && parent != null && parent.Id != CampId && report.NewDifficulty < parent.Difficulty)
-                        errors.Add("Intelligence report makes " + node.Id + " easier than its parent.");
+                        errors.Add(Loc.T("scenario.easier", "Intelligence report makes {0} easier than its parent.", node.Id));
                     foreach (string child in ChildrenOf(node.Id))
                         if (!CumulativeCosts && Get(child).Difficulty < report.NewDifficulty)
-                            errors.Add("Intelligence report makes " + node.Id + " harder than child " + child + ".");
+                            errors.Add(Loc.T("scenario.harder", "Intelligence report makes {0} harder than child {1}.", node.Id, child));
                 }
                 foreach (EstimateRevisionSpec revision in report.Revisions)
                     if (FindBranch(revision.RootId) == null)
-                        errors.Add("Estimate revision names unknown branch root " + revision.RootId + ".");
+                        errors.Add(Loc.T("scenario.unknownRoot", "Estimate revision names unknown branch root {0}.", revision.RootId));
             }
             return errors;
         }

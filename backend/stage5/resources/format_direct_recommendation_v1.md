@@ -1,0 +1,1 @@
+Return one JSON object with the fields plan_id, reason_id and limit_id. Choose a plan_id listed in eligible.plans, then one reason_id and one limit_id listed for that same plan. The team sees reviewed wording for those IDs, not your text. What the reason and limitation IDs state:
