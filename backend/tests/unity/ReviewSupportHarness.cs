@@ -46,7 +46,7 @@ public static class ReviewSupportHarness
             {
                 for (int p = 0; p < sites.Length; p++)
                 {
-                    Check(sim.BeginObservation(p, sites[p]) == CLSR.Simulation.ObservationError.None && sim.CompleteObservation(p),
+                    Check(sim.BeginObservation(p, sites[p]) == CLSR.Simulation.ObservationError.None && sim.CompleteObservation(p) && sim.SubmitReport(p, CLSR.Simulation.SightAnswer.Unsure),
                         "player " + (p + 1) + " looks at " + sites[p]);
                 }
                 sim.ReleaseObservations();

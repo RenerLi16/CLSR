@@ -345,6 +345,20 @@ internal static partial class CedarValleyBuilder
 
     private static void SaveForestMeshes(string group, IList<Mesh> meshes)
     {
+        if (freshMeshes != null)
+        {
+            // refreshing trees in place: hand the meshes over instead of replacing the pack
+            foreach (Mesh mesh in meshes)
+            {
+                if (mesh.vertexCount == 0) { UnityEngine.Object.DestroyImmediate(mesh); continue; }
+                var packed = new List<Color32>();
+                mesh.GetColors(packed);
+                mesh.SetColors(packed);
+                MeshUtility.SetMeshCompression(mesh, ModelImporterMeshCompression.Medium);
+                freshMeshes.Add(group + "/" + mesh.name, mesh);
+            }
+            return;
+        }
         Directory.CreateDirectory(MeshDir);
         string path = MeshDir + "/CV_" + group + ".asset";
         if (!meshAssets.ContainsKey(path))
@@ -452,6 +466,8 @@ internal static partial class CedarValleyBuilder
     // ================================================================== terrain + river
     private static void BuildTerrain()
     {
+        CedarLandMaps.Bake(model, practiceBuild);
+        LandscapeMaterials();
         var t = Group("Terrain");
         List<Mesh> chunks = CedarMeshes.TerrainChunks(model);
         List<Mesh> coarse = CedarMeshes.TerrainChunks(model, coarse: true);
@@ -481,6 +497,13 @@ internal static partial class CedarValleyBuilder
 
     private static void BuildTrailbeds()
     {
+        Mesh beds = Trailbeds();
+        SaveMeshes("Trailbeds", new[] { beds });
+        MeshObject("Packed snow trailbeds", landscape, beds, matTrailbed);
+    }
+
+    private static Mesh Trailbeds()
+    {
         var all = new MeshBuilder();
         foreach (TrailModel t in model.Trails)
         {
@@ -491,9 +514,7 @@ internal static partial class CedarValleyBuilder
             all.Append(mb, Matrix4x4.identity);
             UnityEngine.Object.DestroyImmediate(m);
         }
-        Mesh beds = all.ToMesh("Packed snow trailbeds");
-        SaveMeshes("Trailbeds", new[] { beds });
-        MeshObject("Packed snow trailbeds", landscape, beds, matTrailbed);
+        return all.ToMesh("Packed snow trailbeds");
     }
 
     // ================================================================== graph objects

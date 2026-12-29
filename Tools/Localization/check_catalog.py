@@ -29,13 +29,19 @@ CONSTANT = re.compile(r'const string (\w+)\s*=\s*' + STRING + r'\s*;')
 AUTHORED = re.compile(r'\[' + STRING + r'\]\s*=\s*' + KEY)
 ITEM = re.compile(r'Id = "([a-z_]+)"')
 OPTION = re.compile(r'\(\s*"([a-z_]+)", ' + STRING)
+# What players read instead of a recorded label: new SurveyOption("code", "label", …, screen: "text")
+SCREEN = re.compile(r'\(\s*"([a-z_]+)", ' + STRING + r'[^()]*?screen: ' + STRING)
 JOIN = re.compile(r'\s*\+\s*' + STRING)
 SLOT = re.compile(r'\{(\w+)(?::[^{}]*)?\}')
 # Values that only carry English grammar ("people were", "point"): a translation may leave them out.
-GRAMMAR = {"practice.confirm.explanation": {"people", "need"}, "result.arrived": {"1"}, "result.carried": {"1"},
-           "result.supply": {"1"}}
+GRAMMAR = {"practice.confirm.explanation": {"people", "need"}}
 # Drawn nowhere: offered only up to cedar_short_v3 and kept so that old records stay readable.
 RETIRED = {"proposal_reason.prefer_not_to_answer"}
+# Older words for the resource and for the first round. No player reads them, in any language.
+OLD_WORDS = re.compile(r"\bEP\b|\bcost(?:s|ing|ly)?\b|\bpractice\b|\b(?:expedition|logistics|available|unspent|unused) points?\b|\bpoints? (?:left|available)\b|\{\} points?\b", re.I)
+OLD_CHINESE = re.compile(r"\bEP\b|费用|成本|花费|练习|(?<!地)点数|出动点|教程")
+# Only for games of the earlier contracts (v5.* is what new games show), or part of the archived v16 mode.
+NOT_DRAWN = re.compile(r"^(?:v2|v3|v4|direct|v16|v16ai|briefing|budget|scout|alternate|setupOld)\.")
 FULL_WIDTH = re.compile(r'[０-９]')
 
 
@@ -77,12 +83,15 @@ def english_in_code():
             while more := JOIN.match(source, end):  # a template written over several lines
                 text, end = text + more[1], more.end()
             add(match[1], text, where)
+        if path.name == "AuthoredText.cs":
+            # stored texts are keys; a few are shown in other words, which the (key, text) pairs of the same file hold
+            shown = {match[1] for match in PAIR.finditer(source)}
+            for match in AUTHORED.finditer(source):
+                if match[2] not in shown:
+                    add(match[2], match[1], where)
         for match in PAIR.finditer(source):
             if not source[:match.start()].endswith(("Loc.T", "Loc.TryT", "Loc.Template")):
                 add(match[1], match[2], where)
-        if path.name == "AuthoredText.cs":
-            for match in AUTHORED.finditer(source):
-                add(match[2], match[1], where)
     constants, named = {}, []
     for path in sorted(SCRIPTS.rglob("*.cs")):
         source = path.read_text(encoding="utf-8")
@@ -103,9 +112,10 @@ def english_in_code():
             continue
         text = re.search(r"Text = " + STRING, block)
         add(item, text[1], where)
+        shown = {match[1]: match[3] for match in SCREEN.finditer(block)}
         for option in OPTION.finditer(block):
             if f"{item}.{option[1]}" not in RETIRED:
-                add(f"{item}.{option[1]}", option[2], where)
+                add(f"{item}.{option[1]}", shown.get(option[1], option[2]), where)
         item = None
     support_text(add)
     return found, problems
@@ -122,6 +132,25 @@ def support_text(add):
         for part in ("reasons", "limits"):
             for entry in data[part]:
                 add(f"{prefix}.{part}.{entry['id']}", entry["text"], name)
+    # cedar-catalog-3 and -4 are what the service still tells games that were made with the v4 contract.
+    for name in ("catalog_v3.json", "catalog_v4.json"):
+        data = json.loads((resources / name).read_text(encoding="utf-8"))
+        for entry in data["insights"]:
+            add(f"v4.reasons.{entry['id']}", entry["reason"], name)
+            add(f"v4.questions.{entry['id']}", entry["question"], name)
+        for entry in data["limits"]:
+            add(f"v4.limits.{entry['id']}", entry["text"], name)
+    # cedar-catalog-5: the game holds the same English in SupportText.cs, so a difference between the two is reported here.
+    name = "catalog_v5.json"
+    data = json.loads((resources / name).read_text(encoding="utf-8"))
+    add("v5.open", "I recommend {targets} for {cost} LP.", "display.py")
+    add("direct.open", "I recommend {targets} for {cost} {unit}.", "display.py")  # what the earlier catalogs still use
+    for entry in data["insights"]:
+        add(f"v5.reasons.{entry['id']}", entry["reason"], name)
+        for wording, text in entry["questions"].items():
+            add(f"v5.questions.{entry['id']}.{wording}", text, name)
+    for entry in data["limits"]:
+        add(f"v5.limits.{entry['id']}", entry["text"], name)
 
 
 def check_service(code, entries, found):
@@ -138,14 +167,17 @@ def check_service(code, entries, found):
 
     for key in ("open", "none"):
         same("direct." + key, data["direct"][key])
+    same("v5.open", data["catalogs"]["cedar-catalog-5"]["direct"]["open"])
     for key in ("pair", "list"):
         same("arg." + key, data["arg"][key])
     same("list.comma", data["comma"])
     keys = {english: key for key, (english, _) in found.items() if key.startswith(("branch.", "sight.", "setupOld."))}
     for english, text in data["branches"].items():
         same(keys.get(english, english), text)
-    for prefix, catalog in (("v2", "cedar-catalog-1"), ("v3", "cedar-catalog-2")):
+    for prefix, catalog in (("v2", "cedar-catalog-1"), ("v3", "cedar-catalog-2"), ("v4", "cedar-catalog-3"), ("v4", "cedar-catalog-4"), ("v5", "cedar-catalog-5")):
         for part, texts in data["catalogs"][catalog].items():
+            if part in ("extends", "direct"):
+                continue
             for key, text in texts.items():
                 same(f"{prefix}.{part}.{key}", text)
     return problems
@@ -169,6 +201,19 @@ def check(found, name, entries):
     return problems
 
 
+def check_words(found, name, entries):
+    """One word for the resource (LP) and one for the first round, in everything a player reads."""
+    problems = []
+    for key, (english, where) in sorted(found.items()):
+        if NOT_DRAWN.match(key):
+            continue
+        if old := OLD_WORDS.search(SLOT.sub("{}", english)):
+            problems.append(f"{where}: {key} still says {old[0]!r}: {english[:90]!r}")
+        if old := OLD_CHINESE.search(SLOT.sub("{}", entries.get(key, ""))):
+            problems.append(f"{name}: {key} still says {old[0]!r}: {entries[key][:60]!r}")
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--list", action="store_true", help="print every key with its English text")
@@ -182,7 +227,7 @@ def main():
     catalogs = sorted(CATALOGS.glob("*.txt"))
     for path in catalogs:
         entries, bad = read_catalog(path)
-        problems += bad + check(found, path.name, entries) + check_service(path.stem, entries, found)
+        problems += bad + check(found, path.name, entries) + check_service(path.stem, entries, found) + check_words(found, path.name, entries)
         unused = sorted(entries.keys() - found.keys())
         print(f"{path.name}: {len(entries)} entries, {len(found)} used in code, {len(unused)} unused")
         if options.unused:

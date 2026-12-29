@@ -44,7 +44,7 @@ public sealed partial class ReviewStudyFlow
         if (selection != null && selection.SelectedNode != node) selection.SelectNode(node);
         liteDestination = node;
         liteDraftPoints = draft.Find(leg => leg.targetNodeId == node.nodeId)?.assignedGroups ?? 1;
-        error = null;
+        Tell(null);
     }
 
     private void CloseLiteDraft()
@@ -72,7 +72,7 @@ public sealed partial class ReviewStudyFlow
             draft.Add(new ExpeditionAssignment { targetNodeId = id, assignedGroups = liteDraftPoints });
         }
         else current.assignedGroups = liteDraftPoints;
-        error = null;
+        Tell(null);
         CloseLiteDraft();
     }
 
@@ -102,10 +102,11 @@ public sealed partial class ReviewStudyFlow
     private Rect LiteSideRect => Rect.MinMaxRect(LitePad + LiteRail, LiteMapRect.y + 4 * LiteScale,
         LitePad + LiteRail + LiteSideWidth, LiteMapRect.yMax - 3 * LiteScale);
 
-    private int LiteSecondsRemaining => Mathf.Max(0, Mathf.CeilToInt(phaseEnds - Time.unscaledTime));
+    private int LiteSecondsRemaining => OnlineScored ? Room.SecondsLeft : Mathf.Max(0, Mathf.CeilToInt(phaseEnds - Time.unscaledTime));
 
     private void AdvanceLiteBoard()
     {
+        if (OnlineScored) return; // shared steps belong to the room service
         CloseLiteDraft();
         liteNoteScroll = Vector2.zero;
         switch (phase)
@@ -116,7 +117,7 @@ public sealed partial class ReviewStudyFlow
             case Phase.PracticeResult: NextScenario(); break;
             case Phase.Discuss when SharedRounds && PlanShortfallText() != null:
             case Phase.FinalPlan when SharedRounds && PlanShortfallText() != null:
-                error = PlanShortfallText(); // stays editable; nothing is locked or sent
+                Tell(PlanShortfall()); // stays editable; nothing is locked or sent
                 break;
             case Phase.Discuss:
                 provisional = CopyPlan();

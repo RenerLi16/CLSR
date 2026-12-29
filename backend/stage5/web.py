@@ -1,11 +1,14 @@
 """The hosted support service for the public web game: a small WSGI application behind managed HTTPS.
 
 It reuses the Stage 5 service as it is (contract, replay, eligibility, provider, wording) and adds what a public
-address needs: exact browser origins, one fixed board, durable limits on model attempts, and a switch that is off
+address needs: exact browser origins, a fixed list of boards for each contract, durable limits on model attempts, and a switch that is off
 unless the operator turns it on. The development server in server.py stays private and is not used here.
 
     gunicorn -c backend/stage5/deploy/gunicorn.conf.py "backend.stage5.web:production()"
     python3 -B -m backend.stage5.web status        # private readiness and today's totals, for the operator
+
+The room service of the online game uses two more routes (rooms.py). They need a service credential, refuse every
+browser, and can be the only billable ones: CLSR_WEB_PUBLIC_ROUTES=0 closes the routes of the one-device web game.
 
 An Origin header limits which web pages can use this address. It does not prove who is asking, so the attempt
 limits are what bounds spending. See deploy/README.md."""
@@ -22,14 +25,15 @@ from pathlib import Path
 
 from ..openai_provider import DEFAULT_MODEL, ProviderFailure
 from .choices import RESOURCES, catalog
-from .contract import TOKEN, loads, matches
+from .contract import TOKEN, loads, matches, public_board
 from .display import check_all
 from .prompt import instructions, response_format
 from .providers import OpenAIProvider
 from .quota import Ledger
-from .server import END_ROUTE, MAX_BODY, ROUTE, SupportService
+from .server import (ANSWERS_END_ROUTE, ANSWERS_ROUTE, END_ROUTE, MAX_BODY, REPORTS_END_ROUTE, REPORTS_ROUTE, ROUTE, SupportService, check_reports)
 from .sessions import Refused, Registry
-from .versions import CONTRACT_VERSION, OBSERVATION
+from . import rooms
+from .versions import ANSWERS_CONTRACT, CONTRACT_VERSION, HOSTED_ANSWER_BOARDS, HOSTED_REPORT_BOARDS, OBSERVATION, REPORTS_CONTRACT
 from ..support import DIRECT, DISSENT, fields, require
 
 
@@ -46,6 +50,7 @@ REQUESTS_PER_MINUTE = 600            # everything from allowed pages, also what 
 # names; anything else a player's browser receives is treated as a generic failure.
 CODES = {
     "invalid_support_request": 400, "invalid_content_length": 400, "incomplete_body": 400, "unsupported_board": 400,
+    rooms.DENIED: 401,
     "origin_denied": 403, "host_denied": 403, "preflight_denied": 403,
     "not_found": 404, "method_not_allowed": 405, "request_timeout": 408,
     "provider_mismatch": 409, "version_changed": 409, "model_changed": 409, "game_changed": 409, "stale_round": 409,
@@ -57,7 +62,7 @@ CODES = {
     "support_disabled": 503, "storage_unavailable": 503, "too_many_games": 503, "busy": 503,
     "provider_timeout": 504,
 }
-REASONS = {200: "OK", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
+REASONS = {200: "OK", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
            408: "Request Timeout", 409: "Conflict", 410: "Gone", 413: "Content Too Large", 415: "Unsupported Media Type",
            422: "Unprocessable Content", 429: "Too Many Requests", 500: "Internal Server Error", 502: "Bad Gateway",
            503: "Service Unavailable", 504: "Gateway Timeout"}
@@ -102,20 +107,24 @@ class HostedProvider(OpenAIProvider):
 
 
 class HostedService(SupportService):
-    """The Stage 5 service for one public board, with its attempts counted."""
+    """The Stage 5 service for the public boards of released games, with its attempts counted."""
 
     def __init__(self, provider, clock=time.monotonic):
         super().__init__(provider)
         self.registry = Registry(clock, MAX_GAMES)
         self._clock = clock
-        self.board = json.loads((RESOURCES / "hosted_board_v3.json").read_text(encoding="utf-8"))
+        # Whole public boards by contract, on the browser routes and the room routes alike. The earlier contract has V3
+        # only. Development boards, unknown names and other prices under a known name are refused here.
+        self.boards = {CONTRACT_VERSION: (json.loads((RESOURCES / "hosted_board_v3.json").read_text(encoding="utf-8")),),
+                       REPORTS_CONTRACT: tuple(public_board(board) for board in HOSTED_REPORT_BOARDS),
+                       ANSWERS_CONTRACT: tuple(public_board(board) for board in HOSTED_ANSWER_BOARDS)}
 
-    def answer(self, raw):
-        # Only the map this game ships. Anything malformed falls through to the typed contract.
+    def answer(self, raw, every_locale=False, contract=CONTRACT_VERSION):
+        # Only the maps that released games ship. Anything malformed falls through to the typed contract.
         if type(raw) is dict and type(raw.get("input")) is dict and type(raw["input"].get("board")) is dict:
-            if raw["input"]["board"] != self.board:
+            if raw["input"]["board"] not in self.boards[contract]:
                 raise Refused(400, "unsupported_board")
-        return super().answer(raw)
+        return super().answer(raw, every_locale, contract)
 
     def _generate(self, request, provider):
         request.reserved, started = None, self._clock()
@@ -128,9 +137,9 @@ class HostedService(SupportService):
                                 **({"succeeded": 1} if status == 200 else {"failed": 1}))
         return status, body
 
-    def end(self, raw):
+    def end(self, raw, contract=CONTRACT_VERSION):
         fields(raw, "version", "game")
-        require(raw["version"] == CONTRACT_VERSION)
+        require(raw["version"] == contract)
         matches(TOKEN, raw["game"])
         # Known, unknown and repeated tokens are answered alike. The registry's markers are bounded and expire;
         # the ledger's keep a game that spent an attempt closed after a restart too.
@@ -160,12 +169,17 @@ class Throttle:
 
 
 class WebApp:
-    """`origins` are the exact documents allowed to call. `hosts` empty means the Host header is not checked."""
+    """`origins` are the exact documents allowed to call. `hosts` empty means the Host header is not checked.
+    `public` False closes the browser routes; `room_credentials` open the internal ones."""
 
-    def __init__(self, service, origins, hosts=(), clock=time.monotonic, requests_per_minute=REQUESTS_PER_MINUTE):
+    def __init__(self, service, origins, hosts=(), clock=time.monotonic, requests_per_minute=REQUESTS_PER_MINUTE,
+                 public=True, room_credentials=()):
         self.service, self.origins, self.hosts = service, frozenset(origins), frozenset(hosts)
-        self._actions = {ROUTE: service.answer, END_ROUTE: service.end}
+        self._actions = {ROUTE: service.answer, END_ROUTE: service.end, REPORTS_ROUTE: service.answer_reports, REPORTS_END_ROUTE: service.end_reports,
+                         ANSWERS_ROUTE: service.answer_answers, ANSWERS_END_ROUTE: service.end_answers} if public else {}
         self._throttle = Throttle(requests_per_minute, clock)
+        self._rooms = rooms.RoomRoutes(service, room_credentials) if room_credentials else None
+        self._room_throttle = Throttle(requests_per_minute, clock)  # visitors cannot use up the rooms' share
         self._handling = threading.BoundedSemaphore(MAX_HANDLED)
 
     def __call__(self, environ, start_response):
@@ -195,6 +209,8 @@ class WebApp:
             if method != "GET":
                 raise Refused(405, "method_not_allowed")
             return 200, {"status": "ok"}
+        if path in rooms.ROUTES and self._rooms is not None:
+            return self._room(environ, method, path, origin)
         action = self._actions.get(path)
         if action is None:
             raise Refused(404, "not_found")
@@ -210,6 +226,24 @@ class WebApp:
             return self._preflight(environ, headers)
         if not self._throttle.allows():
             raise Refused(429, "rate_limited")
+        return self._handle(environ, action)
+
+    def _room(self, environ, method, path, origin):
+        """Machine to machine. The credential is checked before anything is read; a request from any web page is refused."""
+        if method != "POST":
+            raise Refused(405, "method_not_allowed")
+        if self.hosts and environ.get("HTTP_HOST", "").lower() not in self.hosts:
+            raise Refused(403, "host_denied")
+        if origin is not None:
+            raise Refused(403, "origin_denied")
+        value = environ.get("HTTP_AUTHORIZATION")
+        if not self._rooms.admits([] if value is None else [value]):
+            raise Refused(401, rooms.DENIED)
+        if not self._room_throttle.allows():
+            raise Refused(429, "rate_limited")
+        return self._handle(environ, self._rooms.actions[path])
+
+    def _handle(self, environ, action):
         if not _is_json(environ.get("CONTENT_TYPE", "")):
             raise Refused(415, "expected_json")
         length = _declared_length(environ)
@@ -322,10 +356,21 @@ def ledger_path(env):
     return path
 
 
+def routes(env):
+    """Which routes exist: (public browser routes, credentials of the room service)."""
+    public = env.get("CLSR_WEB_PUBLIC_ROUTES", "1")
+    if public not in ("0", "1"):
+        raise BadSetting("CLSR_WEB_PUBLIC_ROUTES must be 1 or 0.")
+    found = rooms.credentials(env.get(rooms.SETTING, ""))
+    if public == "0" and not found:
+        raise BadSetting(f"CLSR_WEB_PUBLIC_ROUTES is 0 and {rooms.SETTING} is empty: nobody could use this service.")
+    return public == "1", found
+
+
 def live_settings(env):
     """Everything a billable service needs, or BadSetting. Reads nothing from the network."""
     origins = allowed_origins(env.get("CLSR_WEB_ALLOWED_ORIGINS", ""))
-    if not origins:
+    if not origins and routes(env)[0]:
         raise BadSetting("CLSR_WEB_ALLOWED_ORIGINS is empty.")
     return {"origins": origins, "daily": limit(env, "CLSR_WEB_DAILY_CALLS", 100_000),
             "per_minute": limit(env, "CLSR_WEB_CALLS_PER_MINUTE", 1000),
@@ -347,12 +392,13 @@ def one_process(path):
 
 
 def check_texts():
-    """Loads every fixed text of the hosted board once, so a broken image fails at start."""
+    """Loads every fixed text of the hosted boards once, so a broken image fails at start."""
     catalog(OBSERVATION.ruleset)
     for condition in (DIRECT, DISSENT):
         instructions(condition, OBSERVATION.ruleset)
         response_format(condition, OBSERVATION.ruleset)
-    check_all([OBSERVATION.ruleset])
+    check_reports(HOSTED_REPORT_BOARDS, HOSTED_ANSWER_BOARDS)  # development boards are refused here, and the image holds none of them
+    check_all([OBSERVATION.ruleset], HOSTED_REPORT_BOARDS, HOSTED_ANSWER_BOARDS)
 
 
 def build(provider, origins, hosts=(), clock=time.monotonic, **options):
@@ -367,9 +413,10 @@ def production():
     try:
         check_texts()
         hosts = public_hosts(env.get("CLSR_WEB_PUBLIC_HOST", ""))
+        public, room_credentials = routes(env)
         if env.get("CLSR_ALLOW_LIVE") != "1":
             print("CLSR hosted support: disabled. Every request is answered without a model call.", flush=True)
-            return build(None, allowed_origins(env.get("CLSR_WEB_ALLOWED_ORIGINS", "")), hosts)
+            return build(None, allowed_origins(env.get("CLSR_WEB_ALLOWED_ORIGINS", "")), hosts, public=public, room_credentials=room_credentials)
         settings = live_settings(env)
         provider = HostedProvider.from_environment()
         holder = one_process(settings["path"])
@@ -382,7 +429,7 @@ def production():
         raise SystemExit(NOT_STARTED) from None
     provider.attach(ledger, settings["max_active"]).process_lock = holder
     print("CLSR hosted support: live. Model attempts are billable and limited.", flush=True)
-    return build(provider, settings["origins"], hosts)
+    return build(provider, settings["origins"], hosts, public=public, room_credentials=room_credentials)
 
 
 # ----- For the operator, on the server only
@@ -392,16 +439,19 @@ def status(out=print):
     env = os.environ
     live, problems = env.get("CLSR_ALLOW_LIVE") == "1", []
     out(f"live support      {'on' if live else 'off (CLSR_ALLOW_LIVE is not 1)'}")
-    for check in (check_texts, lambda: public_hosts(env.get("CLSR_WEB_PUBLIC_HOST", "")), lambda: live_settings(env)):
+    for check in (check_texts, lambda: public_hosts(env.get("CLSR_WEB_PUBLIC_HOST", "")), lambda: routes(env), lambda: live_settings(env)):
         try:
             check()
         except ValueError as problem:
-            problems.append(str(problem))
+            if str(problem) not in problems:
+                problems.append(str(problem))
     try:
         OpenAIProvider(env.get("CLSR_OPENAI_MODEL", DEFAULT_MODEL), env.get("OPENAI_API_KEY", ""))
     except ValueError as problem:
         problems.append(str(problem))
     out(f"allowed origins   {len([o for o in env.get('CLSR_WEB_ALLOWED_ORIGINS', '').split(',') if o.strip()])}")
+    out(f"browser routes    {'closed' if env.get('CLSR_WEB_PUBLIC_ROUTES') == '0' else 'open'}")
+    out(f"room routes       {'open' if env.get(rooms.SETTING, '').strip() else 'closed'}")
     try:
         path = ledger_path(env)
         if path.exists():

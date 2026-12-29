@@ -236,8 +236,8 @@ namespace CLSR.Offline.Tests
             // Every condition (neutral, sample, mock reply, failure) goes through ShowIntervention's single timer.
             Assert.Equal(1, Regex.Matches(flow + support, @"Timed\(Phase\.Intervention").Count, "one intervention timer");
             Assert.True(support.Contains("Timed(Phase.Intervention, StudyProtocol.InterventionReadingSeconds)"), "reading timer constant");
-            Assert.Equal(1, Regex.Matches(support, @"ShowIntervention\(Loc\.T\(""ai\.399"", ""Practice message""\), PracticeMessage, false\)").Count, "one fixed practice text for every condition");
-            Assert.Equal(1 + 4, Regex.Matches(support, @"ShowIntervention\((Loc\.T\(|UnavailableTitle)").Count, "practice; then neutral, offline sample, mock reply, failure");
+            Assert.Equal(1, Regex.Matches(support, @"ShowIntervention\(\(\) => Loc\.T\(""ai\.399"", ""Tutorial message""\), InEveryLanguage\(\(\) => PracticeMessage\), false\)").Count, "one fixed practice text for every condition");
+            Assert.Equal(1 + 4, Regex.Matches(support, @"ShowIntervention\(\(\) => (Loc\.T\(|UnavailableTitle)").Count, "practice; then neutral, offline sample, mock reply, failure");
         }
 
         [Test]

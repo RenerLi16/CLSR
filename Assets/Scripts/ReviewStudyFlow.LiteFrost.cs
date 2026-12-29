@@ -54,7 +54,7 @@ public sealed partial class ReviewStudyFlow
         FrostUi.Panel(timer);
         string stage = phase switch
         {
-            Phase.Practice => Loc.T("hud.177", "Practice"),
+            Phase.Practice => Loc.T("hud.177", "Tutorial Round"),
             Phase.Discuss => Loc.T("lite.1462", "Discuss"),
             Phase.Reconsider => Loc.T("lite.1463", "Reconsider"),
             Phase.FinalPlan => Loc.T("lite.1464", "Final plan"),
@@ -129,7 +129,7 @@ public sealed partial class ReviewStudyFlow
         GUILayout.BeginArea(new Rect(side.x + pad, side.y + pad, side.width - 2 * pad, side.height - 2 * pad));
         string caption = phase switch
         {
-            Phase.Practice => Loc.T("lite.1476", "PRACTICE DISPATCH"),
+            Phase.Practice => Loc.T("lite.1476", "TUTORIAL DISPATCH"),
             Phase.Discuss => Loc.T("lite.1477", "TEAM DISCUSSION"),
             Phase.Reconsider => Loc.T("lite.1478", "FURTHER DISCUSSION"),
             _ => Loc.T("lite.1479", "FINAL PLAN")
@@ -189,11 +189,11 @@ public sealed partial class ReviewStudyFlow
         bool frontier = known != null && !known.KnownRemainingBeyond.HasValue && known.KnownBranchRemaining.HasValue;
         KnownRow(Loc.T("lite.1492", "Survivors here"), known?.KnownRemainingHere);
         KnownRow(frontier ? Loc.T("lite.1493", "Branch total") : Loc.T("lite.1494", "Survivors beyond"), known?.KnownRemainingBeyond ?? known?.KnownBranchRemaining);
-        KnownRow(scenario.Spec.CumulativeCosts ? Loc.T("lite.1495", "Crossing cost") : Loc.T("lite.1496", "Minimum LP to pass"), known?.KnownDifficulty);
+        KnownRow(scenario.Spec.CumulativeCosts ? Loc.T("lite.1495", "Crossing LP") : Loc.T("lite.1496", "Minimum LP to pass"), known?.KnownDifficulty);
         string note = Loc.Authored(scenario.GetDefinition(id)?.playerNote);
         if (!string.IsNullOrEmpty(note)) FrostUi.SecondaryText(note);
 
-        FrostUi.Section(Loc.T("labels.1421", "Logistics"));
+        FrostUi.Section(Loc.T("labels.1421", "LP"));
         if (max == 0)
             FrostUi.Status(draft.Count >= game.MaxExpeditionsPerDay ? Loc.T("lite.1497", "Dispatch limit reached for today.") : Loc.T("lite.1498", "No LP available today."),
                 FrostUi.Tone.Warning);
@@ -241,7 +241,7 @@ public sealed partial class ReviewStudyFlow
         FrostUi.Column(side.width - 2 * pad);
         GUILayout.BeginArea(new Rect(side.x + pad, side.y + pad, side.width - 2 * pad, side.height - 2 * pad));
         DayOutcome outcome = game.LastOutcome;
-        FrostUi.Label(phase == Phase.PracticeResult ? Loc.T("lite.1505", "PRACTICE RESULT") : Loc.T("lite.1506", "DAY RESULT"), FrostUi.Caption);
+        FrostUi.Label(phase == Phase.PracticeResult ? Loc.T("lite.1505", "TUTORIAL RESULTS") : Loc.T("lite.1506", "DAY RESULT"), FrostUi.Caption);
         FrostUi.Label(outcome != null ? Loc.T("lite.1507", "Day {0} results", outcome.Day) : Loc.T("round.204", "Results"), FrostUi.Heading);
         if (outcome != null)
         {
@@ -270,7 +270,7 @@ public sealed partial class ReviewStudyFlow
         Rect arrow = new(Screen.width - p - 195 * s, Screen.height - LiteBottom + 4 * s, 195 * s, Mathf.Max(44f, 49 * s));
         string action = phase switch
         {
-            Phase.Practice => Loc.T("lite.1510", "Run practice"),
+            Phase.Practice => Loc.T("lite.1510", "Run tutorial"),
             Phase.PracticeResult => Loc.T("lite.1511", "Start scenario"),
             Phase.Discuss => Loc.T("round.218", "Lock plan"),
             Phase.FinalPlan => Loc.T("round.219", "Lock final plan"),

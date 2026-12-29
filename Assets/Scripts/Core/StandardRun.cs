@@ -85,7 +85,7 @@ namespace CLSR.Simulation
                 if (site.Id == ScenarioSpec.CampId) { errors.Add(Loc.T("scenario.1278", "Camp cannot be overridden; it is free and empty.")); continue; }
                 if (!authored.Contains(site.Id)) { errors.Add(Loc.T("scenario.unknownSite", "Unknown site ID {0}.", site.Id)); continue; }
                 if (sites.ContainsKey(site.Id)) { errors.Add(Loc.T("scenario.duplicateSite", "Duplicate site ID {0}.", site.Id)); continue; }
-                if (site.Cost < 1) errors.Add(Loc.T("scenario.siteCost", "Site {0} must cost at least 1 point.", site.Id));
+                if (site.Cost < 1) errors.Add(Loc.T("scenario.siteCost", "Site {0} must need at least 1 LP.", site.Id));
                 if (site.Survivors < 0 || site.Survivors > MaxSurvivorsPerSite)
                     errors.Add(Loc.T("scenario.sitePeople", "Site {0} must hold 0 to {1} people.", site.Id, MaxSurvivorsPerSite));
                 sites[site.Id] = site;

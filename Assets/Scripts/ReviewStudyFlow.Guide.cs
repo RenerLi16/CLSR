@@ -120,15 +120,13 @@ public sealed partial class ReviewStudyFlow
     }
 
     private bool GuideReviewing => !TourOpen && guideReview >= 0;
-    /// <summary>While a player writes a private note, the editor has the screen: the step stays active, only its card and controls step aside.</summary>
-    private bool GuideHidden => noteSite != null;
     /// <summary>The lit control is live: an unfinished action step that is not being re-read or restarted.</summary>
     private bool GuideLive => !TourOpen && !GuideReviewing && !guideConfirming && CurrentGuide is GuideStep step && step.Done != null;
     /// <summary>Everything outside the lit controls is shielded. Lifts if a target cannot be found, so nobody gets stuck.</summary>
     private bool GuideGuards => !helpOpen && CurrentGuide is GuideStep step && (!step.Free || GuideReviewing || guideConfirming || TourOpen) &&
         !(GuideLive && guideMissingSince >= 0f && Time.unscaledTime - guideMissingSince > 2.5f);
 
-    private bool IsPointerGuarded(Vector2 pointer) => !GuideHidden && CurrentGuide != null && guideBox.Contains(pointer) || GuideGuards && !GuideLit(pointer);
+    private bool IsPointerGuarded(Vector2 pointer) => CurrentGuide != null && guideBox.Contains(pointer) || GuideGuards && !GuideLit(pointer);
 
     private bool GuideLit(Vector2 pointer)
     {
@@ -217,7 +215,7 @@ public sealed partial class ReviewStudyFlow
             // forward again, ending on the live step exactly as it was left
             int next = NextExplained(guideReview, 1);
             guideReview = next >= 0 && next < guideIndex ? next : -1;
-            rangeHint = null;
+            rangeMissed = null;
             guideSpot = -1;
             guideSince = Time.unscaledTime;
             return;
@@ -235,7 +233,7 @@ public sealed partial class ReviewStudyFlow
         int previous = NextExplained(GuideReviewing ? guideReview : guideIndex, -1);
         if (previous < 0) return;
         guideReview = previous;
-        rangeHint = null; // feedback on the last answer ends when the player leaves the question
+        rangeMissed = null; // feedback on the last answer ends when the player leaves the question
         guideSpot = -1;
         guideSince = Time.unscaledTime;
     }
@@ -250,13 +248,13 @@ public sealed partial class ReviewStudyFlow
     /// <summary>Explanations only: an action is done once, where it belongs. Nothing the map no longer shows is read back.</summary>
     private bool Reviewable(GuideStep step) => step.Done == null && !step.NoReview && UsesHud &&
         (phase == Phase.Result || phase == Phase.PracticeResult ? step.Moment == PracticeSections :
-            !step.BeforeRelease || phase == Phase.Observe || phase == Phase.TelescopeSelect || phase == Phase.Initial);
+            !step.BeforeRelease || phase == Phase.Observe || phase == Phase.TelescopeSelect || phase == Phase.TelescopeReport);
 
     // ------------------------------------------------------------------ input
     /// <summary>Call before the screen draws: stray clicks, drags, wheel and keys never reach what is underneath.</summary>
     private void GuardGuideInput()
     {
-        if (CurrentGuide == null || GuideHidden) return;
+        if (CurrentGuide == null) return;
         Event input = Event.current;
         bool guards = GuideGuards;
         if (input.isMouse || input.type == EventType.ScrollWheel)
@@ -283,7 +281,7 @@ public sealed partial class ReviewStudyFlow
     private void GuardGuideKeys()
     {
         Event input = Event.current;
-        if (input.type != EventType.KeyDown || CurrentGuide == null || GuideHidden || !GuideGuards) return;
+        if (input.type != EventType.KeyDown || CurrentGuide == null || !GuideGuards) return;
         if (input.keyCode != KeyCode.None) GuideKeys(input);
         input.Use();
     }
@@ -320,7 +318,7 @@ public sealed partial class ReviewStudyFlow
     // Tab moves between the lit control and the box's buttons; Enter or Space uses the one in focus.
     private void GuideKeys(Event input)
     {
-        int count = guideButtons.Count + GuideKeyBase;
+        int count = guideButtons.Count + GuideKeyBase + 1; // the last stop is 文/A
         switch (input.keyCode)
         {
             case KeyCode.Tab:
@@ -344,6 +342,7 @@ public sealed partial class ReviewStudyFlow
             case KeyCode.KeypadEnter:
             case KeyCode.Space:
                 guideKeyVisible = true;
+                if (GuideAtLanguage) { LanguagePicker.OpenByKeyboard(); break; }
                 if (Time.unscaledTime - guideSince < StepSettle) break; // a held or repeated key finishes one step only
                 if (GuideKeyBase == 1 && guideKey == 0) { if (CurrentGuide.Perform != null) QueueGuide(CurrentGuide.Perform); else ShowGuideHint(); }
                 else
@@ -361,14 +360,14 @@ public sealed partial class ReviewStudyFlow
         GuideStep live = CurrentGuide;
         if (Event.current.type != EventType.Repaint)
         {
-            if (live != null && !GuideGuards && !GuideHidden) FreeGuideKeys();
+            if (live != null && !GuideGuards) FreeGuideKeys();
             return;
         }
         guideCutouts.Clear();
         guideLive.Clear();
         guideButtons.Clear();
         guideBox = default;
-        if (live == null || GuideHidden || helpOpen && !GuideGuards) return;
+        if (live == null || helpOpen && !GuideGuards) return;
         FrostUi.EnsureHud();
         GuideStep shown = ShownGuide;
 
@@ -600,11 +599,11 @@ public sealed partial class ReviewStudyFlow
         float s = FrostUi.S, pad = Mathf.Round(15f * s), width = Mathf.Min(Mathf.Max(270f, (step.Sums != null ? 350f : 296f) * s), Screen.width - 24f), inner = width - 2f * pad;
         string title = step.TitleText, body = step.BodyText, figure = step.Figure?.Invoke();
         Fact[] facts = step.Facts ?? Array.Empty<Fact>();
-        if (guideConfirming) { title = Loc.T("guide.131", "Restart practice?"); body = Loc.T("guide.132", "You’ll return to the **beginning of the tutorial**."); figure = null; facts = Array.Empty<Fact>(); }
+        if (guideConfirming) { title = Loc.T("guide.131", "Restart tutorial?"); body = Loc.T("guide.132", "You’ll return to the **beginning of the tutorial**."); figure = null; facts = Array.Empty<Fact>(); }
         bool example = step.Grant > 0 && !guideConfirming, aside = figure != null && step.FigureSign.HasValue;
         string count = TourOpen ? Loc.T("guide.133", "{0} of {1}", tourIndex + 1, tourSteps.Count) : PracticeProgress(step);
         // a question keeps the explanation of the last answer until the next one: three people read it together
-        bool hint = (Time.unscaledTime < guideHintUntil || step.Pick != null && !GuideReviewing && rangeHint != null) && !guideConfirming;
+        bool hint = (Time.unscaledTime < guideHintUntil || step.Pick != null && !GuideReviewing && rangeMissed != null) && !guideConfirming;
 
         // ----- buttons
         bool next = TourOpen || GuideReviewing || step.Done == null;
@@ -628,7 +627,7 @@ public sealed partial class ReviewStudyFlow
             if (TourOpen) links.Add(new GuideButton { Id = "close", Label = Loc.T("guide.142", "Close"), Act = CloseTour });
             else
             {
-                links.Add(new GuideButton { Id = "restart", Label = Loc.T("guide.143", "Restart practice"), Act = () => { guideConfirming = true; guideKey = 0; guideSince = Time.unscaledTime; } });
+                links.Add(new GuideButton { Id = "restart", Label = Loc.T("guide.143", "Restart tutorial"), Act = () => { guideConfirming = true; guideKey = 0; guideSince = Time.unscaledTime; } });
                 if (session.SkipTimers && step.Phase != Phase.PracticeResult) links.Add(new GuideButton { Id = "skip", Label = Loc.T("guide.144", "Skip (reviewer)"), Act = NextScenario });
             }
         }
@@ -800,11 +799,12 @@ public sealed partial class ReviewStudyFlow
                 if (anchor.Key == "camp" || anchor.Key == "column" || anchor.Key == "notice" || anchor.Key.StartsWith("site:") || anchor.Key.StartsWith("branch:")) avoid.Add(anchor.Value);
         // "Practice · not scored" and the clock stay readable beside any card
         if (UsesHud) foreach (string key in new[] { "round", "timer" }) if (TryGetAnchor(key, out Rect head)) avoid.Add(head);
+        if (UsesHud) avoid.Add(LanguagePicker.Rect);
         foreach (Rect r in around)
             near = near.width <= 0f ? r : Rect.MinMaxRect(Mathf.Min(near.x, r.x), Mathf.Min(near.y, r.y), Mathf.Max(near.xMax, r.xMax), Mathf.Max(near.yMax, r.yMax));
         if (near.width <= 0f) return new Rect((Screen.width - w) * .5f, (Screen.height - h) * .5f, w, h);
-        // the label a step asks the player to press: the card may never lie on it, also where it stood a moment ago
-        Rect press = step.Point != null && step.Point.StartsWith("label:") && GuideAnchor(step.Point, out Rect label) ? Grown(label, 6f * s) : default;
+        // the prompt a step asks the player to answer: the card may never lie on it, also where it stood a moment ago
+        Rect press = GuideAnchor("report", out Rect prompt) ? Grown(prompt, 6f * s) : default;
         var spots = new List<Vector2>
         {
             new(near.xMax + gap, near.center.y - h * .5f), new(near.x - gap - w, near.center.y - h * .5f),
@@ -857,24 +857,31 @@ public sealed partial class ReviewStudyFlow
     {
         if (!CanTour) return;
         SetHelp(false, "button");
+        tourSteps = BuildTour();
+        tourIndex = 0;
+        tourPhase = phase;
+        guideKeyVisible = false;
+        EnterGuideStep();
+    }
+
+    private List<GuideStep> BuildTour()
+    {
         var steps = new List<GuideStep>();
         void Stop(string anchor, string title, string body) =>
             steps.Add(new GuideStep { Id = anchor, Phase = phase, Title = title, Body = body, Focus = () => new[] { anchor } });
-        if (phase == Phase.Result) Stop("lp", Loc.T("guide.145", "Result points"), Loc.T("guide.146", "These icons show how many **Expedition Points (EP)** you spent this round and **how many you had left**."));
-        else Stop("lp", Loc.T("practice.038", "Expedition Points"), Loc.T("guide.147", "Each icon represents **{0}**. The **amber icons** show how much your current plan would use.", Lp(1)));
+        if (phase == Phase.Result) Stop("lp", Loc.T("guide.145", "LP this round"), Loc.T("guide.146", "These icons show how many **LP** you used this round and **how many you had left**."));
+        else Stop("lp", Loc.T("practice.038", "LP"), Loc.T("guide.147", "Each icon represents **{0}**. The **amber icons** show how much your current plan would use.", Lp(1)));
         string root = scenario.CurrentScenario.branches.Select(b => b.rootNodeId).FirstOrDefault(id => hudAnchors.ContainsKey("branch:" + id));
         if (root != null && HudView.Get(root).BranchVerified) Stop("branch:" + root, Loc.T("guide.148", "Confirmed branch"), Loc.T("guide.149", "The sign shows the **original total** and how many people **remain**. Select it for details."));
         else if (root != null) Stop("branch:" + root, Loc.T("guide.150", "Branch progress"), Loc.T("guide.151", "The sign counts the **different sites** your team has observed. The number of people appears once your team has observed **more than half** the sites. Select the sign for details."));
         if (phase == Phase.Result) Stop("column", Loc.T("guide.152", "Result"), Loc.T("guide.153", "This panel shows **how many people** your team rescued this round."));
         else if (phase == Phase.Intervention) Stop("column", Loc.T("guide.154", "Message"), Loc.T("guide.155", "Your team can **still change the plan** after reviewing this message."));
+        else if (WatchesTeamPlan) Stop("column", Loc.T("online.teamPlan", "Team plan"), OnlineRoleText);
         else if (IsHudPlanning) Stop("column", Loc.T("guide.156", "Draft"), Loc.T("guide.157", "Select a site to **add it to your plan or remove it**. You can change your plan until you select **Lock final plan**."));
         if (HasAdvisoryClock) Stop("timer", Loc.T("practice.081", "Time to discuss"), TimingText);
-        Stop("action", Loc.T("guide.158", "Main action"), Loc.T("guide.159", "Select **{0}** when you’re ready.", HudActionLabel));
-        tourSteps = steps;
-        tourIndex = 0;
-        tourPhase = phase;
-        guideKeyVisible = false;
-        EnterGuideStep();
+        if (WatchesTeamPlan) Stop("action", Loc.T("online.waitOwner", "Waiting for Player 1"), OnlineRoleText);
+        else Stop("action", Loc.T("guide.158", "Main action"), Loc.T("guide.159", "Select **{0}** when you’re ready.", HudActionLabel));
+        return steps;
     }
 
     private void CloseTour()

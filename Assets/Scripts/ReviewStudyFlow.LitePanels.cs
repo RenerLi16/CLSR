@@ -25,6 +25,7 @@ public sealed partial class ReviewStudyFlow
             frostPopupPointer = point;
         }
         UpdateTacticalNotifications();
+        TickOnline();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         PollSelfTest();
 #endif
@@ -71,7 +72,7 @@ public sealed partial class ReviewStudyFlow
         GUI.BeginGroup(map);
         foreach (var site in scenario.CurrentScenario.nodes)
         {
-            if (scenario.Simulation.FrontierSiteCost(site.nodeId) is not int cost ||
+            if (scenario.FrontierSiteCost(site.nodeId) is not int cost ||
                 !scenario.TryGetSceneNode(site.nodeId, out var node)) continue;
             Vector3 projected = camera.WorldToScreenPoint(node.transform.position);
             Vector2 point = new(projected.x, Screen.height - projected.y);
@@ -147,7 +148,7 @@ public sealed partial class ReviewStudyFlow
         {
             // Four-round rules: a site's own outcome once reached; no totals beyond it.
             DrawFrostStat(box, 48 * s, Loc.T("lite.1513", "Rescued here"), known?.RescuedHere);
-            DrawFrostStat(box, 73 * s, Loc.T("shared.364", "Site cost"), known?.SiteCost);
+            DrawFrostStat(box, 73 * s, Loc.T("shared.364", "Site LP"), known?.SiteCost);
             DrawFrostStat(box, 98 * s, Loc.T("lite.1514", "Distance from camp"), known?.Depth);
             return;
         }
@@ -160,7 +161,7 @@ public sealed partial class ReviewStudyFlow
         if (shared)
             DrawFrostStat(box, 98 * s, Loc.T("lite.1514", "Distance from camp"), known?.Depth);
         else
-            DrawFrostStat(box, 98 * s, scenario.Spec.CumulativeCosts ? Loc.T("lite.1495", "Crossing cost") : Loc.T("lite.1496", "Minimum LP to pass"), difficulty);
+            DrawFrostStat(box, 98 * s, scenario.Spec.CumulativeCosts ? Loc.T("lite.1495", "Crossing LP") : Loc.T("lite.1496", "Minimum LP to pass"), difficulty);
     }
 
     private static void DrawFrostTitle(Rect rect, string title, GUIStyle style, bool outline = false)

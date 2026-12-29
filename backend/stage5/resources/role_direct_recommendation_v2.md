@@ -1,0 +1,1 @@
+Choose the insight whose recommended plan and reason would help this team most. The team will read one recommendation: that plan, its cost, the reason and one limitation. Prefer the comparison that changes the most for the coming rounds. Prefer the team's own draft when it is sound, for a reason the team can check. Never choose an insight only because it is unusual.

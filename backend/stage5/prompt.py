@@ -7,6 +7,7 @@ import functools
 import json
 
 from ..support import DIRECT, DISSENT
+from . import insights
 from .choices import RESOURCES, catalog, eligible
 from .facts import MAX_PLANS
 from .versions import CARRY_LIMIT, GRANTS, PROFILES, ROUNDS
@@ -108,12 +109,16 @@ def provider_payload(model, analysis):
     """One self-contained Responses API request: no tools, no conversation, no earlier response."""
     condition, ruleset = analysis.request.condition, analysis.request.profile.ruleset
     assert condition in (DIRECT, DISSENT)
+    if analysis.request.reports:
+        rules, shape, facts = insights.instructions(condition, analysis.profile), insights.decision_format(analysis), insights.model_input(analysis)
+    else:
+        rules, shape, facts = instructions(condition, ruleset), response_format(condition, ruleset), model_input(analysis)
     return {
         "model": model,
-        "instructions": instructions(condition, ruleset),
-        "input": json.dumps(model_input(analysis), ensure_ascii=False, separators=(",", ":")),
+        "instructions": rules,
+        "input": json.dumps(facts, ensure_ascii=False, separators=(",", ":")),
         "reasoning": {"effort": "none"},
-        "text": {"format": response_format(condition, ruleset)},
+        "text": {"format": shape},
         "max_output_tokens": MAX_OUTPUT_TOKENS,
         "store": False,
     }

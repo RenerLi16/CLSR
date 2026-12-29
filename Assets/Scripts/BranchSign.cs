@@ -114,9 +114,7 @@ public class BranchSign : MonoBehaviour
             if (remaining.AllReached) outlook = Loc.T("sign.613", "\nAll destinations reached");
             else
             {
-                string price = CLSR.Simulation.RoutePricing.FormatPoints(remaining.AveragePrice);
-                int space = price.IndexOf(' ');
-                outlook = Loc.T("sign.614", "\nAvg. cost: ") + Figure(price.Substring(0, space), expanded) + price.Substring(space);
+                outlook = Loc.T("sign.614", "\nAverage LP: ") + Figure(Average(remaining), expanded);
                 if (expanded) outlook += "\n" + LeavesText(remaining.LeavesLeft);
             }
         }
@@ -124,6 +122,9 @@ public class BranchSign : MonoBehaviour
         label.Content =
             "<b>" + Loc.Branch(branch.branchName).ToUpper() + "</b>\n" + report + outlook;
     }
+
+    /// <summary>The number alone: its label names the unit.</summary>
+    private static string Average(CLSR.Simulation.BranchOutlook remaining) => System.Math.Round(remaining.AveragePrice, 1, System.MidpointRounding.AwayFromZero).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Four-round rules: estimate or confirmed total, telescope progress, people remaining and the
@@ -149,9 +150,7 @@ public class BranchSign : MonoBehaviour
         if (remaining.AllReached) outlook = Loc.T("sign.622", "All destinations reached");
         else
         {
-            string price = CLSR.Simulation.RoutePricing.FormatPoints(remaining.AveragePrice);
-            int space = price.IndexOf(' ');
-            outlook = Loc.T("sign.623", "Avg. cost: ") + Figure(price.Substring(0, space), expanded) + price.Substring(space);
+            outlook = Loc.T("sign.623", "Average LP: ") + Figure(Average(remaining), expanded);
         }
         string detail = "";
         if (expanded)

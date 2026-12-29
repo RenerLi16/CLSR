@@ -4,9 +4,11 @@ namespace CedarFour;
 
 // Planning and observation selection only see the public board, released facts and
 // voluntarily communicated counts. The environment samples the private readings.
-enum Strategy { Ratio, Immediate, Future, Spend, Bank, Prefix, Random, Largest, KnownOnly }
+enum Strategy { Ratio, Immediate, Future, Spend, Bank, Prefix, Random, Largest, KnownOnly, SpendNow, Incidental, Fixed }
 record Profile(string Name, Strategy Style, bool Arrange = true, double Share = 1, double Error = 0,
-    bool Focus = true, bool Infer = true, bool Look = true, bool Global = true, double Follow = 1, bool Recall = true, int Coarse = 0, double Access = .07, double Saving = .09, double Early = .015);
+    bool Focus = true, bool Infer = true, bool Look = true, bool Global = true, double Follow = 1, bool Recall = true, int Coarse = 0, double Access = .07, double Saving = .09, double Early = .015,
+    string Carry = null, // Third (V5Dev/FinalRound.cs): the balance that round 3 alone must leave, -1 for a free choice
+    int Third = -1); // Carry: the balance a Fixed policy wants to keep after rounds 1, 2 and 3, one digit each
 
 record struct RoundTrace(int From, int To, int Seen, int Confirmed, int[] Looks, int[] Reported,
     int Expired, int Cost, int People, int BestLeft);
@@ -86,6 +88,12 @@ static class Players
         ReadOnlySpan<int> facts, ReadOnlySpan<int> reports, int seen, out int inferred)
     {
         var t = rules.T; var pos = rules.Layers[r][state]; var edges = rules.Edges[r][state];
+        if (p.Third >= 0 && r == 2)
+        {
+            // Never a nearest balance: where the wanted one cannot be left, the choice stays free and the caller sees it.
+            var wanted = Array.FindAll(edges, e => rules.Layers[r + 1][e.To].Bank == p.Third);
+            if (wanted.Length > 0) edges = wanted;
+        }
         int start = pos.Mask, funds = pos.Bank + rules.Grants[r];
         Span<double> v = stackalloc double[16];
         Values(t, facts, reports, p, v, out int exact);
@@ -122,6 +130,8 @@ static class Players
             throw new InvalidOperationException("Unreachable greedy move");
         }
 
+        if (p.Style is Strategy.SpendNow or Strategy.Incidental or Strategy.Fixed && r < 3) return Myopic(rules, edges, start, funds, r, seed, p, v);
+
         bool plan = r < 3 && p.Style is Strategy.Future or Strategy.Spend or Strategy.Bank;
         if (plan)
         {
@@ -149,6 +159,42 @@ static class Players
             if (value > high) { high = value; selected = e; }
         }
         return selected;
+    }
+
+    // The baselines of the price comparison (V4Dev/README.md). They look at this round's estimate only: no route, no
+    // later round and no preference for a balance beyond the rule itself. Round 4 is the ordinary immediate choice.
+    static Move Myopic(Rules rules, Move[] edges, int start, int funds, int r, int seed, Profile p, ReadOnlySpan<double> v)
+    {
+        int most = 0, wanted = p.Style == Strategy.Fixed ? p.Carry[r] - '0' : 0, near = int.MaxValue;
+        foreach (var e in edges)
+        {
+            most = Math.Max(most, e.Spent);
+            near = Math.Min(near, Math.Abs(funds - e.Spent - wanted));
+        }
+        // The best immediate plan at one exact price; ties are settled by the seed.
+        double Best(int spent, ReadOnlySpan<double> values, out Move move)
+        {
+            double high = double.NegativeInfinity, plain = double.NegativeInfinity;
+            move = default;
+            foreach (var e in edges)
+            {
+                if (e.Spent != spent) continue;
+                int mask = rules.Layers[r + 1][e.To].Mask;
+                double value = Sum(mask & ~start, values), rank = value + 1e-7 * Draw(seed, r, 31, mask);
+                if (rank > high) { high = rank; plain = value; move = e; }
+            }
+            return plain;
+        }
+        if (p.Style == Strategy.Fixed)
+        {
+            // Not every balance can be kept. The nearest one is used, the lower of two; Compare counts it as infeasible.
+            int left = wanted - near >= 0 && edges.Any(e => funds - e.Spent == wanted - near) ? wanted - near : wanted + near;
+            Best(funds - left, v, out Move kept);
+            return kept;
+        }
+        double full = Best(most, v, out Move all);
+        if (p.Style == Strategy.Incidental && most > 0 && Best(most - 1, v, out Move cheaper) >= full - 1e-9) return cheaper;
+        return all;
     }
 }
 

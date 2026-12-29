@@ -387,6 +387,37 @@ internal static partial class FrostUi
 #endif
         Input.GetMouseButton(0);
 
+    /// <summary>A small round mark, filled or only its outline, with the soft shadow of text on the landscape.</summary>
+    internal static void Ring(Rect rect, Color color, bool hollow)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        Ensure();
+        float o = Mathf.Max(1f, Mathf.Round(1.2f * S));
+        ReviewStudyFlow.DrawTexture(new Rect(rect.x + o, rect.y + o, rect.width, rect.height), ring, new Color(.03f, .05f, .07f, .7f));
+        ReviewStudyFlow.DrawTexture(rect, ring, color);
+        float inner = Mathf.Max(1.5f, rect.width * .2f);
+        if (hollow) ReviewStudyFlow.DrawTexture(new Rect(rect.x + inner, rect.y + inner, rect.width - 2f * inner, rect.height - 2f * inner), ring, new Color(.10f, .16f, .21f, 1f));
+    }
+
+    /// <summary>
+    /// A control that its screen draws itself: the same place in the keyboard order, the same press, release and activation as
+    /// every button here, and what a drawing needs to know about it.
+    /// </summary>
+    internal static bool Target(Rect rect, bool enabled, out bool hover, out bool down, out bool focused)
+    {
+        Ensure();
+        int id = Register(rect, enabled);
+        bool was = GUI.enabled;
+        GUI.enabled = was && enabled;
+        bool clicked = Press(rect);
+        GUI.enabled = was;
+        clicked |= TakeActivation(id, enabled);
+        hover = enabled && !LanguagePicker.Open && rect.Contains(Event.current.mousePosition);
+        down = hover && Held;
+        focused = enabled && IsFocused(id);
+        return clicked && enabled;
+    }
+
     /// <summary>One solid rectangular action (start screen): fill changes on hover and press, ring only for keyboard focus.</summary>
     internal static bool SolidButton(Rect rect, string label, GUIStyle style, bool enabled)
     {
@@ -402,7 +433,7 @@ internal static partial class FrostUi
             bool hover = enabled && rect.Contains(Event.current.mousePosition);
             bool down = hover && Held;
             Fill(rect, !enabled ? ActionOff : down ? ActionDown : hover ? ActionHover : ActionFill);
-            Text(rect, label, style, FrostUiTheme.Coal);
+            Text(rect, label, style, enabled ? (Color)FrostUiTheme.Coal : new Color(.66f, .73f, .77f));
             if (IsFocused(id)) FocusRing(rect);
         }
         return clicked && enabled;

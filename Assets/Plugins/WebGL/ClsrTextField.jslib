@@ -1,7 +1,7 @@
 // A real text area over the game canvas while a player writes an answer in a language that needs an input method.
 // Unity's own browser field receives no composed text. The words go only to the game that opened the field.
 mergeInto(LibraryManager.library, {
-  $ClsrField: { box: null, left: 0 },
+  $ClsrField: { box: null, left: 0, aim: -1, caret: 0 },
 
   ClsrFieldOpen__deps: ['$ClsrField'],
   ClsrFieldOpen: function (textPtr, limit) {
@@ -28,6 +28,7 @@ mergeInto(LibraryManager.library, {
     if (box.showPopover) { box.popover = 'manual'; box.showPopover(); } // above a full-screen canvas too
     ClsrField.box = box;
     ClsrField.left = 0;
+    ClsrField.aim = -1;
   },
 
   // Fractions of the canvas, and how much of each edge is scrolled out of sight.
@@ -46,8 +47,17 @@ mergeInto(LibraryManager.library, {
     if (!first) return;
     style.opacity = '1';
     box.focus({ preventScroll: true });
-    box.setSelectionRange(box.value.length, box.value.length);
+    var caret = ClsrField.aim < 0 ? box.value.length : Math.min(ClsrField.aim, box.value.length);
+    box.setSelectionRange(caret, caret);
   },
+
+  // Where to go on writing in a field that was put aside. Without it, at the end.
+  ClsrFieldAim__deps: ['$ClsrField'],
+  ClsrFieldAim: function (caret) { ClsrField.aim = caret; },
+
+  // Where the caret stood when the last field was closed.
+  ClsrFieldCaret__deps: ['$ClsrField'],
+  ClsrFieldCaret: function () { return ClsrField.caret; },
 
   // 0 still writing, 1 left with Escape, 2 with Tab, 3 with Shift+Tab
   ClsrFieldLeft__deps: ['$ClsrField'],
@@ -67,6 +77,7 @@ mergeInto(LibraryManager.library, {
     if (box) {
       box.blur();
       text = box.value;
+      ClsrField.caret = box.selectionEnd;
       ClsrField.box = null;
       box.remove();
       Module['canvas'].focus({ preventScroll: true });

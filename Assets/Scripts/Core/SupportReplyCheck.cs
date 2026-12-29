@@ -11,21 +11,35 @@ namespace CLSR.Simulation
         public int input_tokens, cached_input_tokens, output_tokens;
     }
 
-    /// <summary>The body of a rescue-support-v3 answer, as the local and the hosted service send it.</summary>
+    /// <summary>The body of a rescue-support-v5 answer, as the local and the hosted service send it.</summary>
     [Serializable]
     public sealed class Stage5Reply
     {
         public string version, game, request_id, lock_id, condition, provider, model, prompt_version, catalog_version;
         /// <summary>message is the canonical English; display_message is the same selection in the game's language.</summary>
         public string locale, display_message;
-        public string message, question_id, phrasing_id, plan_id, reason_id, limit_id, error;
+        /// <summary>Which verified comparison the message is about, and the limitation a recommendation names.</summary>
+        public string message, insight_id, limit_id, error;
+        /// <summary>Which of the approved wordings the question has. Empty for a recommendation.</summary>
+        public string phrasing_id;
         public string[] targets;
+        /// <summary>What the message fills into its approved sentences, typed, so that the game can check every one.</summary>
+        public SupportValue[] values;
         public int round, cost;
         public bool matches_provisional;
         public Stage5Usage usage;
 
         /// <summary>What players read. A service that does not know about languages sends only the English message.</summary>
         public string Shown => string.IsNullOrEmpty(locale) ? message : display_message;
+    }
+
+    /// <summary>One value of a message: destinations or a branch's first site by label, or a number (-1 when there is none).</summary>
+    [Serializable]
+    public sealed class SupportValue
+    {
+        public string name = "";
+        public string[] sites = Array.Empty<string>();
+        public int number = -1;
     }
 
     /// <summary>
@@ -39,16 +53,17 @@ namespace CLSR.Simulation
         public const int MaxMessage = 360;
 
         /// <summary>The reviewed player-facing text that belongs to each ruleset (backend/stage5/versions.py).</summary>
-        public static string Catalog(string ruleset) =>
-            ruleset == CedarBalance.Ruleset ? "cedar-catalog-2" : ruleset == StudyProtocol.EstimateRuleset ? "cedar-catalog-1" : null;
+        public static string Catalog(string ruleset) => CedarBalance.IsBoard(ruleset) ? "cedar-catalog-5" : null;
 
         /// <summary>The service speaks in the labels players see. Back to stable IDs, once; an unknown label becomes an invalid target.</summary>
         public static string[] Targets(Stage5Reply reply, SiteNames names) =>
             (reply.targets ?? Array.Empty<string>()).Select(label => names.Id(label) ?? "").ToArray();
 
         /// <summary>Null when the reply answers exactly this request and its content fits the role, else a short code.</summary>
+        /// <param name="locale">The language the request named. The player may read another one by now.</param>
+        /// <param name="words">The text of that language. Without it, it has to be the language on screen.</param>
         public static string Problem(Stage5Reply reply, GameHistory history, string provider, string condition,
-            string requestId, string lockId, int round, PublicView view, SiteNames names, string locale = "en")
+            string requestId, string lockId, int round, PublicView view, SiteNames names, string locale = "en", Wording words = null)
         {
             if (reply == null) return "invalid_reply";
             if (reply.version != SupportEnvelope.Version || reply.game != history.Token || reply.request_id != requestId ||
@@ -57,40 +72,37 @@ namespace CLSR.Simulation
             if (reply.provider != provider) return "provider_mismatch";
             if (string.IsNullOrEmpty(reply.prompt_version) || string.IsNullOrEmpty(reply.model) == (provider == SupportRoute.OpenAi)) return "unlabelled_reply";
             string catalog = Catalog(history.Ruleset);
-            if (catalog == null || reply.catalog_version != catalog) return "catalog_mismatch";
+            if (catalog == null || reply.catalog_version != catalog || !string.IsNullOrEmpty(reply.insight_id) && !SupportText.Knows(reply.insight_id)) return "catalog_mismatch";
             if (!history.Accepts(reply.prompt_version, reply.model)) return "version_changed";
-            // The role rules read the canonical message in every language; the shown one must then be the same selection.
-            return Canonical(reply, condition, view, names) ?? Display(reply, history, condition, names);
+            return Role(reply, history, condition, view, names) ?? SupportFacts.Problem(reply, history, condition, view, names) ??
+                Text(reply.message, SupportText.Build(Languages.English, reply, condition, view, names), true) ??
+                (string.IsNullOrEmpty(reply.locale) ? null : Text(reply.display_message,
+                    words != null && words.Language.Code == locale ? SupportText.Build(words, reply, condition, view, names) : SupportText.Build(Languages.Find(locale), reply, condition, view, names),
+                    Languages.Find(locale).IsSource));
         }
 
-        private static string Display(Stage5Reply reply, GameHistory history, string condition, SiteNames names)
+        /// <summary>The shape of an answer: a complete recommendation, or a question without any plan of its own.</summary>
+        private static string Role(Stage5Reply reply, GameHistory history, string condition, PublicView view, SiteNames names)
         {
-            string shown = reply.Shown;
-            if (string.IsNullOrWhiteSpace(shown) || shown.Length > MaxMessage || shown.IndexOfAny(new[] { '<', '>', '{', '}', '\n', '\r' }) >= 0) return "invalid_message";
-            if (string.IsNullOrEmpty(reply.locale) || reply.locale == Languages.English.Code) return shown == reply.message ? null : "invalid_message";
-            return SupportText.Fits(shown, history.Ruleset, new SupportSelection
-            {
-                Condition = condition, QuestionId = reply.question_id, PhrasingId = reply.phrasing_id, ReasonId = reply.reason_id, LimitId = reply.limit_id, Cost = reply.cost,
-                Targets = (condition == StudyProtocol.ConstructiveDissent
-                    ? history.Sites.Select(site => site.Id).Where(history.Current.Provisional.Targets.Contains) // the service names them in map order
-                    : Targets(reply, names)).Select(id => names.Site(id)).ToArray(),
-            }) ? null : "invalid_translation";
-        }
-
-        private static string Canonical(Stage5Reply reply, string condition, PublicView view, SiteNames names)
-        {
-            string text = reply.message;
-            if (string.IsNullOrWhiteSpace(text) || text.Length > MaxMessage || text.IndexOfAny(new[] { '<', '>', '\n' }) >= 0) return "invalid_message";
             string[] targets = reply.targets ?? Array.Empty<string>();
+            if (string.IsNullOrEmpty(reply.insight_id)) return "invalid_reply";
             if (condition == StudyProtocol.ConstructiveDissent)
-                return text.EndsWith("?", StringComparison.Ordinal) && !string.IsNullOrEmpty(reply.question_id) && string.IsNullOrEmpty(reply.plan_id) && targets.Length == 0
-                    ? null : "invalid_question";
-            if (!text.StartsWith("I recommend ", StringComparison.Ordinal) || string.IsNullOrEmpty(reply.plan_id) || string.IsNullOrEmpty(reply.reason_id) ||
-                string.IsNullOrEmpty(reply.limit_id) || !string.IsNullOrEmpty(reply.question_id)) return "invalid_recommendation";
+                return string.IsNullOrEmpty(reply.limit_id) && targets.Length == 0 && reply.cost == 0 && reply.phrasing_id == SupportText.Phrasing(history, reply.insight_id) ? null : "invalid_question";
+            if (string.IsNullOrEmpty(reply.limit_id) || !string.IsNullOrEmpty(reply.phrasing_id)) return "invalid_recommendation";
             string[] ids = Targets(reply, names);
             RouteQuote quote = view.Quote(ids); // the same price rule the final dispatch pays
             return quote.IsValid && !ids.Any(id => view.Get(id).IsReached) && quote.Total == reply.cost && quote.Total <= view.Pool
                 ? null : "invalid_recommendation";
+        }
+
+        /// <summary>
+        /// The text must be exactly the approved sentences of its language, filled with the checked values. Nothing that the
+        /// service or a model wrote freely can pass, in either language.
+        /// </summary>
+        private static string Text(string shown, string expected, bool source)
+        {
+            if (string.IsNullOrWhiteSpace(shown) || shown.Length > MaxMessage) return "invalid_message";
+            return expected != null && shown == expected ? null : source ? "invalid_message" : "invalid_translation";
         }
     }
 

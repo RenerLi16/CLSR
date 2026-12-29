@@ -96,7 +96,7 @@ internal static partial class CedarValleyBuilder
         for (int i = 0; i < 160; i++)
         {
             Vector3 q = p + dir * hi;
-            if (q.y <= model.Surface(q.x, q.z)) break;
+            if (q.y <= model.TopSurface(q.x, q.z)) break;
             lo = hi;
             hi += .6f;
         }
@@ -104,9 +104,9 @@ internal static partial class CedarValleyBuilder
         {
             float mid = (lo + hi) * .5f;
             Vector3 q = p + dir * mid;
-            if (q.y <= model.Surface(q.x, q.z)) hi = mid; else lo = mid;
+            if (q.y <= model.TopSurface(q.x, q.z)) hi = mid; else lo = mid;
         }
         Vector3 g = p + dir * hi;
-        return new Vector3(g.x, model.Surface(g.x, g.z) + .04f, g.z);
+        return new Vector3(g.x, model.TopSurface(g.x, g.z) + .04f, g.z);
     }
 }

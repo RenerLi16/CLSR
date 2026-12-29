@@ -53,7 +53,8 @@ internal sealed partial class CedarModel
         }
         GradeTrails();
         CarveTrails();
-        SculptTerrain();
+        var carved = (float[])Ground.Clone();
+        SculptTerrain(TrailDist);
         BuildPaint();
         // small groups of trees rather than a closed forest on the training floor
         for (int id = 0; id < Forest.Length; id++)
@@ -63,5 +64,6 @@ internal sealed partial class CedarModel
             float group = S01((CedarNoise.Fbm(p.x / 21f, p.y / 21f, 1907, 2) - .5f) / .12f);
             Forest[id] *= Mathf.Lerp(1f, .85f * group, floor);
         }
+        Refine(carved);
     }
 }

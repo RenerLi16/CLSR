@@ -354,6 +354,8 @@ public sealed class GuidedPracticeDriver : MonoBehaviour
                 for (int i = 0; i < 40 && (i == 0 || Overlap(FrostUi.FocusedRect, Anchor("action")) < 10f); i++) { yield return GameViewInput.Key(KeyCode.Tab); yield return Frames(2); }
                 yield return GameViewInput.Key(KeyCode.Return);
             }
+            else if (step == "count-A" && keys) yield return GameViewInput.Key(KeyCode.Alpha0);
+            else if (step == "count-A") yield return ClickAnchor("report:0");
             else if (keys) yield return Enter(); // the lit control, or the card's own button
             else if (step == "branch" || step == "result") yield return ClickAnchor("branch:A");
             else if (step == "branch-B") yield return ClickAnchor("branch:B");
@@ -580,7 +582,7 @@ public sealed class GuidedPracticeDriver : MonoBehaviour
         if (plan.Length > 0) yield return Shot("17c-proposal-plan");
         if (paced) yield return new WaitForSecondsRealtime(10f); // choosing sites
         if (paced) yield return ClickAnchor("action"); else yield return Rapid(Anchor("action").center);
-        yield return Step("teammates", "18-teammates", "marker:A", "marker:C", "marker:B");
+        yield return Step("discuss", "21-discuss");
         Check(Flow.DevPhase == "Discuss" && Flow.DevDraft.Length == 0 && Flow.DevBalance == 4 && Flow.DevTotalRescued == 0 && Flow.DevReachedSites.Length == 0 && Flow.DevInitialResponses == 0 && !Flow.DevSurveyOpen,
             "one press submits: the proposal is dropped, nothing is spent or sent, no one is waited for");
     }
@@ -668,8 +670,7 @@ public sealed class GuidedPracticeDriver : MonoBehaviour
                 yield return Click(Anchor("marker:" + other).center);
                 Check(Flow.DevSelectedSite == null && Words("Select A for this example."), "  " + other + " is not accepted: " + Flow.DevGuideHintText);
             }
-            if (Drawn("Skip my look").width > 0) yield return Click(Drawn("Skip my look").center);
-            Check(Flow.DevPhase == "TelescopeSelect" && Flow.DevSelectedSite == null, "  and the look cannot be skipped by accident");
+            Check(Drawn("Skip my look").width <= 0 && Flow.DevPhase == "TelescopeSelect" && Flow.DevSelectedSite == null, "  and nothing on the screen passes the look");
         }
         yield return ClickAnchor("marker:A");
         yield return Step("look-A", "16-look-A", "action");
@@ -685,12 +686,13 @@ public sealed class GuidedPracticeDriver : MonoBehaviour
         yield return Until(() => !Flow.DevSightingViewing, 20f);
         float looked = Time.realtimeSinceStartup - began;
         yield return Until(() => Flow.DevPhase != "TelescopeView", 5f);
-        Check(Flow.DevPhase == "Initial" && Mathf.Abs(looked - 10f) < .4f, $"the real look lasted {looked:0.0} s");
+        Check(Flow.DevPhase == "TelescopeReport" && Flow.DevGuideStep == "count-A" && Mathf.Abs(looked - 10f) < .4f, $"the real look lasted {looked:0.0} s");
         Check(Flow.DevObserved("A") == 0 && !Flow.DevVerified("A"), "the look is private: no count changes yet");
-        yield return Proposal();
-        if (stop) yield break;
+        yield return Rapid(Anchor("report:0").center); // a double tap is still one answer
+        yield return Step("teammates", "18-teammates", "marker:A", "marker:C", "marker:B");
+        Check(Flow.DevPhase == "Initial" && Flow.DevSeen("A") == "Seen 0" && Flow.DevSeen("C") == "Seen 1" && Flow.DevSeen("B") == "Seen ?" && Flow.DevObservedMark("B"), "one tap answers; the reports appear together, B as unsure");
 
-        // ----- 5/8 what the observations changed
+        // ----- what the observations changed, before the own proposal
         Check(Flow.DevVerified("A") && Flow.DevObserved("A") == 2 && Flow.DevEstimate("A") == 2, "A: two different sites confirm 2 (the estimate was 3)");
         Check(!Flow.DevVerified("B") && Flow.DevObserved("B") == 1 && Flow.DevNeeded("B") == 3 && Flow.DevEstimate("B") == 2, "B: 1 of 3, still an estimate");
         Check(Words("You", "Example teammate 1", "Example teammate 2"), "the three pointers name the learner and two example teammates");
@@ -702,7 +704,8 @@ public sealed class GuidedPracticeDriver : MonoBehaviour
         yield return Step("release-B", "20-release-B", "branch:B", "site:B", "site:G");
         Check(Words("1 / 3 observed") && Flow.DevGroupMembers.Length == 4, "and B's open count, with its four sites outlined");
         yield return Button("next");
-        yield return Step("discuss", "21-discuss");
+        yield return Proposal(); // on the released map; it ends at the discussion card
+        if (stop) yield break;
         Check(Flow.DevLessonTags.Length == 0, "the example pointers are gone");
         yield return Button("next");
 
@@ -960,12 +963,9 @@ public sealed class GuidedPracticeDriver : MonoBehaviour
         foreach (string look in sites)
         {
             yield return null;
-            Flow.DevTelescopeReady();
-            Flow.DevSelectNode(look);
-            Flow.DevBeginSighting(look);
-            Flow.DevEndSighting();
-            Flow.DevFinishInitial();
+            Flow.DevObserve(look);
         }
+        for (int p = 0; p < 3; p++) { yield return null; Flow.DevPropose(); }
         yield return Until(() => Flow.DevPhase == "Discuss", 5f);
         yield return Frames(4);
     }

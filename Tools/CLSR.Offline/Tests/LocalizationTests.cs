@@ -95,6 +95,7 @@ namespace CLSR.Offline.Tests
                     }
             });
             Assert.Equal("还有 12 EP|可用", string.Join("|", LineBreaks.Wrap("还有 12 EP可用", 11, Width).Split('\n')), "a number keeps its unit");
+            Assert.Equal("还有 12 LP|可用", string.Join("|", LineBreaks.Wrap("还有 12 LP可用", 11, Width).Split('\n')), "in the words of the screens too");
             Assert.Equal("影响|最大？", string.Join("|", LineBreaks.Wrap("影响最大？", 9, Width).Split('\n')), "no character stands alone on the last line");
         }
 
@@ -118,9 +119,10 @@ namespace CLSR.Offline.Tests
             {
                 Name = "several", Looks = new[] { new[] { "D1", "D2", "C1" }, new[] { "B1", "B2", "A1" }, new[] { "C2", "C3", "A2" }, new string[] { null, null, null } },
                 Plans = new[] { new[] { "D1", "C1" }, new string[0], new[] { "D2", "C3" }, new[] { "B2" } }, // not in map order
+                Counts = new[] { new int?[] { 1, 3, 2 }, new int?[] { 0, 0, 0 }, new int?[] { 0, 1, 2 }, null },
             }).ToArray();
             const string script = "import json, sys\nfrom backend.stage5.server import SupportService\nfrom backend.stage5.providers import SimulationProvider\n" +
-                "service = SupportService(SimulationProvider())\nfor line in sys.stdin:\n    print(json.dumps(service.answer(json.loads(line))), flush=True)\n";
+                "service = SupportService(SimulationProvider())\nfor line in sys.stdin:\n    print(json.dumps(service.answer_answers(json.loads(line))), flush=True)\n";
             var start = new ProcessStartInfo("python3") { WorkingDirectory = TestRunner.RepoRoot, RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false };
             foreach (string arg in new[] { "-B", "-c", script }) start.ArgumentList.Add(arg);
             using Process service = Process.Start(start);
@@ -148,11 +150,20 @@ namespace CLSR.Offline.Tests
                             Expect("invalid_message", r => r.display_message = null);
                             Expect("invalid_translation", r => r.display_message = r.message);
                             Expect("invalid_translation", r => r.display_message += "请选 D3。");
-                            Expect(condition == StudyProtocol.ConstructiveDissent ? "invalid_question" : "invalid_recommendation", r => r.message = "?!");
-                            if (condition == StudyProtocol.DirectRecommendation) Expect("invalid_translation", r => r.limit_id = r.limit_id == "uncertain_rescues" ? "no_new_range" : "uncertain_rescues");
+                            Expect("invalid_message", r => r.message = "?!");
+                            if (condition == StudyProtocol.DirectRecommendation) Expect("invalid_message", r => r.limit_id = r.limit_id == "leaves_ground" ? "nothing_more" : "leaves_ground");
                             Assert.Equal("locale_mismatch", Check(reply, "en"), where);
+                            // the player may read another language by now: the answer is still checked in the one the request named, and shown in the other
+                            var english = new Wording(Languages.English, null);
+                            var chinese = new Wording(Languages.SimplifiedChinese, Catalog);
+                            Assert.Null(Loc.Speaking(english, () => SupportReplyCheck.Problem(reply, history, "simulation", condition, request, history.Current.LockId, history.Current.Round, sim.View(), SiteNames.Cedar, "zh-Hans", chinese)), where + " after a switch");
+                            foreach (Wording words in new[] { english, chinese })
+                            {
+                                string said = SupportText.Shown(words, reply, condition, sim.View(), SiteNames.Cedar);
+                                Assert.True(said != null && Wide(said) == (words == chinese) && !Regex.IsMatch(said, @"\bEP\b|\bcosts?\b|花费|费用|(?<!地)点数"), where + ": " + said);
+                            }
                             history.Pin(reply.prompt_version, reply.model);
-                            history.NoteSelection(reply.question_id, reply.phrasing_id, reply.plan_id, reply.reason_id, reply.limit_id);
+                            history.NoteSelection(reply.insight_id);
                             shown++;
                         });
             });

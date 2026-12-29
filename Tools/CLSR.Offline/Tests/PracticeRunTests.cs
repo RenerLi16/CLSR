@@ -34,10 +34,10 @@ namespace CLSR.Offline.Tests
         {
             var sim = new RescueSimulation(Spec());
             Assert.Equal("A,C,B", string.Join(",", PracticeRun.Looks), "the learner's site, then the two example teammates'");
-            for (int p = 0; p < 3; p++) // the learner looks first; the other two are filled in after the proposal
+            for (int p = 0; p < 3; p++) // the learner looks first; the two examples are filled in with the release
             {
                 Assert.Equal(ObservationError.None, sim.BeginObservation(p, PracticeRun.Looks[p]), PracticeRun.Looks[p] + " is in range");
-                Assert.True(sim.CompleteObservation(p), "look " + (p + 1) + " completes");
+                Assert.True(sim.CompleteObservation(p) && sim.SubmitReport(p, p == 0 ? 0 : PracticeRun.Reports[p]), "look " + (p + 1) + " completes with its report");
                 Assert.True(!sim.IsBranchVerified("A") && sim.View().Get("A").BranchEstimate == null && sim.View().Get("A").BranchSitesObserved == 0, "private until the release");
             }
             ObservationRelease release = sim.ReleaseObservations();
@@ -45,8 +45,9 @@ namespace CLSR.Offline.Tests
             PublicNode a = sim.View().Get("A"), b = sim.View().Get("B");
             Assert.True(a.BranchEstimate == 2 && a.BranchSitesObserved == 2 && a.BranchObservationsNeeded == 2, "A confirmed at 2 with 2/2 observed");
             Assert.True(!b.BranchVerified && b.BranchEstimate == null && b.BranchSitesObserved == 1 && b.BranchObservationsNeeded == 3, "B still unknown at 1/3");
+            Assert.True(!PracticeRun.Reports[0].IsValid && PracticeRun.Reports[2].IsUnsure && sim.View().Get("C").OpenCounts().Single() == 1 && b.ObservedByTeam && b.OpenCounts().Count == 0 && b.OpenUnsure() == 1, "the examples show one number and one Unsure, and the learner's own answer is not prepared");
             var repeat = new RescueSimulation(Spec());
-            for (int p = 0; p < 3; p++) Assert.True(repeat.BeginObservation(p, "A") == ObservationError.None && repeat.CompleteObservation(p), "the same site again");
+            for (int p = 0; p < 3; p++) Assert.True(repeat.BeginObservation(p, "A") == ObservationError.None && repeat.CompleteObservation(p) && repeat.SubmitReport(p, SightAnswer.Unsure), "the same site again");
             repeat.ReleaseObservations();
             a = repeat.View().Get("A");
             Assert.True(a.BranchSitesObserved == 1 && !a.BranchVerified && a.BranchEstimate == null, "repeats alone leave A at 1/2");
@@ -113,7 +114,7 @@ namespace CLSR.Offline.Tests
 
             // a look at B: information only
             Assert.Equal(ObservationError.None, sim.BeginObservation(0, "B"), "B can be observed");
-            Assert.True(sim.CompleteObservation(0) && sim.ReleaseObservations().NewDistinctSites == 1, "one new sighting");
+            Assert.True(sim.CompleteObservation(0) && sim.SubmitReport(0, SightAnswer.Unsure) && sim.ReleaseObservations().NewDistinctSites == 1, "one new sighting");
             Assert.Equal("A,B,C,D,E,F", Range(sim), "a look does not extend the range");
             Assert.Equal(ObservationError.OutOfRange, sim.CheckObservable("G"), "G stays too far after a look at B");
 
@@ -129,12 +130,12 @@ namespace CLSR.Offline.Tests
         public static void WhatCountsAsObserved()
         {
             RescueSimulation sim = TwoRounds();
-            foreach (int p in new[] { 0, 1 }) Assert.True(sim.BeginObservation(p, "B") == ObservationError.None && sim.CompleteObservation(p), "two looks at the same empty site");
-            Assert.True(sim.SkipObservation(2), "one skip");
+            foreach (int p in new[] { 0, 1 }) Assert.True(sim.BeginObservation(p, "B") == ObservationError.None && sim.CompleteObservation(p) && sim.SubmitReport(p, SightAnswer.Unsure), "two looks at the same empty site");
+            SupportFixtures.Lose(sim, 2);
             ObservationRelease first = sim.ReleaseObservations();
             Assert.True(first.Completed == 2 && first.NewDistinctSites == 1 && sim.View().Get("B").BranchSitesObserved == 1, "an empty site counts, once");
             Assert.NotNull(sim.Submit(Go(), 1), "no one is sent");
-            Assert.True(sim.BeginObservation(0, "E") == ObservationError.None && sim.CompleteObservation(0) && sim.BeginObservation(2, "F") == ObservationError.None && sim.CompleteObservation(2), "other players, next round");
+            Assert.True(sim.BeginObservation(0, "E") == ObservationError.None && sim.CompleteObservation(0) && sim.SubmitReport(0, 0) && sim.BeginObservation(2, "F") == ObservationError.None && sim.CompleteObservation(2) && sim.SubmitReport(2, 1), "other players, next round");
             sim.ReleaseObservations();
             Assert.True(sim.IsBranchVerified("B") && sim.View().Get("B").BranchEstimate == 2, "looks add up over players and rounds to more than half");
             int remaining = sim.View().Get("B").BranchRemaining.Value;

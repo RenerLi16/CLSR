@@ -1,13 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Leafless, frost-covered broadleaf trees and shrubs for the winter valley forest.
-// Each form grows a seeded branch skeleton (trunk -> limbs -> laterals); the woody parts become
-// tapered cylinders (frost on their upper faces) and the fine twigs become alpha-tested crown
-// cards from the frosted-twig atlas. Detail tiers share one skeleton:
-//   far   trunk + a few large limb cards (overview canopy mass),
-//   mid   trunk and limbs as wood + one twig card per lateral,
-//   close only the additions: lateral wood and crossed twig cards (appended on top of mid).
+// Broadleaf forms (read by placement, spacing and shadows) and the geometry of the two shrubs.
+// The trees' own geometry, grown from these forms, is in CedarBroadleaf.
 internal static class CedarDeciduous
 {
     internal readonly struct Form
@@ -31,9 +26,9 @@ internal static class CedarDeciduous
     internal static readonly Form[] Forms =
     {
         //   name                     H     trunkR split ldrs ldrAng crownR lat latAng trunkLat stems lean  asym frost cell
-        new("Frosted oak",           13.5f, .030f, .34f, 3, 38f,  .46f,  7, 52f, 2, 1, .05f, 0f,   .9f, 0),
-        new("Frosted birch",         14.5f, .017f, .93f, 1, 4f,   .24f,  5, 38f, 12, 1, .08f, 0f,   .95f, 1),
-        new("Frosted maple",         12.0f, .025f, .45f, 3, 30f,  .38f,  7, 46f, 1, 1, .03f, 0f,   .9f, 3),
+        new("Oak",           13.5f, .030f, .34f, 3, 38f,  .46f,  7, 52f, 2, 1, .05f, 0f,   .9f, 0),
+        new("Birch",         14.5f, .017f, .93f, 1, 4f,   .24f,  5, 38f, 12, 1, .08f, 0f,   .95f, 1),
+        new("Maple",         12.0f, .025f, .45f, 3, 30f,  .38f,  7, 46f, 1, 1, .03f, 0f,   .9f, 3),
         new("Young broadleaf",        6.8f, .016f, .55f, 2, 22f,  .26f,  5, 40f, 2, 1, .06f, 0f,   .85f, 1),
         new("Broken old broadleaf",  11.0f, .033f, .40f, 2, 44f,  .40f,  6, 55f, 2, 1, .16f, .65f, .9f, 2),
         new("Riverside alder",        9.2f, .016f, .50f, 2, 18f,  .30f,  5, 44f, 2, 3, .10f, 0f,   .95f, 3),
@@ -190,7 +185,7 @@ internal static class CedarDeciduous
 
     private static readonly Dictionary<int, Skeleton> cache = new Dictionary<int, Skeleton>();
 
-    /// <summary>Wood and crown-card templates for one tier (0 far, 1 mid, 2 close additions only).</summary>
+    /// <summary>Wood and twig cards of a shrub for one tier (1 mid, 2 close additions only).</summary>
     internal static void Build(int variant, int tier, out MeshBuilder wood, out MeshBuilder cards)
     {
         if (!cache.TryGetValue(variant, out Skeleton sk)) cache[variant] = sk = Grow(variant);
@@ -221,40 +216,6 @@ internal static class CedarDeciduous
             if (!include) continue;
             AddCard(cards, sk, c, f);
         }
-        if (tier <= 1 && !f.Shrub)
-        {
-            // Whole-crown cards: three crossed side views and one view from above give the crown
-            // its frosted mass at every angle the map camera can take; the lacy lateral cards
-            // and the limbs add depth inside it at mid and close zoom.
-            int cell = CrownCells[Mathf.Min(variant, CrownCells.Length - 1)];
-            float k = tier == 0 ? 1f : .94f;
-            float h = (sk.CrownTop - sk.CrownBase) * k, w = sk.CrownRadius * 2.1f * k;
-            Vector3 b = new Vector3(sk.CrownCenter.x, sk.CrownBase, sk.CrownCenter.z);
-            for (int j = 0; j < 3; j++)
-                AddCard(cards, sk, new Card { Base = b, Dir = Vector3.up, Width = w, Length = h, Roll = j * 60f + variant * 17f, Cell = cell, Tier = 0 }, f);
-            if (tier == 0)
-            {
-                float topY = sk.CrownBase + (sk.CrownTop - sk.CrownBase) * .62f;
-                AddFlat(cards, sk, new Vector3(sk.CrownCenter.x, topY, sk.CrownCenter.z), sk.CrownRadius * 1.5f, variant * 41f, f);
-            }
-        }
-    }
-
-    private static readonly int[] CrownCells = { 8, 9, 10, 9, 8, 10 };
-
-    // A horizontal crown card (the crown seen from above), slightly domed by its normals.
-    private static void AddFlat(MeshBuilder mb, Skeleton sk, Vector3 c, float size, float yaw, Form f)
-    {
-        Rect r = CedarWinterTextures.Cell(11);
-        Quaternion q = Quaternion.Euler(0f, yaw, 0f);
-        Vector3[] p = { c + q * new Vector3(-size, 0, -size) * .5f, c + q * new Vector3(size, 0, -size) * .5f,
-                        c + q * new Vector3(size, 0, size) * .5f, c + q * new Vector3(-size, 0, size) * .5f };
-        Vector2[] uv = { new(r.xMin, r.yMin), new(r.xMax, r.yMin), new(r.xMax, r.yMax), new(r.xMin, r.yMax) };
-        int b = mb.VertexCount;
-        for (int i = 0; i < 4; i++)
-            mb.Add(p[i], ((p[i] - sk.CrownCenter).normalized + Vector3.up * 1.4f).normalized, new Color(1f, 1f, 1f, f.Frost * .08f), uv[i]);
-        mb.Tri(b, b + 2, b + 1);
-        mb.Tri(b, b + 3, b + 2);
     }
 
     private static void AddCard(MeshBuilder mb, Skeleton sk, Card c, Form f)

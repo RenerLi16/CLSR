@@ -13,21 +13,22 @@ public sealed partial class ReviewStudyFlow
 
     private static string[] HelpTopics => new[]
     {
-        Loc.T("help.105", "Costs"), Loc.T("help.106", "Telescope"), Loc.T("help.107", "Confirming"),
+        Loc.T("help.105", "LP"), Loc.T("help.106", "Telescope"), Loc.T("help.107", "Confirming"),
         Loc.T("help.108", "Locking"), Loc.T("help.109", "Carry over"), Loc.T("help.110", "Private turns"),
     };
 
     private string HelpText(int topic) => topic switch
     {
-        0 => Loc.T("help.111", "Each site’s label shows its cost in **Expedition Points (EP)**. Expeditions start at Camp and pay for every new site along the route. If two routes share a site, you **pay for it once**. Sites reached in earlier rounds are free to cross. Everyone at a newly reached site is rescued."),
-        1 => Loc.T("help.112", "Each round, you may observe **one site with a blue circle** around it. The look ends automatically after **{0} seconds**. Blue circles mark sites within {1} trail steps of Camp or any site your team has reached. Drag the wheel or scroll to focus. Only you can see the view.\n\n", LookSeconds, Spelled(RangeExample.MaxSteps)) +
-             Loc.T("help.113", "Observing a site **doesn’t bring anyone back to Camp** or clear the trail."),
+        0 => Loc.T("help.111", "Each site’s label shows the **LP** it needs. Expeditions start at Camp and use LP for every new site along the route. If two routes share a site, its LP **count only once**. Sites reached in earlier rounds need no more LP. Everyone at a newly reached site is rescued."),
+        1 => Loc.T("help.112", "Each round, you observe **one site with a blue circle** around it. The look ends automatically after **{0} seconds**. Blue circles mark sites within {1} trail steps of Camp or any site your team has reached. Drag the wheel or scroll to focus. Only you can see the view.\n\n", LookSeconds, Spelled(RangeExample.MaxSteps)) +
+             ReportsText + "\n\n" + Loc.T("help.113", "Observing a site **doesn’t bring anyone back to Camp** or clear the trail."),
         2 => Loc.T("help.114", "The number of people on a branch is unknown at first. Once your team has observed **more than half** its sites, the sign shows the original total and how many people remain.\n\n") +
              Loc.T("help.115", "**Different sites** count, even empty ones, and progress carries into later rounds. Observing a site again or sending an expedition there doesn’t add another site."),
-        3 => Loc.T("help.116", "Select a site to add it to your plan. Select it again to remove it. **Lock plan** saves your first choice for review. **Lock final plan** sends the expeditions and spends the points.\n\n") + TimingText,
+        3 => Loc.T("help.116", "Select a site to add it to your plan. Select it again to remove it. **Lock plan** saves your first choice for review. **Lock final plan** sends the expeditions and uses the LP.\n\n") + (OnlineScored ? OnlineRoleText + "\n\n" : "") + TimingText,
         4 => CarryText(scenario.Spec.CarryLimit) + (InPractice ? "" : "\n\n" + GrantText),
-        _ when InPractice => Loc.T("help.117", "You’ll practice making one proposal. In the game, all three players **make their own proposals** before discussing a team plan.\n\n") + NotesText,
-        _ => Loc.T("help.118", "When your player number appears, make your choices privately. **Answer every survey question** to continue. When you finish, pass the device to the next player shown on the screen.\n\n") + NotesText + "\n\n" +
+        _ when InPractice => Loc.T("help.117", "In the tutorial, you’ll make one proposal. In the game, all three players **make their own proposals** before discussing a team plan.\n\n") + ReportsText,
+        _ when OnlineScored => OnlinePrivateHelp,
+        _ => Loc.T("help.118", "When your player number appears, make your choices privately. **Answer every survey question** to continue. When you finish, pass the device to the next player shown on the screen.\n\n") + ReportsText + "\n\n" +
              RecordingNotice + "\n\n" +
              Loc.T("help.119", "The first written question is about the last round. The remaining questions are about the whole game. ") + Loc.T("form.475", CedarSurvey.PrivacyReminder)
     };
@@ -36,7 +37,9 @@ public sealed partial class ReviewStudyFlow
     private static Fact[] ConfirmingSigns => new[] { new Fact(FactSign.Look, "", Loc.T("help.120", "A site your team has observed")), new Fact(FactSign.Yes, "", Loc.T("help.121", "A confirmed branch total")) };
     private static Fact[] HelpSigns(int topic) => topic == 2 ? ConfirmingSigns : System.Array.Empty<Fact>();
 
-    private static string NotesText => Loc.T("help.122", "On your own turn, select a **site label** (or press N on a focused site) to write down a number. Your notes are optional. **Only you can see them** during your private turns.");
+    /// <summary>What happens to an entered count, in the same words on every device. No advice about what to do with it.</summary>
+    private static string ReportsText => Loc.T("help.answer", "After your look, answer **how many people you saw**.") + Loc.T("list.sentence", " ") + ReportMeaning + "\n\n" +
+        Loc.T("help.reports", "**When all three observations end, everyone sees the reports** under the observed sites, without names. A **?** means that someone was unsure. Reports can be wrong. Point at a site to see its reports by round.");
 
     /// <summary>What the countdown is for, in the same words wherever it is explained.</summary>
     private string TimingText => Loc.T("practice.ready.time",
@@ -44,7 +47,7 @@ public sealed partial class ReviewStudyFlow
         phase == Phase.Discuss ? Loc.T("round.218", "Lock plan") : Loc.T("round.216", "Continue"));
 
     private static string CarryText(int limit) =>
-        Loc.T("help.125", "You can carry **up to {0} unused EP** into the next round. Any extra EP expire. At the start of that round, your team also receives **new EP**.", limit);
+        Loc.T("help.125", "You can carry **up to {0} unused LP** into the next round. Any extra LP expire. At the start of that round, your team also receives **new LP**.", limit);
 
     private string GrantText
     {
@@ -57,8 +60,8 @@ public sealed partial class ReviewStudyFlow
 
     private int ActiveHelpTopic => phase switch
     {
-        Phase.Observe or Phase.TelescopeSelect => 1,
-        Phase.Discuss when roundRelease != null && roundRelease.NewlyVerified.Count > 0 && draft.Count == 0 => 2,
+        Phase.Observe or Phase.TelescopeSelect or Phase.TelescopeReport => 1,
+        Phase.Initial or Phase.Discuss when roundRelease != null && roundRelease.NewlyVerified.Count > 0 && draft.Count == 0 => 2,
         Phase.WaitForSupport or Phase.Intervention or Phase.FinalPlan => 3,
         Phase.Result => 4,
         _ => 0

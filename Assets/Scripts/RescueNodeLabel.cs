@@ -18,6 +18,7 @@ public class RescueNodeLabel : MonoBehaviour
     private RectTransform labelTransform;
     private Canvas labelCanvas;
     private Text labelText;
+    private int fontFor = -1;
 
     public RectTransform LabelRect => labelTransform;
 
@@ -51,6 +52,7 @@ public class RescueNodeLabel : MonoBehaviour
         labelCanvas.enabled = !ReviewStudyFlow.IsActive;
         if (!labelCanvas.enabled)
             return;
+        if (fontFor != Loc.Revision) { fontFor = Loc.Revision; labelText.font = ReviewStudyFlow.StudyFont; }
 
         string nodeId = rescueNode.nodeId;
         bool survivorsKnown = scenarioController.AreSurvivorCountsKnown(nodeId);

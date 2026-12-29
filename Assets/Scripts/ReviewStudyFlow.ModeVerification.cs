@@ -49,7 +49,7 @@ public sealed partial class ReviewStudyFlow
     public string DevGuideStep => CurrentGuide?.Id ?? "";
     public string[] DevGuideButtonIds => guideButtons.Select(button => button.Id).ToArray();
     public int DevNeeded(string root) => scenario.Spec.VerificationThreshold(root);
-    public string DevRangeHint => FrostUi.GuidePlain(rangeHint);
+    public string DevRangeHint => FrostUi.GuidePlain(RangeHint);
     public string DevLesson => ShownLesson.ToString();
     public string DevOutlined => OutlinedBranch ?? "";
     public string DevGuideHintText => DevGuideHint ? FrostUi.GuidePlain(CurrentGuide?.HintText) : "";
@@ -116,12 +116,13 @@ public sealed partial class ReviewStudyFlow
     public void DevChoose(string item, string code) { if (code == "skip") survey.Skip(item, SinceFormPage); else survey.Choose(item, code, SinceFormPage); }
     public void DevWrite(string item, string text) => survey.Write(item, text, SinceFormPage);
     public bool DevAiShown => showedSupportMessage;
-    // ----- private notes: what the screen shows now, and the store itself for checks of what it must not show
+    // ----- the count prompt and the released counts
     public static bool DevPreview => BalancePreview;
-    public int? DevNoteShown(string id) => NoteOn(id);
-    public int? DevNoteKept(int slot, string id) => notes.Get(slot, id);
-    public string DevNoteEditing => noteSite ?? "";
-    public string DevNoteText => noteText;
+    public bool DevReportOpen => ReportOpen;
+    public string DevReportSite => phase == Phase.TelescopeReport ? ReportSite ?? "" : "";
+    /// <summary>The line of released counts under a site as players read it, or "".</summary>
+    public string DevSeen(string id) => SeenText(scenario.View().Get(id)) ?? "";
+    public void DevReport(SightAnswer answer) => AnswerReport(answer, "scripted");
     public bool DevPointsShown => !HidesPoints;
     public bool DevObservedMark(string id) => scenario.View().Get(id)?.ObservedByTeam ?? false;
     public string DevSign(string root) { var (total, progress) = SignText(scenario.View().Get(root)); return string.Join(" / ", new[] { total, progress }.Where(line => line != null)); }
@@ -198,9 +199,9 @@ public sealed partial class ReviewStudyFlow
     public void DevEndSighting()
     {
         if (phase != Phase.TelescopeView) return;
-        // Stands in for the 10-second look running to its end (it counts as completed).
-        if (FourRounds) scenario.Simulation.CompleteObservation(player);
+        // Stands in for the 10-second look running to its end (it counts as completed, and its count is asked).
         AbortSighting();
+        if (FourRounds) { if (scenario.Simulation.CompleteObservation(player)) OpenReport(); return; }
         GetMapCamera()?.ResetView();
         Go(Phase.Initial);
     }
@@ -212,7 +213,7 @@ public sealed partial class ReviewStudyFlow
         draft.Clear();
         draft.Add(new ExpeditionAssignment { targetNodeId = target, assignedGroups = 2 });
     }
-    /// <summary>Skips the remaining private turns into team discussion.</summary>
+    /// <summary>Skips the remaining private turns into team discussion. An open question is answered Unsure, unused looks stay unused. Tests only: no player can do this.</summary>
     public void DevGoDiscuss()
     {
         if (phase == Phase.Initial || phase == Phase.Handoff || phase == Phase.Observe)
@@ -220,6 +221,7 @@ public sealed partial class ReviewStudyFlow
             draft.Clear();
             initialResponses.Clear();
             initialResponses.Add(new InitialResponse(BranchChoices()[0], Reasons[0], new List<ExpeditionAssignment>()));
+            if (FourRounds) for (int slot = 0; slot < 3; slot++) scenario.Simulation.SubmitReport(slot, SightAnswer.Unsure);
             ReleaseSightings();
             Timed(Phase.Discuss, 0);
         }
@@ -244,7 +246,36 @@ public sealed partial class ReviewStudyFlow
     public int DevPlayer => player;
     public string[] DevLegalTargets => FourRounds ? scenario.Simulation.ObservableSites().ToArray() : new string[0];
     public string DevTelescopeBlockReason(string id) => TelescopeBlockReason(id);
-    public void DevSkipSighting() => SkipSighting();
+    /// <summary>Stands in for a look that was cut short: the turn is used, nothing counts and nothing is asked. No button does this.</summary>
+    public void DevInterruptLook()
+    {
+        if (phase != Phase.TelescopeView || OnlineScored) return;
+        AbortSighting();
+        if (!FourRounds || !scenario.Simulation.InterruptObservation(player)) return;
+        RecordLookInterrupted();
+        FinishObservation();
+    }
+    /// <summary>One whole observation turn from its hand-off that adds nothing to the map, for tests of what comes after it.</summary>
+    public void DevLoseLook()
+    {
+        DevTelescopeReady();
+        if (DevBeginSighting(DevLegalTargets.FirstOrDefault())) DevInterruptLook();
+    }
+    /// <summary>One whole observation turn from its hand-off: a completed look with its answer, Unsure when none is named.</summary>
+    public void DevObserve(string site, SightAnswer? answer = null)
+    {
+        DevTelescopeReady();
+        DevSelectNode(site);
+        if (!DevBeginSighting(site)) return;
+        DevEndSighting();
+        DevReport(answer ?? SightAnswer.Unsure);
+    }
+    /// <summary>One private proposal from its hand-off, sent as it stands.</summary>
+    public void DevPropose()
+    {
+        if (phase == Phase.Handoff && form == Phase.Initial) Go(form);
+        DevFinishInitial();
+    }
     public void DevFinishInitial() { if (phase == Phase.Initial) FinishInitialJudgment(); }
     public string DevReleaseSummary => ReleaseSummary();
     public string DevBranchLine(string rootId)
@@ -332,7 +363,7 @@ public sealed partial class ReviewStudyFlow
     public static string DevLog => session?.Log?.ToJsonLines() ?? "";
     /// <summary>A support request still in flight (no backend involved).</summary>
     public void DevHoldForSupport() { if (phase == Phase.Discuss) { provisional = CopyPlan(); Go(Phase.WaitForSupport); } }
-    public void DevDeliverSupport(string text) { if (phase == Phase.WaitForSupport) ShowIntervention("Mock AI message (local backend)", text, true); }
+    public void DevDeliverSupport(string text) { if (phase == Phase.WaitForSupport) ShowIntervention(() => "Mock AI message (local backend)", _ => text, true); }
     public string DevOutlook(string rootId) => scenario.View().Outlook(rootId).Text;
     public int? DevEstimate(string rootId) => scenario.View().Get(rootId)?.BranchEstimate;
     public string DevSummary => Summary();

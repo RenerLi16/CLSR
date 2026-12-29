@@ -152,7 +152,7 @@ public sealed class UiCleanupDriver : MonoBehaviour
         "CASCADE LAB", "FULL GAME", "BEFORE THE OUTCOME", "AFTER THE OUTCOME", "PRIVATE PROPOSAL", "question is optional", "· Round", "/ round ",
         "Look over", "Next, each player", "Only you can see this", "Your private proposal", ", private", "Choose sites on the map", "No destinations",
         "Choose one site", "marked blue", "is in range.", "last round.", "Pass the device", "Pass to", "look away", "You may skip", "PRIVATE ", "Scenario complete",
-        "New intelligence report", "not ready yet", "carries over", "next round", "in round ", "for round ", "LP spent", "carried over", "unused", "Practice complete",
+        "New intelligence report", "not ready yet", "carries over", "next round", "in round ", "for round ", "LP spent", "carried over", "unused", "Practice", " EP",
         "Cedar Valley begins", "No one will be sent", "Scroll for more", "THIS ROUND", "WHOLE GAME", "identifying details", "steps beyond",
     };
     private static readonly string[] GoneExactly = { "Map", "Result", "Final plan", "Destinations", "Final destinations", "CEDAR VALLEY", "Discussion", "Reconsider", "Practice points", "Practice points left" };
@@ -191,7 +191,7 @@ public sealed class UiCleanupDriver : MonoBehaviour
                     name + ": no column, and the map is live where it was");
                 break;
             case "Handoff":
-                string[] cover = all.Except(new[] { "Ready", "Stop session", "Restart practice", "Skip (reviewer)" }).ToArray();
+                string[] cover = all.Except(new[] { "Ready", "Stop session", "Restart tutorial", "Skip (reviewer)", "文/A" }).ToArray();
                 Check(cover.SequenceEqual(new[] { "Player " + player, "Private judgments" }) && all.Count(t => t == "Ready") == 1, name + ": the card holds " + Join(cover) + " and Ready");
                 break;
             case "TelescopeSelect":
@@ -202,7 +202,7 @@ public sealed class UiCleanupDriver : MonoBehaviour
                 break;
             case "TelescopeView":
                 Check(all.Count(t => t.StartsWith("Player ")) == 1 && all.Any(t => t == "Aiming the telescope…") == !Flow.DevSightingViewing && all.Contains("FAR") &&
-                      (!Flow.DevSightingViewing || all.Contains("Site cost") && all.Contains(":")), name + ": player, site, cost, clock and focus control");
+                      (!Flow.DevSightingViewing || all.Contains("Site LP") && all.Contains(":")), name + ": player, site, cost, clock and focus control");
                 break;
             case "WaitForSupport":
                 Check(all.Count(t => t.Contains("message")) == 1, name + ": one waiting line " + Join(all.Where(t => t.Contains("message"))));
@@ -218,8 +218,8 @@ public sealed class UiCleanupDriver : MonoBehaviour
     {
         var points = Flow.DevPoints;
         string[] all = FrostUi.Drawn.Select(l => l.text).ToArray();
-        Check(points.left == left && points.spent == spent && points.expired == expired && points.draft == 0 && points.missing == 0 && all.Contains(left.ToString()) && all.Contains((left == 1 ? "point " : "points ") + word),
-            $"{name}: {points.left} left, {points.spent} spent, {points.expired} expired (expected {left}, {spent}, {expired}), \"{left} {(left == 1 ? "point" : "points")} {word}\"");
+        Check(points.left == left && points.spent == spent && points.expired == expired && points.draft == 0 && points.missing == 0 && all.Contains(left.ToString()) && all.Contains("LP " + word),
+            $"{name}: {points.left} left, {points.spent} spent, {points.expired} expired (expected {left}, {spent}, {expired}), \"{left} LP {word}\"");
     }
 
     /// <summary>Prices on every unpaid site, each badge right of its own marker, nothing on top of anything else, signs in branch order.</summary>
@@ -428,6 +428,13 @@ public sealed class UiCleanupDriver : MonoBehaviour
         yield return Shot("16-telescope-look");
         Flow.DevEndSighting();
         yield return GameViewInput.MoveTo(Ground);
+        yield return Shot("17a-count-prompt");
+        Flow.DevReport(2);
+        yield return Shot("20-handoff-player-2");
+        for (int p = 1; p < 3; p++) { yield return null; Flow.DevLoseLook(); }
+        yield return Phase("Handoff");
+        yield return Ready();
+        yield return GameViewInput.MoveTo(Ground);
         yield return Shot("17-proposal-empty");
         yield return Marker("W1");
         yield return Shot("18-proposal-plan");
@@ -436,14 +443,7 @@ public sealed class UiCleanupDriver : MonoBehaviour
         yield return Scroll(-60f);
         yield return Shot("19-proposal-last-question");
         Flow.DevFinishInitial();
-        yield return Shot("20-handoff-player-2");
-        for (int p = 1; p < 3; p++)
-        {
-            Flow.DevTelescopeReady();
-            Flow.DevSkipSighting();
-            Flow.DevFinishInitial();
-            yield return null;
-        }
+        for (int p = 1; p < 3; p++) { yield return null; Flow.DevPropose(); }
         yield return Phase("Discuss");
         Flow.DevRestartClock();
         yield return Shot("21-discussion-empty");
@@ -501,12 +501,9 @@ public sealed class UiCleanupDriver : MonoBehaviour
         foreach (string look in new[] { "C1", "C2", "W2" })
         {
             yield return null;
-            Flow.DevTelescopeReady();
-            Flow.DevSelectNode(look);
-            Flow.DevBeginSighting(look);
-            Flow.DevEndSighting();
-            Flow.DevFinishInitial();
+            Flow.DevObserve(look);
         }
+        for (int p = 0; p < 3; p++) { yield return null; Flow.DevPropose(); }
         yield return Phase("Discuss");
         yield return Shot("36-discussion-confirmed");
         Flow.DevCompleteRound();
@@ -659,12 +656,9 @@ public sealed class UiCleanupDriver : MonoBehaviour
         foreach (string site in sites)
         {
             yield return null;
-            Flow.DevTelescopeReady();
-            Flow.DevSelectNode(site);
-            Flow.DevBeginSighting(site);
-            Flow.DevEndSighting();
-            Flow.DevFinishInitial();
+            Flow.DevObserve(site);
         }
+        for (int p = 0; p < 3; p++) { yield return null; Flow.DevPropose(); }
         yield return Phase("Discuss");
         yield return GameViewInput.MoveTo(Ground);
     }

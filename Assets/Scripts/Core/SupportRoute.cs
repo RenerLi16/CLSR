@@ -14,7 +14,7 @@ namespace CLSR.Simulation
     /// </summary>
     public sealed class SupportRoute
     {
-        public const string SupportPath = "/v3/support", EndPath = "/v3/support/end";
+        public const string SupportPath = "/v5/support", EndPath = "/v5/support/end";
         public const string OpenAi = "openai", Simulation = "simulation";
         private const string LocalOrigin = "http://127.0.0.1:8788";
 

@@ -11,8 +11,9 @@ namespace CLSR.Simulation
     /// <summary>One choice of a question. Only a 1–5 rating carries a number.</summary>
     public sealed class SurveyOption
     {
-        public SurveyOption(string code, string label, int? value = null, string status = SurveyStatus.Answered, string supportCode = null, bool retired = false)
+        public SurveyOption(string code, string label, int? value = null, string status = SurveyStatus.Answered, string supportCode = null, bool retired = false, string screen = null)
         {
+            Screen = screen ?? label;
             Retired = retired;
             Code = code;
             Label = label;
@@ -22,7 +23,10 @@ namespace CLSR.Simulation
         }
 
         public string Code { get; }
+        /// <summary>The recorded label. It belongs to the version of the questionnaire.</summary>
         public string Label { get; }
+        /// <summary>What a player reads: the label, in the words that the other screens use for the same thing.</summary>
+        public string Screen { get; }
         public int? Value { get; }
         /// <summary>Response status recorded when this option is chosen.</summary>
         public string Status { get; }
@@ -117,11 +121,11 @@ namespace CLSR.Simulation
                 {
                     new SurveyOption("survivor_estimate", "Number of survivors in a branch", supportCode: "branch_count"),
                     new SurveyOption("telescope_observation", "What I saw through the telescope", supportCode: "other"),
-                    new SurveyOption("route_costs", "Route costs", supportCode: "difficulty"),
+                    new SurveyOption("route_costs", "Route costs", supportCode: "difficulty", screen: "Route LP"),
                     new SurveyOption("trail_access", "Trail connections and accessibility", supportCode: "access"),
                     new SurveyOption("prior_information", "Information from previous expeditions", supportCode: "previous_search"),
                     new SurveyOption("rounds_left", "Remaining rounds", supportCode: "days_left"),
-                    new SurveyOption("points_available", "Available points", supportCode: "logistics"),
+                    new SurveyOption("points_available", "Available points", supportCode: "logistics", screen: "Available LP"),
                     new SurveyOption("other_uncertain", "Other / Uncertain", supportCode: "other"),
                     new SurveyOption("prefer_not_to_answer", "Prefer not to answer", status: SurveyStatus.Declined, retired: true),
                 },

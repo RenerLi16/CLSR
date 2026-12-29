@@ -147,8 +147,17 @@ public sealed partial class ReviewStudyFlow
                 yield return RunSighting(day, p, looks[day - 1][p]);
                 sightings++;
                 if (sightings == 2) leakBase = LiveAssets();
-                Check(phase == Phase.Initial && player == p, $"  player {p + 1} goes straight into the private initial judgment");
-                if (ui) { yield return Wait(0.5f); yield return Shot("ui_6_initial.png"); }
+                Check(phase == Phase.TelescopeReport && player == p && ReportSite == looks[day - 1][p], $"  player {p + 1} is asked for a count at the viewed site");
+                if (ui) { yield return Wait(0.5f); yield return Shot("ui_6_count.png"); }
+                AnswerReport(p, "scripted");
+            }
+            Check(scenario.Simulation.ObservationsReleased && roundRelease != null && roundRelease.Completed == 3 && phase == Phase.Handoff && player == 0,
+                $"  the three completed sightings were released together before the first proposal ({roundRelease?.Completed})");
+            for (int p = 0; p < 3; p++)
+            {
+                yield return null;
+                Check(phase == Phase.Handoff && !IsTelescopeHandoff && player == p, $"day {day} player {p + 1}: hand-off to the private proposal");
+                Go(form);
                 draft.Clear();
                 foreach (ExpeditionAssignment leg in plans[day - 1])
                     draft.Add(new ExpeditionAssignment { targetNodeId = leg.targetNodeId, assignedGroups = leg.assignedGroups });
@@ -157,8 +166,6 @@ public sealed partial class ReviewStudyFlow
             yield return null;
             Check(phase == Phase.Discuss, $"round {day}: discussion follows the third judgment (phase {phase})");
             Check(initialResponses.Count == 3, "  three initial judgments recorded");
-            Check(scenario.Simulation.ObservationsReleased && roundRelease != null && roundRelease.Completed == 3,
-                $"  the three completed sightings were released at the start of discussion ({roundRelease?.Completed})");
             if (day == 2)
             {
                 PublicView view = scenario.View();

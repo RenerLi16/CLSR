@@ -374,7 +374,7 @@ internal static partial class CedarValleyBuilder
         }
         void Put(Vector2 p, float size, int k, float sink)
         {
-            float y = model.Surface(p.x, p.y) - size * sink;
+            float y = model.TopSurface(p.x, p.y) - size * sink;
             rocks.Append(tpl[k % tpl.Length], Matrix4x4.TRS(new Vector3(p.x, y, p.y), Quaternion.Euler(0f, R(k, 77, 41) * 360f, 0f),
                 new Vector3(size * (0.9f + 0.3f * R(k, 1, 42)), size * (0.7f + 0.3f * R(k, 2, 42)), size)));
             CedarMeshes.Shadow(propShadows, model, p + shadowDir * size * 0.45f, shadowDir, size * 1.25f, size * 1.05f, 0.38f, ShadowTint);
@@ -426,6 +426,7 @@ internal static partial class CedarValleyBuilder
             kn++;
         }
         Mesh m = rocks.ToMesh("Boulders");
+        if (freshMeshes != null) { freshMeshes.Add("Rocks/" + m.name, m); return; } // refreshing the landscape in place
         SaveMeshes("Rocks", new[] { m });
         MeshObject("Boulders", landscape, m, matRock);
         Info("boulders: " + count);

@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _EdgeSkip: 0.06
-    - _Strength: 1.4
+    - _Strength: 1.25
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

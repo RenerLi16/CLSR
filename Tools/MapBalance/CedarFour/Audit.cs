@@ -131,9 +131,9 @@ static class Audit
             for (int a = 0; a < 3; a++)
             {
                 int i = day.Looks[a];
-                if (i < 0) { Check(sim.SkipObservation(a), "skip"); continue; }
+                if (i < 0) continue; // a strategy without a look: the slot stays open and adds nothing. A player could not do that
                 string id = t.Ids[i]; seen.Add(id);
-                Check(sim.BeginObservation(a, id) == ObservationError.None && sim.CompleteObservation(a), "runtime scope");
+                Check(sim.BeginObservation(a, id) == ObservationError.None && sim.CompleteObservation(a) && sim.SubmitReport(a, SightAnswer.Unsure), "runtime scope");
                 Check(!sim.IsReached(id) && spec.PathFromCamp(id).Count(n => !sim.IsReached(n.Id)) <= 2 &&
                       sim.RemainingHere(id) == day.Counts[a], "observation");
             }

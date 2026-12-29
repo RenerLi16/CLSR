@@ -45,9 +45,11 @@ namespace CLSR.Offline
         }
 
         /// <summary>The scored V3 run exactly as the asset serializes it, or null when it has none.</summary>
-        public static CedarBalance LoadObservationRun(string path)
+        public static CedarBalance LoadObservationRun(string path) => ParseObservationRun(File.ReadAllText(path));
+
+        private static CedarBalance ParseObservationRun(string text)
         {
-            var root = ParseRoot(File.ReadAllText(path));
+            var root = ParseRoot(text);
             if (!root.TryGetValue("observationRun", out object value) || !(value is Dictionary<string, object> run)) return null;
             var ids = new List<string>();
             if (run.TryGetValue("ids", out object listed) && listed is List<object> items)
@@ -60,8 +62,16 @@ namespace CLSR.Offline
         }
 
         /// <summary>The map as the scored game plays it. Mirrors ScenarioController.UseStandardRunRules.</summary>
-        public static ScenarioSpec LoadScored(string path, List<string> errors = null) =>
-            LoadObservationRun(path)?.Build(Load(path), errors ?? new List<string>());
+        /// <param name="board">Another known board on the same map (<see cref="CedarBalance.As"/>). Null: the authored source board, V3, and not the default of new games.</param>
+        public static ScenarioSpec LoadScored(string path, List<string> errors = null, string board = null) =>
+            ParseScored(File.ReadAllText(path), errors ?? new List<string>(), board);
+
+        /// <summary>The same from the asset's text (the room service carries it inside its own program).</summary>
+        public static ScenarioSpec ParseScored(string text, List<string> errors, string board = null)
+        {
+            CedarBalance run = ParseObservationRun(text);
+            return (board == null ? run : run?.As(board))?.Build(Parse(text), errors);
+        }
 
         /// <summary>The archived V2 run (public estimates), or null when the asset defines none. Errors go to <paramref name="errors"/>.</summary>
         public static ScenarioSpec LoadFourRound(string path, List<string> errors = null) =>

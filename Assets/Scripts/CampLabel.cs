@@ -9,6 +9,7 @@ public class CampLabel : MonoBehaviour
     private RectTransform labelTransform;
     private float labelScale;
     private Text labelText;
+    private int fontFor = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void AttachOnSceneLoad()
@@ -41,6 +42,7 @@ public class CampLabel : MonoBehaviour
             return;
         }
 
+        if (fontFor != Loc.Revision) { fontFor = Loc.Revision; labelText.font = ReviewStudyFlow.StudyFont; }
         labelText.text = ReviewStudyFlow.DrawsMapLabels ? "" : Loc.T("sign.629", "CAMP"); // lettered by the study screen there
         labelTransform.position =
             transform.position - activeCamera.transform.up * (0.82f * labelScale) -

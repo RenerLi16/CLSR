@@ -43,6 +43,6 @@ Material:
     - _Wrap: 0.1
     m_Colors:
     - _Color: {r: 0.78, g: 0.81, b: 0.84, a: 1}
-    - _SnowColor: {r: 0.94, g: 0.95, b: 0.965, a: 1}
+    - _SnowColor: {r: 0.985, g: 0.97, b: 0.945, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

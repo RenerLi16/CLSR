@@ -55,6 +55,13 @@ public sealed class TelescopeSighting : MonoBehaviour
     /// <summary>Raised when the sighting moves on to another stage.</summary>
     public event Action<Stage> StageChanged;
 
+    /// <summary>
+    /// Every stage follows the device's own steady clock instead of drawn frames, so a hidden or stalled window never adds
+    /// time to the look. Set before Begin.
+    /// </summary>
+    public bool RealTime { get; set; }
+    private double stageSince;
+
     private Camera cam;
     private GraphCameraFraming framing;
     private TelescopeDepthOfField dof;
@@ -118,6 +125,7 @@ public sealed class TelescopeSighting : MonoBehaviour
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = Mathf.Max(startFar, 3000f);
         clock = 0f;
+        stageSince = Time.realtimeSinceStartupAsDouble;
         SecondsLeft = TelescopeOptics.ViewSeconds;
         FadeAlpha = 0f;
         Current = Stage.Flying;
@@ -161,7 +169,8 @@ public sealed class TelescopeSighting : MonoBehaviour
     {
         if (!IsActive) return;
         float dt = Time.unscaledDeltaTime;
-        clock += dt;
+        if (RealTime) clock = (float)(Time.realtimeSinceStartupAsDouble - stageSince);
+        else clock += dt;
         FocusCurrent = TelescopeOptics.Approach(FocusCurrent, FocusTarget, dt);
 
         switch (Current)
@@ -201,9 +210,14 @@ public sealed class TelescopeSighting : MonoBehaviour
             case Stage.Viewing:
                 Hold();
                 SecondsLeft = Mathf.Max(0f, TelescopeOptics.ViewSeconds - clock);
-                if (SecondsLeft <= 0f) Next(Stage.FadingOut);
+                if (SecondsLeft > 0f) break;
+                bool late = RealTime && clock > TelescopeOptics.ViewSeconds + .5f; // the window was away at the deadline: no picture comes back
+                Next(Stage.FadingOut);
+                if (late) stageSince -= FadeSeconds + .01f;
+                if (late) goto case Stage.FadingOut;
                 break;
             case Stage.FadingOut:
+                if (RealTime) clock = (float)(Time.realtimeSinceStartupAsDouble - stageSince);
                 Hold();
                 FadeAlpha = Mathf.Clamp01(clock / FadeSeconds);
                 if (clock >= FadeSeconds)
@@ -238,6 +252,7 @@ public sealed class TelescopeSighting : MonoBehaviour
     {
         Current = stage;
         clock = 0f;
+        stageSince = Time.realtimeSinceStartupAsDouble;
         StageChanged?.Invoke(stage);
     }
 

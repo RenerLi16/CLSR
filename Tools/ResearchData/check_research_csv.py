@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent check of a Cedar Valley research CSV (schema cedar_research_v1).
+"""Independent check of a Cedar Valley research CSV (schema cedar_research_v2, and the earlier cedar_research_v1).
 
 Uses only Python's own csv and json modules and none of the game's code. It
   1. reads the file and checks its structure (header, keys, order, constants, JSON cells, escaping);
@@ -7,6 +7,8 @@ Uses only Python's own csv and json modules and none of the game's code. It
      team's provisional, reconsidered and final plans, exposure, decision times, branch confirmations,
      costs and rescues, and recomputes costs, carry, expiry, branch totals and rescues from the map's
      balance file with its own small model;
+     In v2 every completed look has one answer to its count prompt (0 to 4, or Unsure; in earlier v2 files, or a skipped one), and the one release of a round comes after the last
+     observation and before the first proposal. In v1 there were no reports, and the release came after the proposals;
   3. if a scripted run left its own account (truth.json), compares every item with it.
 
     python3 check_research_csv.py cedar_research.csv [--truth truth.json] [--story SESSION] [--max-timing-error 0.5]
@@ -35,7 +37,14 @@ SURVEY = {
 FINAL = ["last_round_reflection", "decisive_choice"]
 EXTENDED = ["overall_strategy", "replay_change"]
 BALANCE = {"cedar_four_round_v2": os.path.join(HERE, "..", "MapBalance", "CedarFour", "balanced.json"),
-           "cedar_four_round_v3": os.path.join(HERE, "..", "MapBalance", "CedarFour", "V3", "preset.json")}
+           "cedar_four_round_v3": os.path.join(HERE, "..", "MapBalance", "CedarFour", "V3", "preset.json"),
+           "cedar_four_round_v4_dev": os.path.join(HERE, "..", "MapBalance", "CedarFour", "V4Dev", "preset.json"),
+           "cedar_four_round_v5": os.path.join(HERE, "..", "MapBalance", "CedarFour", "V5Dev", "preset.json"),  # one file, two names
+           "cedar_four_round_v5_dev": os.path.join(HERE, "..", "MapBalance", "CedarFour", "V5Dev", "preset.json")}
+SCHEMAS = {"cedar_research_v1": "DATA_DICTIONARY_V1.md", "cedar_research_v2": "DATA_DICTIONARY.md"}
+# observation_protocol of every v2 row; v1 has no such column. In the first a player could give the look or the count up.
+# In the second every player with a site in range looks and answers, with a number or "unsure".
+SKIPS, ANSWERS = "shared_reports_v1", "shared_reports_v2"
 VERSIONS = {"cedar_short_v2": (2, False), "cedar_short_v2_extended": (2, True), "cedar_short_v3": (3, False), "cedar_short_v3_extended": (3, True),
             "cedar_short_v4": (4, False), "cedar_short_v4_extended": (4, True)}
 
@@ -67,7 +76,7 @@ OPTIONS = {
 }
 SPECIAL = {"no_concerns": "no_concerns", "unable_to_judge": "unable_to_judge", "prefer_not_to_answer": "declined"}  # statuses of their own
 ONLY_FROM_V3 = {("proposal_reason", "telescope_observation")}
-PHASES = {"Observe": "round_map", "Handoff": "handoff", "TelescopeSelect": "telescope_select", "TelescopeView": "telescope_view",
+PHASES = {"Observe": "round_map", "Handoff": "handoff", "TelescopeSelect": "telescope_select", "TelescopeView": "telescope_view", "TelescopeReport": "telescope_report",
           "Initial": "private_proposal", "Discuss": "discussion", "WaitForSupport": "message_wait", "Intervention": "message",
           "Reconsider": "reconsideration", "FinalPlan": "final_plan", "PreOutcome": "pre_outcome_form", "Result": "result",
           "PostOutcome": "post_outcome_form"}
@@ -108,6 +117,7 @@ class Valley:
         self.grants, self.carry = balance["grants"], balance["carry"]
         self.estimate = dict(zip(ROOTS, balance.get("estimates", [None] * 4)))  # V3 publishes no number before confirmation
         self.reached, self.seen, self.pool = set(), set(), balance["grants"][0]
+        self.reports = defaultdict(list)  # site -> [{"round", "values"}], as every player sees them after the release
 
     def new_sites(self, targets):
         found = {s for t in targets for s in path(t)} - self.reached
@@ -137,6 +147,44 @@ def flag(row, name):
     return {None: None, "true": True, "false": False}[row[name]]
 
 
+def dictionary_of(header, files):
+    """The columns and events of the format whose header this is, or (None, set()) when no dictionary has it."""
+    for name in files:
+        listed = [line.split("`")[1] for line in open(os.path.join(HERE, name), encoding="utf-8") if line.startswith("| `")]
+        if listed[: len(header)] == header:
+            return name, set(listed[len(header):])
+    return None, set()
+
+
+def reports(tag, rnd, looks, answered, valley):
+    """The count prompts of one round (v2). `looks`: slot -> closing row. Every kind of observation has one form only."""
+    entered, unsure = defaultdict(list), Counter()
+    for slot, look in looks.items():
+        where = f"{tag} r{rnd} p{slot}"
+        given, old = answered.get(slot, []), look["observation_protocol"] == SKIPS
+        check(old or look["event_type"] != "look_skip" or look["status"] == "no_target", f"{where}: a look was skipped although nobody could")
+        if look["event_type"] != "look_finish":
+            check(not given and look["report_status"] == "no_opportunity" and look["reported_count"] is None, f"{where}: a report without a completed look")
+            continue
+        if not check(len(given) == 1, f"{where}: {len(given)} answers to one count prompt"):
+            continue
+        row, count = given[0], num(given[0], "reported_count")
+        check(row["site_id"] == look["site_id"] and row["look_id"] == look["look_id"] and int(row["seq"]) > int(look["seq"]), f"{where}: the report belongs to another look")
+        check(row["report_status"] == "submitted" and count in (0, 1, 2, 3, 4) or row["report_status"] == ("report_skipped" if old else "unsure") and count is None, f"{where}: status and count disagree")
+        entered[look["site_id"]] += [] if count is None else [count]  # never compared with the people who were there
+        unsure[look["site_id"]] += row["report_status"] == "unsure"
+    for site, values in entered.items():
+        said = {"round": rnd, "values": sorted(values)}  # an earlier file has no word for a skipped count here, and gets none
+        valley.reports[site].append(said if all(look["observation_protocol"] == SKIPS for look in looks.values()) else {**said, "unsure_count": unsure[site]})
+
+
+def public_reports(where, state, valley):
+    """What the public map says about reports: the released ones by site and round, and no player."""
+    for node in state["sites"]:
+        if "id" in node and "reports" in node:
+            check(node["reports"] == valley.reports.get(node["id"], []), f"{where}: the public reports of {node['id']}")
+
+
 def load(file):
     raw = open(file, "rb").read()
     check(not raw.startswith(b"\xef\xbb\xbf"), "the file starts with a byte-order mark")
@@ -144,12 +192,10 @@ def load(file):
     table = list(csv.reader(io.StringIO(text, newline=""), strict=True))
     header, body = table[0], table[1:]
     check(len(set(header)) == len(header), "duplicate column names")
-    dictionary = os.path.join(HERE, "DATA_DICTIONARY.md")
-    if os.path.exists(dictionary):
-        listed = [line.split("`")[1] for line in open(dictionary, encoding="utf-8") if line.startswith("| `")]
-        check(listed[: len(header)] == header, "the header differs from DATA_DICTIONARY.md")
-        events = set(listed[len(header):])
-        check({r[header.index("event_type")] for r in body} <= events, "an event type is not in DATA_DICTIONARY.md")
+    name, events = dictionary_of(header, SCHEMAS.values())
+    if check(name is not None, "the header is not the one of a known data dictionary"):
+        check({r[header.index("event_type")] for r in body} <= events, f"an event type is not in {name}")
+        check({r[header.index("schema_version")] for r in body} <= {schema for schema, file in SCHEMAS.items() if file == name}, "schema_version does not fit the header")
     for i, cells in enumerate(body):
         check(len(cells) == len(header), f"record {i + 2}: {len(cells)} fields instead of {len(header)}")
     return [decode(dict(zip(header, cells))) for cells in body], header
@@ -161,6 +207,9 @@ def structure(rows):
         sessions[row["session_id"]].append(row)
     constant = ["schema_version", "survey_version", "build_version", "ruleset", "run_kind", "session_mode", "condition", "condition_source",
                 "pacing_mode", "skip_timers", "platform_class", "session_status", "main_analysis_eligible"]
+    if rows and "observation_protocol" in rows[0]:
+        constant.append("observation_protocol")
+        check({r["observation_protocol"] for r in rows} <= {SKIPS, ANSWERS}, "unknown observation_protocol")
     for sid, own in sessions.items():
         tag = sid[:8]
         check([int(r["seq"]) for r in own] == list(range(1, len(own) + 1)), f"{tag}: sequence has gaps, repeats or is out of order")
@@ -187,16 +236,20 @@ def reconstruct(sid, own, balance):
     story = {"session": sid, "condition": condition, "extended": extended, "survey_version": own[0]["survey_version"], "rounds": []}
     of = lambda kind, rnd=None: [r for r in own if r["event_type"] == kind and (rnd is None or num(r, "round") == rnd)]
     total, survey_rows, offered = 0, 0, 0
+    shared = "observation_protocol" in own[0]  # v2: counts are entered and released before the proposals
     for rnd in (1, 2, 3, 4):
-        this = {"round": rnd, "proposals": {}, "looks": {}, "answers": {}}
+        this = {"round": rnd, "proposals": {}, "looks": {}, "answers": {}, "reports": {}}
+        closed, answered = {}, {}
         opening = valley.pool
-        # ----- looks: one start-to-finish or one skip for every player
+        # ----- looks: one start-to-finish, or one row that says why there was none, for every player
         for slot in (1, 2, 3):
             mine = [r for r in own if num(r, "round") == rnd and num(r, "player_slot") == slot]
             done = [r for r in mine if r["event_type"] in ("look_finish", "look_skip", "look_interrupted")]
             if check(len(done) == 1, f"{tag} r{rnd} p{slot}: {len(done)} looks closed instead of one"):
                 look = done[0]
                 this["looks"][slot] = (look["site_id"], look["event_type"])
+                closed[slot], answered[slot] = look, [r for r in mine if r["event_type"] == "look_report"]
+                this["reports"][slot] = (answered[slot][0]["report_status"], num(answered[slot][0], "reported_count")) if answered[slot] else (None, None)
                 if look["event_type"] == "look_finish":
                     site = look["site_id"]
                     gestures = [r for r in mine if r["event_type"] == "look_focus"]
@@ -216,6 +269,22 @@ def reconstruct(sid, own, balance):
                 check(num(p, "points_available") == opening, f"{tag} r{rnd} p{slot}: balance shown")
                 check(replay([r for r in mine if r["event_type"] == "plan_edit"], []) == set(targets), f"{tag} r{rnd} p{slot}: the edits do not lead to the proposal")
         # ----- sightings become public together
+        release = of("observations_released", rnd)
+        if check(len(release) == 1, f"{tag} r{rnd}: {len(release)} releases instead of one"):
+            at, sent = int(release[0]["seq"]), [int(r["seq"]) for r in of("proposal_submit", rnd)]
+            if shared:
+                last = [int(r["seq"]) for kind in ("look_finish", "look_skip", "look_interrupted", "look_report") for r in of(kind, rnd)]
+                check(max(last, default=0) < at < min(sent, default=at + 1), f"{tag} r{rnd}: the release is not between the last observation and the first proposal")
+            else:
+                check(max(sent, default=0) < at, f"{tag} r{rnd}: the release came before a proposal")
+        if shared:
+            for state in of("public_state", rnd):
+                if state["status"] == "round_open":
+                    public_reports(f"{tag} r{rnd} opening", json.loads(state["public_state_json"]), valley)
+            reports(tag, rnd, closed, answered, valley)
+            for state in of("public_state", rnd):
+                if state["status"] in ("after_release", "after_result"):
+                    public_reports(f"{tag} r{rnd} {state['status']}", json.loads(state["public_state_json"]), valley)
         finished = [v[0] for v in this["looks"].values() if v[1] == "look_finish"]
         before = {b: len({s for s in valley.seen if root_of(s) == b}) >= THRESHOLD[b] for b in ROOTS}
         valley.seen |= set(finished)
@@ -345,8 +414,13 @@ def compare(story, own, truth, limit):
     say(story["condition"] == truth["condition"] and story["extended"] == truth["extended"] and story["total"] == truth["rescued"], "condition, questionnaire or total")
     for look in truth["looks"]:
         site, how = story["rounds"][look["round"] - 1]["looks"][look["slot"]]
-        say((site or "") == look["site"] and (how == "look_skip") == look["skipped"], f"look r{look['round']} p{look['slot']}")
-        if not look["skipped"]:
+        lost = look["lost"] if "lost" in look else look["skipped"]  # accounts of earlier runs have the older words
+        say((site or "") == look["site"] and (how != "look_finish") == lost, f"look r{look['round']} p{look['slot']}")
+        said = "unsure" if "unsure" in look else "countSkipped" if "countSkipped" in look else None
+        if said and not lost:
+            wanted = ("unsure" if said == "unsure" else "report_skipped", None) if look[said] else ("submitted", look["count"])
+            say(story["rounds"][look["round"] - 1]["reports"][look["slot"]] == wanted, f"count r{look['round']} p{look['slot']}")
+        if not lost:
             n = sum(1 for r in own if r["event_type"] == "look_focus" and num(r, "round") == look["round"] and num(r, "player_slot") == look["slot"])
             say(n == look["wheel"], f"{n} focus gestures r{look['round']} p{look['slot']} instead of {look['wheel']}")
     for plan in truth["plans"]:
@@ -387,7 +461,8 @@ def tell(story):
     print(f"\nSession {story['session'][:8]}: {story['condition']}, {story['total']} of 21 rescued, {story['offered']} questions offered in {story['survey_rows']} survey rows")
     plan = lambda t: "+".join(t) if t else "no one"
     for r in story["rounds"]:
-        looks = ", ".join(f"P{s} {'skipped' if how == 'look_skip' else site}" for s, (site, how) in r["looks"].items())
+        said = lambda s: "" if r["reports"].get(s, (None, None))[0] is None else f" ({'unsure' if r['reports'][s][0] == 'unsure' else 'no number' if r['reports'][s][1] is None else r['reports'][s][1]})"
+        looks = ", ".join(f"P{s} {'no look' if how == 'look_skip' else site}{said(s)}" for s, (site, how) in r["looks"].items())
         print(f"  Round {r['round']}  {r['opening']} points.  Looks: {looks}." + (f"  Confirmed: {r['confirmed']}" if r["confirmed"] else ""))
         print("    proposals  " + "; ".join(f"P{s} {plan(t)}" for s, t in r["proposals"].items()))
         print(f"    team       provisional {plan(r['plans']['provisional'])} -> message {r['message']['status']}{' (AI)' if r['message']['ai_shown'] else ''} -> final {plan(r['plans']['final'])}: "

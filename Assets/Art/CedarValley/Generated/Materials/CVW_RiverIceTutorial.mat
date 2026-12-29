@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: CVW_RiverIceTutorial
+  m_Shader: {fileID: 4800000, guid: f57f7282798dc4861beb2e02db13fbd3, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _LandSlope:
+        m_Texture: {fileID: 2800000, guid: 288fd0276c7c44ccba28c9383946b9cb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MacroTex:
+        m_Texture: {fileID: 2800000, guid: fbcd64f38fead4e45bae16b3d8e82845, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: d7306d0cd084942b9b8cdb2cbd65dee9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SnowNrm:
+        m_Texture: {fileID: 2800000, guid: c1f65b27c30e845cfb76cb2508e50b82, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SnowTex:
+        m_Texture: {fileID: 2800000, guid: 5f8e16978eaf94409ad017420f2fe944, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AOStrength: 0.55
+    - _Gloss: 0.25
+    - _MacroStrength: 0.1
+    - _MacroTile: 180
+    - _NormalStrength: 0.4
+    - _SnowTile: 8
+    m_Colors:
+    - _IceDeep: {r: 0.39, g: 0.465, b: 0.495, a: 1}
+    - _IcePale: {r: 0.71, g: 0.755, b: 0.775, a: 1}
+    - _LandRect: {r: -228, g: -150, b: 0.0021929825, a: 0.0020833334}
+    - _ScourColor: {r: 0.93, g: 0.935, b: 0.94, a: 1}
+    - _ShadeSnow: {r: 0.86, g: 0.885, b: 0.92, a: 1}
+    - _SnowColor: {r: 0.985, g: 0.97, b: 0.945, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

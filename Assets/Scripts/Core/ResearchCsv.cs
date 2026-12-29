@@ -8,7 +8,11 @@ namespace CLSR.Simulation
     /// <summary>A problem with a research file. Messages name lines, columns and opaque keys, never cell contents.</summary>
     public sealed class ResearchDataException : Exception
     {
+        private readonly Func<string> words;
         public ResearchDataException(string message) : base(message) { }
+        /// <summary>A message in the language in which it is read.</summary>
+        public ResearchDataException(Func<string> words) => this.words = words;
+        public override string Message => words != null ? words() : base.Message;
     }
 
     /// <summary>
@@ -17,14 +21,24 @@ namespace CLSR.Simulation
     /// </summary>
     public sealed class ResearchRow
     {
-        private readonly string[] cells = new string[ResearchSchema.Columns.Count];
+        private readonly string[] cells;
 
+        public ResearchRow() : this(ResearchSchema.Table) { }
+
+        public ResearchRow(ResearchTable table)
+        {
+            Table = table;
+            cells = new string[table.Columns.Count];
+        }
+
+        /// <summary>The format this row belongs to. Rows of two formats never share a file.</summary>
+        public ResearchTable Table { get; }
         public string this[string column] => cells[At(column)] ?? "";
         public bool Has(string column) => !string.IsNullOrEmpty(cells[At(column)]);
 
-        private static int At(string column)
+        private int At(string column)
         {
-            int i = ResearchSchema.IndexOf(column);
+            int i = Table.IndexOf(column);
             if (i < 0) throw new ArgumentException(Loc.T("file.column", "Unknown research column {0}.", column));
             return i;
         }
@@ -32,7 +46,7 @@ namespace CLSR.Simulation
         private ResearchRow Put(string column, string value, params ResearchType[] types)
         {
             int i = At(column);
-            if (Array.IndexOf(types, ResearchSchema.Columns[i].Type) < 0)
+            if (Array.IndexOf(types, Table.Columns[i].Type) < 0)
                 throw new ArgumentException(Loc.T("file.type", "Wrong value type for research column {0}.", column));
             if (!string.IsNullOrEmpty(value)) cells[i] = value;
             return this;
@@ -42,7 +56,7 @@ namespace CLSR.Simulation
         public ResearchRow Set(string column, string value)
         {
             int i = At(column);
-            if (!string.IsNullOrEmpty(value) && ResearchSchema.Columns[i].Type == ResearchType.Code && !IsCode(value))
+            if (!string.IsNullOrEmpty(value) && Table.Columns[i].Type == ResearchType.Code && !IsCode(value))
                 throw new ArgumentException(Loc.T("file.code", "Not a code for research column {0}.", column));
             return Put(column, value, ResearchType.Code, ResearchType.Id, ResearchType.Text, ResearchType.Json);
         }
@@ -83,7 +97,7 @@ namespace CLSR.Simulation
         internal void Load(int i, string value)
         {
             if (string.IsNullOrEmpty(value)) return;
-            bool ok = ResearchSchema.Columns[i].Type switch
+            bool ok = Table.Columns[i].Type switch
             {
                 ResearchType.Code => IsCode(value),
                 ResearchType.Integer => long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _),
@@ -92,7 +106,7 @@ namespace CLSR.Simulation
                 ResearchType.Json => value[0] == '[' || value[0] == '{',
                 _ => true,
             };
-            if (!ok) throw new ResearchDataException(Loc.T("file.value", "invalid value in column {0}", ResearchSchema.Columns[i].Name));
+            if (!ok) throw new ResearchDataException(() => Loc.T("file.value", "invalid value in column {0}", Table.Columns[i].Name));
             cells[i] = value;
         }
 
@@ -103,6 +117,7 @@ namespace CLSR.Simulation
 
         public bool SameAs(ResearchRow other)
         {
+            if (Table != other.Table) return false;
             for (int i = 0; i < cells.Length; i++)
                 if (Cell(i) != other.Cell(i)) return false;
             return true;
@@ -112,27 +127,35 @@ namespace CLSR.Simulation
     /// <summary>UTF-8 text, one fixed header, RFC 4180 quoting, reversible spreadsheet-formula escaping.</summary>
     public static class ResearchCsv
     {
-        private static readonly int EscapedAt = ResearchSchema.IndexOf("escaped_fields");
-        public static string HeaderLine => string.Join(",", ResearchSchema.Header);
+        private const string Escaped = "escaped_fields";
+        public static string HeaderLine => HeaderOf(ResearchSchema.Table);
+        public static string HeaderOf(ResearchTable table) => string.Join(",", table.Header);
 
-        public static string Write(IEnumerable<ResearchRow> rows, bool header = true)
+        public static string Write(IEnumerable<ResearchRow> rows, bool header = true) => Write(rows, ResearchSchema.Table, header);
+
+        public static string Write(IEnumerable<ResearchRow> rows, ResearchTable table, bool header = true)
         {
             var csv = new StringBuilder();
-            if (header) csv.Append(HeaderLine).Append('\n');
-            foreach (ResearchRow row in rows) WriteRow(csv, row);
+            if (header) csv.Append(HeaderOf(table)).Append('\n');
+            foreach (ResearchRow row in rows)
+            {
+                if (row.Table != table) throw new ResearchDataException("A row belongs to another schema version.");
+                WriteRow(csv, row);
+            }
             return csv.ToString();
         }
 
         private static void WriteRow(StringBuilder csv, ResearchRow row)
         {
             List<string> escaped = null;
-            for (int i = 0; i < ResearchSchema.Columns.Count; i++)
+            int escapedAt = row.Table.IndexOf(Escaped);
+            for (int i = 0; i < row.Table.Columns.Count; i++)
             {
                 if (i > 0) csv.Append(',');
-                string value = i == EscapedAt ? escaped == null ? "" : ResearchRow.JsonArray(escaped) : row.Cell(i);
-                if (ResearchSchema.Columns[i].Type == ResearchType.Text && LooksLikeFormula(value))
+                string value = i == escapedAt ? escaped == null ? "" : ResearchRow.JsonArray(escaped) : row.Cell(i);
+                if (row.Table.Columns[i].Type == ResearchType.Text && LooksLikeFormula(value))
                 {
-                    (escaped ??= new List<string>()).Add(ResearchSchema.Columns[i].Name);
+                    (escaped ??= new List<string>()).Add(row.Table.Columns[i].Name);
                     value = "'" + value;
                 }
                 Field(csv, value);
@@ -179,12 +202,12 @@ namespace CLSR.Simulation
                 started = true;
                 if (c == '"')
                 {
-                    if (field.Length > 0) throw new ResearchDataException(Loc.T("file.quote", "Line {0}: a quote inside an unquoted field.", line));
+                    if (field.Length > 0) throw new ResearchDataException(() => Loc.T("file.quote", "Line {0}: a quote inside an unquoted field.", line));
                     int opened = line;
                     i++;
                     while (true)
                     {
-                        if (i >= text.Length) throw new ResearchDataException(Loc.T("file.unclosed", "Line {0}: an opening quote is never closed.", opened));
+                        if (i >= text.Length) throw new ResearchDataException(() => Loc.T("file.unclosed", "Line {0}: an opening quote is never closed.", opened));
                         if (text[i] == '"')
                         {
                             if (i + 1 < text.Length && text[i + 1] == '"') { field.Append('"'); i += 2; continue; }
@@ -195,7 +218,7 @@ namespace CLSR.Simulation
                         field.Append(text[i++]);
                     }
                     if (i < text.Length && text[i] != ',' && text[i] != '\n' && text[i] != '\r')
-                        throw new ResearchDataException(Loc.T("file.after", "Line {0}: text after a closing quote.", line));
+                        throw new ResearchDataException(() => Loc.T("file.after", "Line {0}: text after a closing quote.", line));
                     if (i >= text.Length || text[i] != ',') continue;
                     EndField();
                     i++;
@@ -221,45 +244,48 @@ namespace CLSR.Simulation
         }
 
         /// <summary>Reads and decodes a research file. Any other header is refused.</summary>
-        public static List<ResearchRow> Read(string text)
+        public static List<ResearchRow> Read(string text) => Read(text, ResearchSchema.Table);
+
+        public static List<ResearchRow> Read(string text, ResearchTable table)
         {
             List<string[]> records = Split(text);
-            if (records.Count == 0) throw new ResearchDataException(Loc.T("file.1020", "The file is empty."));
+            if (records.Count == 0) throw new ResearchDataException(() => Loc.T("file.1020", "The file is empty."));
             string[] header = records[0];
-            bool same = header.Length == ResearchSchema.Header.Count;
-            for (int i = 0; same && i < header.Length; i++) same = header[i] == ResearchSchema.Header[i];
-            if (!same) throw new ResearchDataException(Loc.T("file.header", "The header does not match {0}.", ResearchSchema.Version));
+            bool same = header.Length == table.Header.Count;
+            for (int i = 0; same && i < header.Length; i++) same = header[i] == table.Header[i];
+            if (!same) throw new ResearchDataException(() => Loc.T("file.header", "The header does not match {0}.", table.Version));
             var rows = new List<ResearchRow>();
-            for (int r = 1; r < records.Count; r++) rows.Add(Decode(records[r], r + 1));
+            for (int r = 1; r < records.Count; r++) rows.Add(Decode(records[r], r + 1, table));
             return rows;
         }
 
-        internal static ResearchRow Decode(string[] fields, int record)
+        internal static ResearchRow Decode(string[] fields, int record, ResearchTable table)
         {
-            if (fields.Length != ResearchSchema.Columns.Count)
-                throw new ResearchDataException(Loc.T("file.fields", "Record {0}: {1} fields instead of {2}.", record, fields.Length, ResearchSchema.Columns.Count));
-            var row = new ResearchRow();
+            if (fields.Length != table.Columns.Count)
+                throw new ResearchDataException(() => Loc.T("file.fields", "Record {0}: {1} fields instead of {2}.", record, fields.Length, table.Columns.Count));
+            var row = new ResearchRow(table);
+            int escapedAt = table.IndexOf(Escaped);
             var escaped = new HashSet<string>();
-            string list = fields[EscapedAt];
+            string list = fields[escapedAt];
             if (list.Length > 0)
                 foreach (string name in list.Trim('[', ']').Split(','))
                 {
                     string column = name.Trim('"');
-                    int at = ResearchSchema.IndexOf(column);
-                    if (at < 0 || ResearchSchema.Columns[at].Type != ResearchType.Text || !escaped.Add(column))
-                        throw new ResearchDataException(Loc.T("file.escaped", "Record {0}: escaped_fields is not valid.", record));
+                    int at = table.IndexOf(column);
+                    if (at < 0 || table.Columns[at].Type != ResearchType.Text || !escaped.Add(column))
+                        throw new ResearchDataException(() => Loc.T("file.escaped", "Record {0}: escaped_fields is not valid.", record));
                 }
             for (int i = 0; i < fields.Length; i++)
             {
-                if (i == EscapedAt) continue;
+                if (i == escapedAt) continue;
                 string value = fields[i];
-                if (escaped.Contains(ResearchSchema.Columns[i].Name))
+                if (escaped.Contains(table.Columns[i].Name))
                 {
-                    if (value.Length == 0 || value[0] != '\'') throw new ResearchDataException(Loc.T("file.marker", "Record {0}: an escaped field lost its marker.", record));
+                    if (value.Length == 0 || value[0] != '\'') throw new ResearchDataException(() => Loc.T("file.marker", "Record {0}: an escaped field lost its marker.", record));
                     value = value.Substring(1);
                 }
                 try { row.Load(i, value); }
-                catch (ResearchDataException problem) { throw new ResearchDataException(Loc.T("file.record", "Record {0}: {1}.", record, problem.Message)); }
+                catch (ResearchDataException problem) { throw new ResearchDataException(() => Loc.T("file.record", "Record {0}: {1}.", record, problem.Message)); }
             }
             return row;
         }
@@ -276,8 +302,8 @@ namespace CLSR.Simulation
             var sessions = new Dictionary<string, List<ResearchRow>>();
             foreach (ResearchRow row in rows)
             {
-                if (row["schema_version"] != ResearchSchema.Version) throw new ResearchDataException(Loc.T("file.1026", "A row uses another schema version."));
-                if (!row.Has("session_id") || row.Seq < 1) throw new ResearchDataException(Loc.T("file.1027", "A row has no session key."));
+                if (row.Table != rows[0].Table || row["schema_version"] != row.Table.Version) throw new ResearchDataException(() => Loc.T("file.1026", "A row uses another schema version."));
+                if (!row.Has("session_id") || row.Seq < 1) throw new ResearchDataException(() => Loc.T("file.1027", "A row has no session key."));
                 if (!sessions.TryGetValue(row.SessionId, out List<ResearchRow> list)) sessions[row.SessionId] = list = new List<ResearchRow>();
                 list.Add(row);
             }
@@ -286,7 +312,7 @@ namespace CLSR.Simulation
 
         private static void ValidateSession(string id, List<ResearchRow> rows)
         {
-            ResearchDataException Bad(string what) => new ResearchDataException(Loc.T("file.session", "Session {0}: {1}", id, what));
+            ResearchDataException Bad(string what) => new ResearchDataException(() => Loc.T("file.session", "Session {0}: {1}", id, what));
             string status = rows[rows.Count - 1]["session_status"], eligible = rows[0]["main_analysis_eligible"];
             if (Array.IndexOf(Statuses, status) < 0) throw Bad(Loc.T("file.1029", "no final status."));
             var questions = new HashSet<string>();
@@ -298,7 +324,7 @@ namespace CLSR.Simulation
                 if (row.Seq != i + 1) throw Bad(Loc.T("file.1031", "sequence numbers are not 1, 2, 3… in order") + at);
                 if (row.ElapsedMs < last) throw Bad(Loc.T("file.1032", "time runs backwards") + at);
                 last = row.ElapsedMs;
-                if (!ResearchSchema.Events.ContainsKey(row.EventType)) throw Bad(Loc.T("file.1033", "unknown event type") + at);
+                if (!row.Table.Events.ContainsKey(row.EventType)) throw Bad(Loc.T("file.1033", "unknown event type") + at);
                 if ((row.EventType == "session_start") != (i == 0)) throw Bad(Loc.T("file.1034", "session_start must be the first row, once") + at);
                 if ((row.EventType == "session_complete") != (i == rows.Count - 1)) throw Bad(Loc.T("file.1035", "session_complete must be the last row, once") + at);
                 if (row["session_status"] != status || row["main_analysis_eligible"] != eligible) throw Bad(Loc.T("file.1036", "status or eligibility differs between rows") + at);
@@ -322,6 +348,8 @@ namespace CLSR.Simulation
         {
             Validate(existing);
             Validate(incoming);
+            if (existing.Count > 0 && incoming.Count > 0 && existing[0].Table != incoming[0].Table)
+                throw new ResearchDataException("Single-device and online files are kept apart.");
             var result = new MergeResult();
             var order = new List<string>();
             var sessions = new Dictionary<string, SortedDictionary<int, ResearchRow>>();
@@ -334,7 +362,7 @@ namespace CLSR.Simulation
                 }
                 if (list.TryGetValue(row.Seq, out ResearchRow present))
                 {
-                    if (!present.SameAs(row)) throw new ResearchDataException(Loc.T("file.conflict", "Session {0}: conflicting copies of seq {1}.", row.SessionId, row.Seq));
+                    if (!present.SameAs(row)) throw new ResearchDataException(() => Loc.T("file.conflict", "Session {0}: conflicting copies of seq {1}.", row.SessionId, row.Seq));
                     if (isNew) result.AlreadyPresent++;
                     return;
                 }

@@ -1,0 +1,234 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Private storage for records of CLSR online rooms. For review by the person responsible for the study's data. Nothing in
+  this project creates it. It holds a bucket and four separate roles, and no key, user or public access.
+
+Parameters:
+  BucketName:
+    Type: String
+    AllowedPattern: "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+    Description: A new bucket name. Choose the stack's region with the study's data rules first.
+  Prefix:
+    Type: String
+    Default: online/v1
+    AllowedPattern: "^[a-z0-9_-]+(/[a-z0-9_-]+)*$"
+    Description: The value of CLSR_RESEARCH_PREFIX.
+  KmsKeyArn:
+    Type: String
+    Default: ""
+    Description: Optional customer-managed key. Empty uses S3-managed encryption. Its key policy is separate, see docs/AWS.md.
+  WorkloadType:
+    Type: String
+    AllowedValues: [ecs-task, roles-anywhere]
+    Description: Where the room service runs. ecs-task for a container on AWS, roles-anywhere for another host such as Render.
+  TrustAnchorArn:
+    Type: String
+    Default: ""
+    Description: roles-anywhere only. The IAM Roles Anywhere trust anchor.
+  CertificateCommonName:
+    Type: String
+    Default: ""
+    Description: roles-anywhere only. The common name in the room service's own certificate.
+  AnalystPrincipalArn:
+    Type: String
+    Description: IAM role of the approved analysts. They can list and read, nothing else.
+  DataManagerPrincipalArn:
+    Type: String
+    Description: IAM role of the person who carries out deletion requests and the approved retention.
+
+Conditions:
+  UsesKms: !Not [!Equals [!Ref KmsKeyArn, ""]]
+  RunsOnEcs: !Equals [!Ref WorkloadType, ecs-task]
+
+Rules:
+  RolesAnywhereNeedsItsAnchor:
+    RuleCondition: !Equals [!Ref WorkloadType, roles-anywhere]
+    Assertions:
+      - Assert: !And [!Not [!Equals [!Ref TrustAnchorArn, ""]], !Not [!Equals [!Ref CertificateCommonName, ""]]]
+        AssertDescription: roles-anywhere needs TrustAnchorArn and CertificateCommonName.
+
+Resources:
+  ResearchBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: !If [UsesKms, true, !Ref "AWS::NoValue"]
+            ServerSideEncryptionByDefault:
+              SSEAlgorithm: !If [UsesKms, "aws:kms", AES256]
+              KMSMasterKeyID: !If [UsesKms, !Ref KmsKeyArn, !Ref "AWS::NoValue"]
+      # Versioning, Object Lock and lifecycle rules are left out on purpose. Each one changes how a withdrawal or a deletion
+      # works. Add them only as the approved retention plan says; see docs/AWS.md.
+
+  ResearchBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ResearchBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: HttpsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt ResearchBucket.Arn, !Sub "${ResearchBucket.Arn}/*"]
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+          - Sid: NewObjectsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:PutObject"
+            Resource: !Sub "${ResearchBucket.Arn}/*"
+            Condition:
+              "Null": {"s3:if-none-match": "true"}
+          - Sid: OnlyTheRoomServiceWrites
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:PutObject"
+            Resource: !Sub "${ResearchBucket.Arn}/*"
+            Condition:
+              ArnNotEquals: {"aws:PrincipalArn": !GetAtt UploadRole.Arn}
+
+  # Creates new objects under the prefix. It cannot list, read, overwrite or delete.
+  UploadRole:
+    Type: AWS::IAM::Role
+    Properties:
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument: !If
+        - RunsOnEcs
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal: {Service: ecs-tasks.amazonaws.com}
+              Action: "sts:AssumeRole"
+              Condition: {StringEquals: {"aws:SourceAccount": !Ref "AWS::AccountId"}}
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal: {Service: rolesanywhere.amazonaws.com}
+              Action: ["sts:AssumeRole", "sts:TagSession", "sts:SetSourceIdentity"]
+              Condition:
+                ArnEquals: {"aws:SourceArn": !Ref TrustAnchorArn}
+                StringEquals: {"aws:PrincipalTag/x509Subject/CN": !Ref CertificateCommonName}
+      Policies:
+        - PolicyName: create-new-records
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: "s3:PutObject"
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/${Prefix}/*"
+              - !If
+                - UsesKms
+                - Effect: Allow
+                  Action: ["kms:GenerateDataKey", "kms:Decrypt"]
+                  Resource: !Ref KmsKeyArn
+                - !Ref "AWS::NoValue"
+
+  # Used for one question only: is the object that already has this name the same record? S3 answers a HEAD request only to a
+  # role that may read the object, so this role stays separate, and the service takes it on only after a 412.
+  VerifyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !GetAtt UploadRole.Arn}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: compare-existing-records
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: "s3:GetObject"
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/${Prefix}/*"
+              - !If
+                - UsesKms
+                - Effect: Allow
+                  Action: "kms:Decrypt"
+                  Resource: !Ref KmsKeyArn
+                - !Ref "AWS::NoValue"
+
+  UploadRoleMayVerify:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref UploadRole
+      PolicyName: take-on-the-verify-role
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: "sts:AssumeRole"
+            Resource: !GetAtt VerifyRole.Arn
+
+  AnalystRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Ref AnalystPrincipalArn}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: read-records
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: "s3:ListBucket"
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}"
+                Condition: {StringLike: {"s3:prefix": !Sub "${Prefix}/*"}}
+              - Effect: Allow
+                Action: "s3:GetObject"
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/${Prefix}/*"
+              - !If
+                - UsesKms
+                - Effect: Allow
+                  Action: "kms:Decrypt"
+                  Resource: !Ref KmsKeyArn
+                - !Ref "AWS::NoValue"
+
+  # Deletion requests and the approved retention. It sees names and versions, not contents.
+  CleanupRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Ref DataManagerPrincipalArn}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: delete-records
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["s3:ListBucket", "s3:ListBucketVersions"]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}"
+                Condition: {StringLike: {"s3:prefix": !Sub "${Prefix}/*"}}
+              - Effect: Allow
+                Action: ["s3:DeleteObject", "s3:DeleteObjectVersion"]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${BucketName}/${Prefix}/*"
+
+Outputs:
+  Bucket: {Description: CLSR_RESEARCH_BUCKET, Value: !Ref ResearchBucket}
+  Region: {Description: AWS_REGION, Value: !Ref "AWS::Region"}
+  RecordPrefix: {Description: CLSR_RESEARCH_PREFIX, Value: !Ref Prefix}
+  UploadRoleArn: {Description: The room service's own identity, Value: !GetAtt UploadRole.Arn}
+  VerifyRoleArn: {Description: CLSR_RESEARCH_VERIFY_ROLE_ARN, Value: !GetAtt VerifyRole.Arn}
+  AnalystRoleArn: {Value: !GetAtt AnalystRole.Arn}
+  CleanupRoleArn: {Value: !GetAtt CleanupRole.Arn}

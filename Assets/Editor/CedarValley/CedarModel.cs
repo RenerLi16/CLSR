@@ -119,8 +119,10 @@ internal sealed partial class CedarModel
         BuildNatural();
         BuildTrails();
         CarveTrails();
-        SculptTerrain();
+        var carved = (float[])Ground.Clone();
+        SculptTerrain(TrailDist);
         BuildPaint();
+        Refine(carved);
     }
 
     private void BuildRiver()
@@ -139,7 +141,8 @@ internal sealed partial class CedarModel
             hw = Mathf.Lerp(hw, 4.5f, CedarNoise.Gauss((i - sLower) / 10f));  // riffle at the lower crossing
             hw = Mathf.Lerp(hw, 4.9f, CedarNoise.Gauss((i - sUpper) / 10f));  // narrows at the upper crossing
             r.HalfW[i] = hw;
-            r.Level[i] = -1.2f + 0.03f * (z + 60f);
+            // past the board's north edge (z 330) the valley floor climbs into the hills, and the river with it
+            r.Level[i] = -1.2f + 0.03f * (z + 60f) + HeadRise(z);
         }
         for (int i = 0; i < n; i++)
         {
@@ -150,6 +153,8 @@ internal sealed partial class CedarModel
         }
         River = r;
     }
+
+    private static float HeadRise(float z) => 42f * S01((z - 340f) / 150f);
 
     private void BuildBridges()
     {
@@ -219,7 +224,7 @@ internal sealed partial class CedarModel
         return NaturalAt(x, z) + Relief(p) + BankRelief(p);
     }
 
-    private void SculptTerrain()
+    private void SculptTerrain(float[] trail)
     {
         for (int j = 0; j < NZ; j++)
         for (int i = 0; i < NX; i++)
@@ -227,7 +232,7 @@ internal sealed partial class CedarModel
             int index = Idx(i, j);
             var p = new Vector2(GX(i), GZ(j));
             // Leave the complete trail bench, camp, bridge approaches and marker pads intact.
-            float mask = S01((TrailDist[index] - 4.55f) / 9f);
+            float mask = S01((trail[index] - 4.55f) / 9f);
             mask *= S01((Vector2.Distance(p, Camp) - 31f) / 12f);
             foreach (var node in Nodes) mask *= S01((Vector2.Distance(p, node.Value) - 8f) / 8f);
             foreach (Vector2 site in ProtectedSites) mask *= S01((Vector2.Distance(p, site) - 7f) / 7f);
@@ -288,6 +293,9 @@ internal sealed partial class CedarModel
     public float EscarpSigned(Vector2 q, out float wc, out float hc)
     {
         float d = Escarp.NearestMonotone(q, out _, out float side);
+        // north of the board the band runs on straight; measured from its end point it fanned out into a wedge
+        Vector2 end = Escarp.P[Escarp.Count - 1], on = Escarp.Tangent(Escarp.Count - 1);
+        if (Vector2.Dot(q - end, on) > 0f) { d = Vector2.Dot(q - end, new Vector2(on.y, -on.x)); side = 1f; }
         float sd = d * side + 4.5f * (CedarNoise.Fbm(q.y / 22f, 0.5f, 301, 3) - 0.5f) * 2f;
         wc = 17f + 26f * CedarNoise.Gauss((q.y - 24f) / 15f);
         hc = 15f * S01((q.y + 85f) / 50f);
@@ -344,7 +352,7 @@ internal sealed partial class CedarModel
             h += kn.H * dome * (0.85f + 0.3f * CedarNoise.Fbm(x / 3.5f, z / 3.5f, 312, 2));
         }
 
-        h += 55f * S01((-x - 235f) / 110f) + 55f * S01((x - 235f) / 110f) + 42f * S01((z - 340f) / 150f);
+        h += 55f * S01((-x - 235f) / 110f) + 55f * S01((x - 235f) / 110f) + HeadRise(z) * far;
         return h;
     }
 
@@ -393,13 +401,15 @@ internal sealed partial class CedarModel
     }
 
     /// <summary>Height of the rendered terrain surface, matching the mesh triangulation exactly.</summary>
-    public float Surface(float x, float z)
+    public float Surface(float x, float z) => Triangulated(Ground, x, z);
+
+    private float Triangulated(float[] grid, float x, float z)
     {
         if (x < X0 || x > X1 || z < Z0 || z > Z1) return OuterSurface(x, z);
         float fx = Mathf.Clamp((x - X0) / Step, 0f, NX - 1.0001f), fz = Mathf.Clamp((z - Z0) / Step, 0f, NZ - 1.0001f);
         int i = (int)fx, j = (int)fz;
         float tx = fx - i, tz = fz - j;
-        float v00 = Ground[Idx(i, j)], v10 = Ground[Idx(i + 1, j)], v01 = Ground[Idx(i, j + 1)], v11 = Ground[Idx(i + 1, j + 1)];
+        float v00 = grid[Idx(i, j)], v10 = grid[Idx(i + 1, j)], v01 = grid[Idx(i, j + 1)], v11 = grid[Idx(i + 1, j + 1)];
         if (tz > tx) return v00 + tz * (v01 - v00) + tx * (v11 - v01);
         return v00 + tx * (v10 - v00) + tz * (v11 - v10);
     }
@@ -592,11 +602,13 @@ internal sealed partial class CedarModel
     }
 
     // ------------------------------------------------------------------ paint + forest
-    public float Slope(int i, int j)
+    public float Slope(int i, int j) => SlopeOf(Ground, i, j);
+
+    private float SlopeOf(float[] grid, int i, int j)
     {
         int a = Mathf.Max(0, i - 1), b = Mathf.Min(NX - 1, i + 1), c = Mathf.Max(0, j - 1), d = Mathf.Min(NZ - 1, j + 1);
-        float gx = (Ground[Idx(b, j)] - Ground[Idx(a, j)]) / ((b - a) * Step);
-        float gz = (Ground[Idx(i, d)] - Ground[Idx(i, c)]) / ((d - c) * Step);
+        float gx = (grid[Idx(b, j)] - grid[Idx(a, j)]) / ((b - a) * Step);
+        float gz = (grid[Idx(i, d)] - grid[Idx(i, c)]) / ((d - c) * Step);
         return Mathf.Sqrt(gx * gx + gz * gz);
     }
 

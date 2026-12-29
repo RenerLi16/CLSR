@@ -47,7 +47,7 @@ namespace CLSR.Simulation
             return json.Append("]}").ToString();
         }
 
-        /// <summary>The public trail graph, prices, balance, branch reports and visible outcomes.</summary>
+        /// <summary>The public trail graph, prices, balance, released player reports, branch progress and visible outcomes.</summary>
         public static string PublicState(PublicView view)
         {
             var json = new StringBuilder("{\"round\":").Append(Number(view.Day)).Append(",\"rounds\":").Append(Number(view.TotalDays))
@@ -59,7 +59,8 @@ namespace CLSR.Simulation
             {
                 json.Append(first ? "" : ",").Append("{\"id\":").Append(SupportSnapshot.Quote(node.Id)).Append(",\"parent\":").Append(SupportSnapshot.Quote(node.ParentId))
                     .Append(",\"cost\":").Append(Number(node.SiteCost)).Append(",\"reached\":").Append(node.IsReached ? "true" : "false")
-                    .Append(",\"rescued\":").Append(Number(node.RescuedHere)).Append('}');
+                    .Append(",\"rescued\":").Append(Number(node.RescuedHere)).Append(",\"observed\":").Append(node.ObservedByTeam ? "true" : "false")
+                    .Append(",\"reports\":").Append(Reports(node.Reports)).Append('}');
                 first = false;
             }
             json.Append("],\"branches\":[");
@@ -75,6 +76,20 @@ namespace CLSR.Simulation
             }
             return json.Append("]}").ToString();
         }
+
+        /// <summary>[{"round":1,"values":[0,2],"unsure_count":1}]: every released answer by round, without a player.</summary>
+        public static string Reports(IReadOnlyList<RoundReport> reports) => "[" + string.Join(",", reports.Select(report =>
+            "{\"round\":" + Number(report.Round) + ",\"values\":[" + string.Join(",", report.Values.Select(value => Number(value))) + "],\"unsure_count\":" + Number(report.Unsure) + "}")) + "]";
+
+        /// <summary>report_status of a look row: submitted, unsure, or no_opportunity when no look was completed. report_skipped is in old records only.</summary>
+        public static string ReportStatus(SightReport state) => state switch
+        {
+            SightReport.Submitted => "submitted",
+            SightReport.Unsure => "unsure",
+            SightReport.Skipped => "report_skipped",
+            SightReport.None => "no_opportunity",
+            _ => null, // still open: nothing is claimed about it
+        };
 
         private static string Number(int? value) => value.HasValue ? value.Value.ToString(CultureInfo.InvariantCulture) : "null";
 

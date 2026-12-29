@@ -11,7 +11,6 @@ public sealed partial class ReviewStudyFlow
     private const string SupportUrl = "http://127.0.0.1:8787/v1/support";
     private const string MockOnlyHeader = "X-CLSR-Mock-Only";
 
-    private string interventionLabel;
     private bool showedSupportMessage;
     private UnityWebRequest supportRequest;
 
@@ -26,18 +25,21 @@ public sealed partial class ReviewStudyFlow
     private static string UnavailableTitle => Loc.T("ai.405", "Support unavailable");
     private static string UnavailableText => Loc.T("ai.406", "No support message was shown. Continue with the team plan.");
 
+    /// <summary>One decided message in each language, all from the same facts and put into words once.</summary>
+    private static Func<Wording, string> InEveryLanguage(Func<string> build) => LanguageSettings.Texts(build);
+
     private void StartIntervention()
     {
         showedSupportMessage = false;
         if (InPractice)
         {
             // the same neutral text in every condition; nothing is requested or recorded
-            ShowIntervention(Loc.T("ai.399", "Practice message"), PracticeMessage, false);
+            ShowIntervention(() => Loc.T("ai.399", "Tutorial message"), InEveryLanguage(() => PracticeMessage), false);
             return;
         }
         if (session.Condition == 1)
         {
-            ShowIntervention(Loc.T("ai.400", "Neutral message"), NeutralText, false);
+            ShowIntervention(() => Loc.T("ai.400", "Neutral message"), InEveryLanguage(() => NeutralText), false);
             LogIntervention("neutral", "none", null, null, 0, null);
             RecordMessage("neutral", "neutral", null, null, null, 0, null);
             return;
@@ -56,7 +58,7 @@ public sealed partial class ReviewStudyFlow
         }
         if (!session.UseMockBackend)
         {
-            ShowIntervention(Loc.T("ai.401", "Sample AI message (offline preview)"), BuildSampleMessage(), true);
+            ShowIntervention(() => Loc.T("ai.401", "Sample AI message (offline preview)"), InEveryLanguage(BuildSampleMessage), true);
             LogIntervention("shown", "offline_sample", null, null, 0, null);
             RecordMessage("shown", "offline_sample", null, null, null, 0, null);
             return;
@@ -108,18 +110,19 @@ public sealed partial class ReviewStudyFlow
         supportRequest = null;
         double latency = SessionClock - requestedAt;
 
+        Func<Wording, string> texts = null;
         if (reply != null && reply.version == ReviewSupportSnapshot.Version &&
             reply.condition == condition && reply.provider == "mock" &&
-            !string.IsNullOrWhiteSpace(reply.message) && MockText(condition, reply.message) is string text)
+            !string.IsNullOrWhiteSpace(reply.message) && (texts = InEveryLanguage(() => MockText(condition, reply.message)))(OnScreen) != null)
         {
-            ShowIntervention(Loc.T("ai.404", "Mock AI message (local backend)"), text, true);
+            ShowIntervention(() => Loc.T("ai.404", "Mock AI message (local backend)"), texts, true);
             LogIntervention("shown", reply.provider, reply.model, reply.prompt_version, latency, null);
             RecordMessage("shown", "local_mock", reply.provider, reply.model, reply.prompt_version, latency, null);
         }
         else
         {
             // Protocol-defined failure: show a fixed notice, never a substitute message.
-            ShowIntervention(UnavailableTitle, UnavailableText, false);
+            ShowUnavailable();
             LogIntervention("unavailable", reply?.provider, reply?.model, reply?.prompt_version, latency,
                 failure ?? (reply == null ? "invalid_reply" : "rejected_reply"));
             RecordMessage("unavailable", "local_mock", null, null, null, latency, failure ?? (reply == null ? "invalid_reply" : "rejected_reply"));
@@ -127,12 +130,14 @@ public sealed partial class ReviewStudyFlow
     }
 
     /// <summary>
-    /// The mock's reply in the language on screen. The mock answers in English and its text follows from the locked plan, so
-    /// another language is built from that same plan. A reply that does not fit the plan is not shown (null).
+    /// The mock's reply in the language being spoken. The mock answers in English and its text follows from the locked plan, so
+    /// what is read is built from that same plan. A reply that does not fit the plan is shown only as the English it is, and not
+    /// at all (null) in another language.
     /// </summary>
-    private string MockText(string condition, string reply)
+    private string MockText(string condition, string reply) => MockWords(condition, reply) ?? (Loc.Current.IsSource ? reply : null);
+
+    private string MockWords(string condition, string reply)
     {
-        if (Loc.Current.IsSource) return reply;
         const string question = "Test discussion prompt: what assumption about route difficulty or survivor distribution would change your plan?";
         if (condition == StudyProtocol.ConstructiveDissent) return reply == question && Loc.TryT("mock.question", question, out string asked) ? asked : null;
         if (condition != StudyProtocol.DirectRecommendation || !reply.StartsWith("Test recommendation: ", StringComparison.Ordinal)) return null;
@@ -142,14 +147,14 @@ public sealed partial class ReviewStudyFlow
         {
             int cost = PlanCost(provisional);
             if (reply.IndexOf(" for " + cost + (cost == 1 ? " point." : " points."), StringComparison.Ordinal) < 0) return null;
-            return Loc.TryT("mock.shared", "Test recommendation: send teams to {targets} for {cost} points. Reached trail is free; each new site is paid once.", out text,
+            return Loc.TryT("mock.shared", "Test recommendation: send teams to {targets} for {cost} LP. Reached trail is free; each new site counts once.", out text,
                 Loc.Joined(Targets(provisional).Select(Shown)), cost) ? text : null;
         }
         if (SharedRounds && FourRounds)
-            return Loc.TryT("mock.carry", "Test recommendation: send no teams this round. At most {carry} unspent points carry into the next round; the rest expire.", out text, scenario.Spec.CarryLimit) ? text : null;
+            return Loc.TryT("mock.carry", "Test recommendation: send no teams this round. At most {carry} unspent LP carry into the next round; the rest expire.", out text, scenario.Spec.CarryLimit) ? text : null;
         if (SharedRounds) return Loc.TryT("mock.save", "Test recommendation: send no teams this round and keep the balance for later rounds.", out text) ? text : null;
         if (sends) return Loc.TryT("mock.route", "Test recommendation: send {options}. Unknown route difficulties could still stop an expedition.", out text, Describe(provisional)) ? text : null;
-        return Loc.TryT("mock.none", "Test recommendation: launch no expeditions and retain today's unspent points.", out text) ? text : null;
+        return Loc.TryT("mock.none", "Test recommendation: launch no expeditions and retain today's unspent LP.", out text) ? text : null;
     }
 
     private static SupportReply ParseSupport(string json)
@@ -159,10 +164,12 @@ public sealed partial class ReviewStudyFlow
         catch (ArgumentException) { return null; }
     }
 
-    private void ShowIntervention(string title, string text, bool shown)
+    private void ShowUnavailable() => ShowIntervention(() => UnavailableTitle, InEveryLanguage(() => UnavailableText), false);
+
+    private void ShowIntervention(Func<string> title, Func<Wording, string> texts, bool shown)
     {
-        interventionLabel = title;
-        message = text;
+        interventionTitle = InEveryLanguage(title);
+        interventionWords = texts;
         showedSupportMessage = shown;
         Timed(Phase.Intervention, StudyProtocol.InterventionReadingSeconds);
     }

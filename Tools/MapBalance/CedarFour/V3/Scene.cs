@@ -7,7 +7,7 @@ static partial class Information
 {
     // Offline asset inventory. Read the serialized lookout's own references, including inactive
     // figures, rather than assuming all sites are present or counting unrelated objects.
-    static string VerifyMarkers(ScenarioSpec spec)
+    internal static string VerifyMarkers(ScenarioSpec spec)
     {
         string assets = Path.Combine(Program.Dir, "../../../Assets");
         string GuidFor(string name) => File.ReadLines(Path.Combine(assets, "Scripts/Telescope", name + ".cs.meta"))

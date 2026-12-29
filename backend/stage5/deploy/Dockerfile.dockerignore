@@ -9,6 +9,7 @@
 backend/stage5/preview.py
 backend/stage5/unity_bridge.py
 backend/stage5/resources/question_drafts_v1.json
+backend/stage5/resources/board_*_dev.json
 **/__pycache__
 **/.env*
 **/.DS_Store

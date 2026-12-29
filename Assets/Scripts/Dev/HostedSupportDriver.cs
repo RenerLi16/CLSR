@@ -159,9 +159,13 @@ public sealed class HostedSupportDriver : MonoBehaviour
         for (int p = 0; p < 3; p++)
         {
             yield return Until(() => Flow.DevPhase == "Handoff", 5f);
-            Flow.DevOpenForm();
+            Flow.DevLoseLook();
             yield return Frames(1);
-            Flow.DevSkipSighting();
+        }
+        for (int p = 0; p < 3; p++)
+        {
+            yield return Until(() => Flow.DevPhase == "Handoff", 5f);
+            Flow.DevOpenForm();
             yield return Until(() => Flow.DevPhase == "Initial", 5f);
             Answer();
             Flow.DevFinishInitial();

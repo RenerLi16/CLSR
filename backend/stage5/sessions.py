@@ -49,7 +49,7 @@ class Registry:
             self._expire(now)
             if request.game in self._ended:
                 raise Refused(410, "game_ended")
-            identity = (request.condition, request.provider, request.locale, request.board_digest)
+            identity = (request.condition, request.provider, request.locale, request.every_locale, request.board_digest)
             game = self._games.get(request.game)
             if game is None:
                 if len(self._games) >= self._capacity:

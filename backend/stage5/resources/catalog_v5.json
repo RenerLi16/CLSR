@@ -1,0 +1,285 @@
+{
+ "catalog_version": "cedar-catalog-5",
+ "review": "Drafted for Cedar 22, complete on its own and in LP. A question may have several wordings of the same facts: the game shows the next one when a comparison comes back. The English and the Chinese wording still need the owner's review.",
+ "insights": [
+  {
+   "id": "exhausted_branch",
+   "about": "The draft pays for ground on a branch whose confirmed total leaves nobody there.",
+   "reason": "The confirmed total of {branch} leaves no one there to rescue, and this plan uses no LP on it.",
+   "questions": {
+    "a": "The confirmed total of {branch} leaves no one to rescue there. What would your team gain by using LP on {sites}?"
+   }
+  },
+  {
+   "id": "last_round_extension",
+   "about": "It is the last round, LP would be left over, and an affordable addition to the draft reaches more ground.",
+   "reason": "Compared with your draft, it adds {added} for {extra} LP that would have no later use.",
+   "questions": {
+    "a": "This plan leaves {left} LP unused in the last round, and also reaching {added} would take {extra} LP. What makes leaving those LP unspent the better choice?"
+   }
+  },
+  {
+   "id": "finishes_confirmed",
+   "about": "People are confirmed on a branch, and every site left there is affordable this round. The draft does not cover them all.",
+   "reason": "It reaches every remaining site of {branch}, where the confirmed number still waiting is {people}.",
+   "questions": {
+    "a": "The confirmed number still waiting on {branch} is {people}, and reaching all of it takes {extra} LP. What matters more to your team this round?"
+   }
+  },
+  {
+   "id": "route_vs_empty",
+   "about": "Part of the draft goes to a site that was reported empty, and that spending puts a route out of reach next round.",
+   "reason": "{skip} was reported empty. Saving {saved} LP keeps {goal} within reach next round.",
+   "questions": {
+    "a": "{skip} was reported empty. Searching it leaves {pool} LP next round, and {goal} would require {goal_cost} LP. What makes that search worth giving up access to {goal} next round?",
+    "b": "The report for {skip} says no one is there. With it in the plan, your team has {pool} LP next round, and {goal} would require {goal_cost} LP. What makes {skip} worth more than access to {goal}?"
+   }
+  },
+  {
+   "id": "route_vs_search",
+   "about": "Part of the draft puts a route out of reach next round. Leaving that part out would keep the route affordable.",
+   "reason": "Leaving out {skip} saves {saved} LP, which keeps {goal} within reach next round.",
+   "questions": {
+    "a": "With {skip} in the plan, next round starts with {pool} LP, and {goal} would require {goal_cost} LP. What makes {skip} worth more to your team than access to {goal} next round?",
+    "b": "This plan leaves {pool} LP next round, and {goal} would require {goal_cost} LP. What does searching {skip} now offer that access to {goal} would not?"
+   }
+  },
+  {
+   "id": "advance_route",
+   "about": "Paying for the start of a route now makes its end affordable next round. Under the draft it would not be.",
+   "reason": "It covers part of the way now, so {goal} would require only {goal_cost} LP next round, when your team has {pool} LP.",
+   "questions": {
+    "a": "After this plan, {goal} would require {goal_cost} LP next round, and your team would have {pool} LP. How does the plan make up for losing access to {goal} next round?",
+    "b": "Your team would have {pool} LP next round, and {goal} would require {goal_cost} LP. What does this plan offer in place of access to {goal}?"
+   }
+  },
+  {
+   "id": "route_elsewhere",
+   "about": "A cheaper plan with other ground leaves enough LP for a route next round. After the draft that route would be out of reach.",
+   "reason": "It uses {saved} LP less than your draft. That leaves {pool} LP next round, enough for {goal} at {goal_cost} LP.",
+   "questions": {
+    "a": "This plan leaves {pool} LP next round, and {goal} would require {goal_cost} LP. What does your team gain now that makes up for losing access to {goal} next round?",
+    "b": "Reaching {goal} next round would require {goal_cost} LP, and this plan leaves {pool} LP. What makes the ground it reaches now worth more than that access?"
+   }
+  },
+  {
+   "id": "last_round_people",
+   "about": "It is the last round, and people are confirmed on a branch that the draft does not enter. Going there compares better.",
+   "reason": "It goes to {branch}, where the confirmed number still waiting is {people}, and this is the last round.",
+   "questions": {
+    "a": "This is the last round, and the confirmed number still waiting on {branch} is {people}. What makes {sites} a better use of the LP than going there?"
+   }
+  },
+  {
+   "id": "uses_expiring",
+   "about": "LP would expire under the draft, and an affordable addition would use them.",
+   "reason": "Compared with your draft, it adds {added} for {extra} LP and lets fewer LP expire.",
+   "questions": {
+    "a": "This plan lets {expired} LP expire, and also reaching {added} would take {extra} LP. What is the case for letting those LP expire?"
+   }
+  },
+  {
+   "id": "nothing_left",
+   "about": "Every branch with unreached ground is confirmed, and nobody is left there.",
+   "reason": "The confirmed totals leave no one to rescue on any site that is still unreached.",
+   "questions": {
+    "a": "The confirmed totals leave no one on any unreached site. What could your team still gain this round?"
+   }
+  },
+  {
+   "id": "nothing_affordable",
+   "about": "No new site is affordable, so the only legal plan is to send nobody.",
+   "reason": "The {balance} LP available cannot reach any new site.",
+   "questions": {
+    "a": "The {balance} LP available cannot reach any new site. Which unreached site matters most to your team, and why?"
+   }
+  },
+  {
+   "id": "reports_conflict",
+   "about": "Players entered different counts for a site in the plan. The recommended plan stays sound whichever count is right.",
+   "reason": "The reports for {site} differ, from {low} to {high}, and this plan holds up either way.",
+   "questions": {
+    "a": "The reports for {site} differ, from {low} to {high}. How would your plan change if the lower number is right?",
+    "b": "Reports for {site} range from {low} to {high}. What would your team do differently if only the lower count holds?"
+   }
+  },
+  {
+   "id": "conflict_avoided",
+   "about": "Players entered different counts for a site in the draft. The recommended plan does not depend on that site.",
+   "reason": "The reports for {site} differ, from {low} to {high}, and this plan does not depend on that site.",
+   "questions": {
+    "a": "The reports for {site} differ, from {low} to {high}. What would your team lose if the lower number is right?",
+    "b": "Reports for {site} range from {low} to {high}. What would this plan give up if only the lower count holds?"
+   }
+  },
+  {
+   "id": "relies_on_report",
+   "about": "The plan includes a site where players reported people. The report may be wrong.",
+   "reason": "It includes {site}, where {count} was the number reported.",
+   "questions": {
+    "a": "How would your plan change if the count at {site} is too high?",
+    "b": "What would your team do differently if fewer people are at {site} than reported?"
+   }
+  },
+  {
+   "id": "mixed_report",
+   "about": "For a site in the plan one number was reported and another look was unsure. The plan depends on how many people are there.",
+   "reason": "It includes {site}, where {count} was reported and another look was unsure.",
+   "questions": {
+    "a": "At {site}, {count} was reported and another look was unsure. How much does your plan depend on that number being right?",
+    "b": "One report for {site} says {count}, and another look was unsure. What would your team change if that number is wrong?"
+   }
+  },
+  {
+   "id": "unsure_site",
+   "about": "Everyone who looked at a site in the plan was unsure of the count. The plan depends on how many people are there.",
+   "reason": "No clear count was reported at {site}, and going there would settle it.",
+   "questions": {
+    "a": "Without a clear count at {site}, what evidence supports including it in your plan?",
+    "b": "There is no clear count at {site}. What makes it a good place to send an expedition now?"
+   }
+  },
+  {
+   "id": "unsure_avoided",
+   "about": "Everyone who looked at a site in the draft was unsure of the count. The recommended plan does not depend on that site.",
+   "reason": "No clear count was reported at {site}, and this plan does not depend on that site.",
+   "questions": {
+    "a": "Without a clear count at {site}, what evidence supports including it in your plan?",
+    "b": "There is no clear count at {site}. What would your team lose if no one is there?"
+   }
+  },
+  {
+   "id": "proposal_divergence",
+   "about": "Affordable strategies among the three proposals differ here: one searches more ground now, another keeps this route within reach. The draft searches more ground and gives the route up. The message names the tradeoff and never the proposals.",
+   "reason": "It puts searching {sites} now ahead of keeping {goal} within reach next round.",
+   "questions": {
+    "a": "What makes searching more ground now worth giving up access to {goal} next round?",
+    "b": "This plan searches more ground now and puts {goal} out of reach next round. What does your team expect to gain from that?"
+   }
+  },
+  {
+   "id": "proposal_divergence_access",
+   "about": "Affordable strategies among the three proposals differ here: one searches more ground now, another keeps this route within reach. The draft keeps the route and searches less ground. The message names the tradeoff and never the proposals.",
+   "reason": "It keeps {goal} within reach next round, when it would require {goal_cost} LP and your team would have {pool} LP.",
+   "questions": {
+    "a": "What makes keeping {goal} within reach next round worth searching less ground now?",
+    "b": "This plan keeps {goal} within reach next round and searches less ground now. What does your team expect to gain from that?"
+   }
+  },
+  {
+   "id": "confirmed_plan",
+   "about": "The plan covers every site left on a branch with people still confirmed there.",
+   "reason": "It reaches every remaining site of {branch}, where the confirmed number still waiting is {people}.",
+   "questions": {
+    "a": "This plan covers all that is left of {branch}, with {people} confirmed as still waiting. What would have to be true for another use of those LP to be better?"
+   }
+  },
+  {
+   "id": "confirmed_people",
+   "about": "The plan searches part of a branch with people still confirmed there. Where they are is not known.",
+   "reason": "It searches part of {branch}, where the confirmed number still waiting is {people}.",
+   "questions": {
+    "a": "The confirmed number still waiting on {branch} is {people}, but not where they are. What points to {sites} rather than the rest of the branch?"
+   }
+  },
+  {
+   "id": "opens_view",
+   "about": "The plan brings unobserved ground into telescope range next round.",
+   "reason": "It brings {sites} into telescope range next round.",
+   "questions": {
+    "a": "This plan brings {sites} into telescope range next round. How much is that view worth to your team compared with the LP it takes?"
+   }
+  },
+  {
+   "id": "shared_path",
+   "about": "The plan's routes share trail that is paid for once.",
+   "reason": "The routes share trail, which saves {saving} LP compared with separate trips.",
+   "questions": {
+    "a": "These routes share trail and save {saving} LP. Would each destination still earn a place in the plan on its own?"
+   }
+  },
+  {
+   "id": "keeps_points",
+   "about": "The plan carries LP into the next round without letting any expire.",
+   "reason": "It carries {carried} LP over, so next round starts with {pool} LP.",
+   "questions": {
+    "a": "This plan carries {carried} LP over, so next round starts with {pool} LP. What do you expect those LP to make possible?",
+    "b": "This plan saves {carried} LP and opens next round with {pool} LP. What does your team want to use them for?"
+   }
+  },
+  {
+   "id": "empty_plan",
+   "about": "The draft sends nobody, and going somewhere now compares better.",
+   "reason": "It searches {sites} this round, while sending no one would rescue no one now.",
+   "questions": {
+    "a": "This plan sends no one, and next round starts with {pool} LP. What will your team know then that would make waiting worthwhile?"
+   }
+  },
+  {
+   "id": "unknown_ground",
+   "about": "The plan searches ground that has no report and no confirmed total.",
+   "reason": "It searches {sites}, where nothing has been reported yet.",
+   "questions": {
+    "a": "Nothing has been reported for {sites} yet. What makes that ground the right place for these LP now?"
+   }
+  },
+  {
+   "id": "covers_ground",
+   "about": "The plan reaches new ground at this price. Used when nothing more specific is true.",
+   "reason": "It reaches {sites} now, and crossing that trail needs no more LP in later decisions.",
+   "questions": {
+    "a": "What evidence would most change your mind about using {cost} LP on {sites} now?"
+   }
+  },
+  {
+   "id": "last_round_ground",
+   "about": "The plan reaches new ground in the last round. Used when nothing more specific is true.",
+   "reason": "It reaches {sites} in the last round, after which LP have no further use.",
+   "questions": {
+    "a": "This plan uses {cost} LP on {sites} in the last round. What evidence would most change your mind about it?"
+   }
+  }
+ ],
+ "limits": [
+  {
+   "id": "goal_unknown",
+   "text": "How many people are at {goal} is unknown."
+  },
+  {
+   "id": "goal_reported",
+   "text": "The number reported at {goal} could be wrong."
+  },
+  {
+   "id": "report_may_be_wrong",
+   "text": "A report can be wrong."
+  },
+  {
+   "id": "total_unknown",
+   "text": "The total number of people on {branch} is still unknown."
+  },
+  {
+   "id": "place_unknown",
+   "text": "The confirmed total does not say where on {branch} they are."
+  },
+  {
+   "id": "points_expire",
+   "text": "It lets {expired} LP expire."
+  },
+  {
+   "id": "nothing_carried",
+   "text": "It carries no LP into next round."
+  },
+  {
+   "id": "no_rescue_now",
+   "text": "It rescues no one this round."
+  },
+  {
+   "id": "leaves_ground",
+   "text": "It leaves other sites unsearched."
+  },
+  {
+   "id": "nothing_more",
+   "text": "It cannot add any rescue."
+  }
+ ]
+}

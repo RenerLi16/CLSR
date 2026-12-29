@@ -37,7 +37,8 @@ Material:
     - _MainTile: 4
     - _MainWorld: 1
     - _NoiseTile: 5
+    - _Wear: 0
     m_Colors:
-    - _Color: {r: 0.95, g: 0.93, b: 0.9, a: 0.9}
+    - _Color: {r: 0.9, g: 0.875, b: 0.84, a: 0.8}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

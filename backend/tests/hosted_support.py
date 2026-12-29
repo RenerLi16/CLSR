@@ -4,6 +4,7 @@ The real OpenAIProvider builds the outbound request and reads the answer. Only t
 replaced. Nothing here is imported by the service or copied into its image.
 
     python3 -B backend/tests/hosted_support.py lines               # one request per line, one reply per line (C# tests)
+    python3 -B backend/tests/hosted_support.py every               # the same, with every message the local service could show
     python3 -B backend/tests/hosted_support.py serve --origin http://127.0.0.1:8123 [--port 8790]   # browser fixture
 """
 
@@ -26,7 +27,17 @@ from backend.stage5.quota import Ledger  # noqa: E402
 
 DUMMY_KEY = "dummy-test-key-not-a-secret"
 ORIGIN = "https://game.example.invalid"
-FIXTURE = Path(__file__).with_name("fixtures") / "cedar_v3_requests.json"
+FIXTURES = Path(__file__).with_name("fixtures")
+FIXTURE = FIXTURES / "cedar_v3_requests.json"       # the earlier contract, frozen
+REPORTS = FIXTURES / "cedar_v4_requests.json"       # shared reports with optional counts, frozen like the three below
+CANDIDATE = FIXTURES / "cedar_v4_candidate_requests.json"  # the same games on the development prices
+FINAL_ROUND = FIXTURES / "cedar_v4_final_round_requests.json"  # its own games on the final-round candidate
+RELEASE = FIXTURES / "cedar_v4_release_requests.json"  # the same games under the name of the release board
+# Every look with a count or Unsure, written by the current game: the V3 board and the release board.
+ANSWERS, ANSWERS_RELEASE = FIXTURES / "cedar_v5_requests.json", FIXTURES / "cedar_v5_release_requests.json"
+FINAL_ROUND_PLAYS = ("worked", "nobody", "paid_prefix", "disputed")
+PLAYS = ("reference", "nobody", "third_round", "disputed")
+ROUTES = {"rescue-support-v3": "/v3/support", "rescue-support-v4": "/v4/support", "rescue-support-v5": "/v5/support"}
 
 
 def requests(play="reference", condition="constructive_dissent"):
@@ -36,14 +47,29 @@ def requests(play="reference", condition="constructive_dissent"):
     return every[start:start + 4]
 
 
+def report_requests(play="third_round", condition="constructive_dissent", file=REPORTS):
+    """The same for a game with shared reports: four locks, with the state and the history of each."""
+    every = json.loads(file.read_text(encoding="utf-8"))
+    start = 8 * (FINAL_ROUND_PLAYS if file in (FINAL_ROUND, RELEASE, ANSWERS_RELEASE) else PLAYS).index(play) + {"direct_recommendation": 0, "constructive_dissent": 4}[condition]
+    return every[start:start + 4]
+
+
 def new_game(raw, number):
     """The same request as another game's."""
     return {**raw, "game": f"{number:032x}", "request_id": f"{number + (1 << 64):032x}", "lock_id": f"{number + (1 << 65):032x}"}
 
 
+def as_game(raw, number):
+    """One round of game `number`: the same game token in every round, and its own tokens for each request and lock."""
+    return {**raw, "game": f"{number:032x}", "request_id": f"{number * 100 + raw['round']:032x}", "lock_id": f"{number * 100 + 50 + raw['round']:032x}"}
+
+
 def pick(sent):
     """An eligible selection for the request the adapter built: the last eligible choice, unlike the simulation's first."""
-    offered = json.loads(sent["input"])["eligible"]
+    seen = json.loads(sent["input"])
+    if "insights" in seen:
+        return {"insight_id": seen["insights"][-1]["insight_id"]}
+    offered = seen["eligible"]
     if "question_ids" in offered:
         return {"question_id": offered["question_ids"][-1]}
     plan = offered["plans"][-1]
@@ -113,8 +139,30 @@ def lines():
     with tempfile.TemporaryDirectory() as folder:
         app = hosted(folder, fake)
         for line in sys.stdin:
-            status, _, body = call(app, body=line.strip().encode("utf-8"))
+            body = line.strip().encode("utf-8")
+            status, _, body = call(app, ROUTES[json.loads(body)["version"]], body=body)
             print(json.dumps({"status": status, "calls": len(fake.calls), "body": body}), flush=True)
+
+
+def every():
+    """The local service, asked once for each comparison that a model could choose. No key and no model."""
+    from backend.stage5.contract import SupportRequest
+    from backend.stage5.insights import ReportsAnalysis
+    from backend.stage5.providers import SimulationProvider
+    from backend.stage5.server import SupportService
+
+    class Chosen(SimulationProvider):
+        def __init__(self, name):
+            super().__init__()
+            self.selection = {"insight_id": name}
+
+        def choose(self, analysis):
+            return self.selection, None
+
+    for line in sys.stdin:
+        raw = json.loads(line)
+        answers = [SupportService(Chosen(name)).answer(raw, contract=raw["version"]) for name in ReportsAnalysis(SupportRequest(raw)).insights]
+        print(json.dumps({"status": max((status for status, _ in answers), default=422), "calls": len(answers), "body": [body for _, body in answers]}), flush=True)
 
 
 def serve(port, origin, delay):
@@ -169,9 +217,9 @@ def serve(port, origin, delay):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Offline fixture of the hosted service.")
-    parser.add_argument("mode", choices=("lines", "serve"))
+    parser.add_argument("mode", choices=("lines", "every", "serve"))
     parser.add_argument("--port", type=int, default=8790)
     parser.add_argument("--origin", default="http://127.0.0.1:8123")
     parser.add_argument("--delay", type=float, default=0)
     args = parser.parse_args()
-    lines() if args.mode == "lines" else serve(args.port, args.origin, args.delay)
+    lines() if args.mode == "lines" else every() if args.mode == "every" else serve(args.port, args.origin, args.delay)

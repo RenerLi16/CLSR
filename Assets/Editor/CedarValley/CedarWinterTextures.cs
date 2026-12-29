@@ -6,16 +6,15 @@ using UnityEngine;
 
 // Textures for the winter art pass (generated once, then reused): frozen soil and dead grass,
 // snow and rock relief (slope maps), an earth-and-snow trail bed, bark, the crown-card atlas
-// (frosted twigs, conifer sprays, shrubs, grass) and the cast-shadow falloff atlas.
+// (leaf clusters, conifer sprays, shrubs, grass) and the cast-shadow falloff atlas.
 internal static class CedarWinterTextures
 {
     public const string Folder = CedarTextures.Folder;
-    public static Texture2D Soil, SnowNrm, RockNrm, Rock, TrailEarth, Bark, Foliage, ShadowAtlas;
+    public static Texture2D Soil, SnowNrm, RockNrm, Rock, TrailEarth, Bark, Foliage, ShadowAtlas, IceStructure;
 
-    // Foliage atlas: 4 x 4 cells of 256 px. 0-3 lacy frosted twig sprays, 4-5 conifer sprays,
-    // 6 shrub, 7 grass, 8-10 whole frosted crowns (broad, narrow, rounded) seen from the side,
-    // 11 a frosted crown seen from above. Row 3 is spare.
-    public const int AtlasCols = 4, AtlasRows = 4;
+    // Foliage atlas: 4 x 8 cells of 256 px. 6 shrub and 7 grass are drawn here; every other cell
+    // belongs to the trees (leaf clusters, needle sprays, their snow, overview crowns): see CedarTreeTextures.
+    public const int AtlasCols = 4, AtlasRows = 8;
     public static Rect Cell(int i) => new Rect((i % AtlasCols) / (float)AtlasCols, (i / AtlasCols) / (float)AtlasRows,
                                               1f / AtlasCols, 1f / AtlasRows);
 
@@ -26,16 +25,23 @@ internal static class CedarWinterTextures
         if (File.Exists(flag)) { force = true; File.Delete(flag); }
         Directory.CreateDirectory(Folder);
         Soil = Get("CV_WinterSoil", force, () => Make(512, SoilPixel), true, false);
-        SnowNrm = Get("CV_SnowRelief", force, () => SlopeMap(512, SnowHeight, 7f), false, false);
-        RockNrm = Get("CV_RockRelief", force, () => SlopeMap(512, RockHeight, 5f), false, false);
-        Rock = Get("CV_WinterRock", force, () => Make(512, RockPixel), true, false);
-        TrailEarth = Get("CV_TrailEarth", force, () => Make(512, TrailPixel), true, false);
+        Landscape(force);
         Bark = Get("CV_WinterBark", force, () => Make(256, BarkPixel), true, false);
         Foliage = Get("CV_FoliageAtlas", force, FoliageAtlas, true, false, cutout: true);
         ShadowAtlas = Get("CV_ShadowAtlas", force, ShadowPixels, true, true, shadow: true);
     }
 
-    private static Texture2D Get(string name, bool force, Func<Color[,]> make, bool srgb, bool clamp, bool cutout = false, bool shadow = false)
+    /// <summary>Snow and rock relief, rock, trail wear and ice structure. The relief maps hold slopes: compressed, they shade as blocks.</summary>
+    internal static void Landscape(bool force)
+    {
+        SnowNrm = Get("CV_SnowRelief", force, () => SlopeMap(512, SnowHeight, 7f), false, false, smooth: true);
+        RockNrm = Get("CV_RockRelief", force, () => SlopeMap(512, RockHeight, 5f), false, false, smooth: true);
+        Rock = Get("CV_WinterRock", force, () => Make(512, RockPixel), true, false);
+        TrailEarth = Get("CV_TrailEarth", force, () => Make(512, TrailPixel()), true, false);
+        IceStructure = Get("CV_IceStructure", force, () => Make(512, IcePixel), false, false);
+    }
+
+    private static Texture2D Get(string name, bool force, Func<Color[,]> make, bool srgb, bool clamp, bool cutout = false, bool shadow = false, bool smooth = false)
     {
         string path = Folder + "/" + name + ".png";
         var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -56,7 +62,7 @@ internal static class CedarWinterTextures
         imp.mipmapEnabled = true;
         imp.wrapMode = clamp || cutout ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         imp.filterMode = FilterMode.Trilinear;
-        imp.anisoLevel = cutout || shadow ? 1 : 4;
+        imp.anisoLevel = cutout || shadow ? 1 : 8;
         imp.maxTextureSize = Mathf.Max(w, h);
         imp.alphaIsTransparency = cutout || shadow;
         if (cutout)
@@ -64,7 +70,7 @@ internal static class CedarWinterTextures
             imp.mipMapsPreserveCoverage = true;
             imp.alphaTestReferenceValue = 0.42f;
         }
-        imp.textureCompression = TextureImporterCompression.Compressed;
+        imp.textureCompression = smooth ? TextureImporterCompression.Uncompressed : TextureImporterCompression.Compressed;
         imp.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
@@ -114,15 +120,17 @@ internal static class CedarWinterTextures
         return drift * 1.0f + ripple * 0.06f * drift + grain * 0.1f;
     }
 
-    private static float RockHeight(float u, float v)
+    // Rock is sampled on its side: u runs along the face, v up it. Creases of falling size divide it
+    // into buttresses, blocks and chips, each a little wider than tall; the creases are dark, sharp and
+    // where snow lodges (the ground shader reads them from the colour).
+    private static float RockForm(float u, float v)
     {
-        float n = CedarNoise.FbmP(u, v, 5, 1521, 5);
-        Vector2 w = CedarNoise.WorleyP(u, v, 7, 1522);
-        Vector2 w2 = CedarNoise.WorleyP(u, v, 21, 1523);
-        float crack = Mathf.Clamp01(1f - (w.y - w.x) * 7f);
-        float crack2 = Mathf.Clamp01(1f - (w2.y - w2.x) * 10f);
-        return n * 0.9f + w.x * 0.15f - crack * 0.12f - crack2 * 0.05f;
+        float wu = u + (CedarNoise.FbmP(u, v, 4, 1521, 3) - .5f) * .16f, wv = v + (CedarNoise.FbmP(u, v, 4, 1522, 3) - .5f) * .10f;
+        float C(int p, int seed) => Mathf.Abs(2f * CedarNoise.ValueP(wu * p, wv * p * 2, p, seed) - 1f);
+        return Mathf.Clamp01(.44f * C(3, 1523) + .30f * C(7, 1526) + .18f * C(17, 1527) + .12f * C(37, 1528));
     }
+
+    private static float RockHeight(float u, float v) => RockForm(u, v) * 1.15f + CedarNoise.FbmP(u, v, 5, 1529, 3) * .4f;
 
     private static Color[,] SlopeMap(int size, Func<float, float, float> height, float gain)
     {
@@ -144,53 +152,70 @@ internal static class CedarWinterTextures
     // ------------------------------------------------------------ rock: grey with muted brown
     private static Color RockPixel(float u, float v)
     {
-        float n = CedarNoise.FbmP(u, v, 5, 1521, 5);
-        Vector2 w = CedarNoise.WorleyP(u, v, 7, 1522);
-        Vector2 w2 = CedarNoise.WorleyP(u, v, 21, 1523);
-        float crack = Mathf.Clamp01(1f - (w.y - w.x) * 7f);
-        float crack2 = Mathf.Clamp01(1f - (w2.y - w2.x) * 10f);
-        float strata = Mathf.Sin((v * 7f + n * 1.4f) * Mathf.PI * 2f) * 0.5f + 0.5f;
-        float warm = CedarNoise.FbmP(u, v, 3, 1524, 3);
-        Color grey = Mix(new Color(0.40f, 0.40f, 0.41f), new Color(0.63f, 0.62f, 0.61f), 0.15f + 0.7f * n + 0.15f * strata);
-        Color brown = Mix(new Color(0.42f, 0.37f, 0.31f), new Color(0.58f, 0.52f, 0.45f), n);
-        Color c = Mix(grey, brown, Mathf.Clamp01((warm - 0.4f) * 2.2f) * 0.3f);
-        c *= 0.96f + 0.08f * w.x;
-        c *= 1f - 0.12f * crack - 0.05f * crack2;
-        c *= 0.9f + 0.2f * strata;
+        float form = RockForm(u, v), mass = CedarNoise.FbmP(u, v, 4, 1531, 4);
+        float warm = CedarNoise.FbmP(u, v, 3, 1524, 3), fine = CedarNoise.FbmP(u, v, 64, 1530, 2);
+        float t = Mathf.Clamp01(Mathf.Pow(form * 1.45f, .75f) + (mass - .5f) * .35f + (fine - .5f) * .22f);
+        Color grey = Mix(new Color(0.21f, 0.215f, 0.23f), new Color(0.64f, 0.635f, 0.62f), t);
+        Color brown = Mix(new Color(0.24f, 0.215f, 0.195f), new Color(0.60f, 0.555f, 0.50f), t);
+        Color c = Mix(grey, brown, Mathf.Clamp01((warm - 0.42f) * 2.4f) * 0.32f);
         float lichen = Mathf.Clamp01((CedarNoise.FbmP(u, v, 16, 1525, 3) - 0.68f) * 5f);
-        c = Mix(c, new Color(0.55f, 0.56f, 0.45f), lichen * 0.3f);
+        c = Mix(c, new Color(0.55f, 0.56f, 0.45f), lichen * 0.2f);
         c.a = 1f;
         return c;
     }
 
-    // ------------------------------------------------------------ trail bed: u across 2.4 m, v along 2.4 m
-    private static Color TrailPixel(float u, float v)
+    // ------------------------------------------------------------ trail wear: u across 2.6 m, v along 5.2 m
+    // Alpha is how worn the snow is. Runner lanes come and go, boots leave shallow marks between them
+    // and grit gathers where the snow is thinnest. Untouched packed snow stays transparent.
+    private static Func<float, float, Color> TrailPixel()
     {
-        float across = Mathf.Abs(u - 0.5f) * 2f;
-        float n = CedarNoise.FbmP(u, v, 6, 1531, 4);
-        float fine = CedarNoise.FbmP(u, v, 40, 1532, 2);
-        float wob = (CedarNoise.FbmP(0.3f, v, 3, 1533, 2) - 0.5f) * 0.07f;
-        Color packed = Mix(new Color(0.74f, 0.73f, 0.71f), new Color(0.86f, 0.86f, 0.85f), 0.3f + 0.5f * n + 0.2f * fine);
-        Color earth = Mix(new Color(0.36f, 0.30f, 0.24f), new Color(0.52f, 0.44f, 0.34f), n * 0.7f + fine * 0.3f);
-        Color loose = Mix(new Color(0.86f, 0.88f, 0.9f), new Color(0.95f, 0.955f, 0.965f), fine);
-        Color c = packed;
-        // two worn lanes where boots, sleds and runners expose the frozen earth
-        float lanes = 0f;
-        foreach (float r in new[] { 0.36f, 0.64f })
+        const float wide = 2.6f, tall = 5.2f;
+        var prints = new Vector4[46]; // x, y in metres, direction, length
+        for (int i = 0; i < prints.Length; i++)
+            prints[i] = new Vector4(wide * .5f + ((i & 1) == 0 ? -.13f : .13f) + (CedarNoise.Rand(i, 1, 1536) - .5f) * .7f, (i + CedarNoise.Rand(i, 2, 1536)) / prints.Length * tall,
+                (CedarNoise.Rand(i, 3, 1536) - .5f) * .7f, Mathf.Lerp(.25f, .31f, CedarNoise.Rand(i, 4, 1536)));
+        return (u, v) =>
         {
-            float d = Mathf.Abs(u - r - wob);
-            lanes = Mathf.Max(lanes, Mathf.Exp(-(d * d) / 0.0042f));
-        }
-        float mud = Mathf.Clamp01(lanes * (0.55f + 0.9f * (CedarNoise.FbmP(u, v, 4, 1534, 3) - 0.35f)) + (fine - 0.5f) * 0.35f);
-        c = Mix(c, earth, Mathf.SmoothStep(0f, 1f, mud));
-        // gravel and grit in the lanes
-        int ix = Mathf.FloorToInt(u * 512), iy = Mathf.FloorToInt(v * 512);
-        if (CedarNoise.Rand(ix, iy, 1535) > 0.985f) c *= mud > 0.3f ? 1.25f : 0.8f;
-        // loose, wind-blown snow on the shoulders
-        float edge = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.62f, 0.98f, across + (fine - 0.5f) * 0.25f));
-        c = Mix(c, loose, edge);
-        c.a = 1f;
-        return c;
+            float x = u * wide, y = v * tall;
+            float n = CedarNoise.FbmP(u, v, 5, 1531, 4), fine = CedarNoise.FbmP(u, v, 48, 1532, 2);
+            float wob = (CedarNoise.FbmP(.3f, v, 4, 1533, 2) - .5f) * .22f;
+            float lane = 0f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float d = x - wide * .5f - side * .43f - wob;
+                float hold = Mathf.SmoothStep(0f, 1f, (CedarNoise.FbmP(side * .21f + .5f, v, 6, 1534 + side, 3) - .30f) * 3.2f);
+                lane = Mathf.Max(lane, Mathf.Exp(-(d * d) / .013f) * Mathf.Lerp(.35f, 1f, hold));
+            }
+            float boot = 0f;
+            foreach (Vector4 p in prints)
+            {
+                float dx = x - p.x, dy = Mathf.Repeat(y - p.y + tall * .5f, tall) - tall * .5f;
+                if (dx * dx + dy * dy > .06f) continue;
+                float c = Mathf.Cos(p.z), s = Mathf.Sin(p.z), a = dx * c + dy * s, b = dy * c - dx * s;
+                float sole = a * a / .0026f + (b - p.w * .15f) * (b - p.w * .15f) / (p.w * p.w * .115f), heel = a * a / .0018f + (b + p.w * .31f) * (b + p.w * .31f) / (p.w * p.w * .034f);
+                boot = Mathf.Max(boot, Mathf.Clamp01((1.15f - Mathf.Min(sole, heel)) * 2.2f));
+            }
+            Color trodden = Mix(new Color(.60f, .565f, .52f), new Color(.72f, .69f, .65f), .25f + .6f * n + .15f * fine);
+            Color earth = Mix(new Color(.43f, .375f, .315f), new Color(.55f, .49f, .42f), fine);
+            float bare = Mathf.Clamp01((lane * (.4f + 1.1f * n) - .62f) * 3f + (fine - .55f) * .5f) * lane;
+            Color col = Mix(trodden, earth, bare * .55f);
+            col.a = Mathf.Clamp01(lane * (.50f + .35f * n) + bare * .15f + boot * .34f + Mathf.Clamp01(n - .62f) * .35f);
+            if (CedarNoise.Rand(Mathf.FloorToInt(u * 512), Mathf.FloorToInt(v * 512), 1535) > .9935f) { col = Mix(col, new Color(.34f, .30f, .26f), .7f); col.a = Mathf.Max(col.a, .55f * lane + .2f); }
+            return col;
+        };
+    }
+
+    // ------------------------------------------------------------ river ice structure (data): R frost clouds, G hairline fractures, B flow streaks
+    private static Color IcePixel(float u, float v)
+    {
+        float wu = u + (CedarNoise.FbmP(u, v, 5, 1561, 3) - .5f) * .13f, wv = v + (CedarNoise.FbmP(u, v, 5, 1562, 3) - .5f) * .13f;
+        float frost = CedarNoise.FbmP(u, v, 4, 1563, 5);
+        Vector2 a = CedarNoise.WorleyP(wu, wv, 3, 1564), b = CedarNoise.WorleyP(wu, wv, 8, 1565);
+        // long fractures stay whole for a while, then heal over; the finer ones are only traces
+        float here = Mathf.Clamp01((CedarNoise.FbmP(u, v, 4, 1566, 2) - .50f) * 5f), there = Mathf.Clamp01((CedarNoise.FbmP(u, v, 6, 1567, 2) - .60f) * 5f);
+        float crack = Mathf.Max(Mathf.Clamp01(1f - (a.y - a.x) * 60f) * here, Mathf.Clamp01(1f - (b.y - b.x) * 30f) * there * .35f);
+        float streak = CedarNoise.FbmP(u * 4f, v, 10, 1568, 3);
+        return new Color(frost, crack, streak, 1f);
     }
 
     private static Color BarkPixel(float u, float v)
@@ -257,12 +282,8 @@ internal static class CedarWinterTextures
         {
             var clip = new RectInt((i % AtlasCols) * cell, (i / AtlasCols) * cell, cell, cell);
             cv.Tone = 1f;
-            if (i < 4) TwigCluster(cv, clip, i);
-            else if (i < 6) ConiferSpray(cv, clip, i);
-            else if (i == 6) Shrub(cv, clip);
+            if (i == 6) Shrub(cv, clip);
             else if (i == 7) GrassTuft(cv, clip);
-            else if (i < 11) Crown(cv, clip, i - 8);
-            else if (i == 11) CrownFromAbove(cv, clip);
         }
         var px = new Color[cv.W, cv.H];
         Color frostCol = new Color(0.87f, 0.885f, 0.905f), fill = new Color(0.66f, 0.68f, 0.7f, 0f);
@@ -276,175 +297,41 @@ internal static class CedarWinterTextures
             c.a = a;
             px[x, y] = c;
         }
+        CedarTreeTextures.Fill(px); // every tree cell; shrub and grass stay as drawn above
         return px;
     }
 
-    // A frosted twig cluster grows from the bottom centre of the cell (the card's attach point).
-    private static void TwigCluster(Canvas2D cv, RectInt clip, int variant)
-    {
-        int seed = 1600 + variant * 37;
-        var bark = new Color(0.25f, 0.23f, 0.22f);
-        float spread = new[] { 0.95f, 0.55f, 1.2f, 0.75f }[variant];
-        float droop = new[] { 0f, -0.1f, 0.35f, 0.05f }[variant];
-        int stems = new[] { 3, 2, 4, 3 }[variant];
-        int counter = 0;
-        void Grow(Vector2 p, float angle, float len, float width, int depth)
-        {
-            if (depth > 5 || len < 3f) return;
-            Vector2 prev = p;
-            float a = angle;
-            const int segs = 3;
-            for (int s = 1; s <= segs; s++)
-            {
-                a += (CedarNoise.Rand(counter, s, seed) - 0.5f) * 0.35f + droop * 0.08f * Mathf.Sign(Mathf.Cos(a));
-                Vector2 next = prev + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * len / segs;
-                float w0 = Mathf.Lerp(width, width * 0.62f, (s - 1) / (float)segs), w1 = Mathf.Lerp(width, width * 0.62f, s / (float)segs);
-                float frost = Mathf.Lerp(0.3f, 0.85f, Mathf.Clamp01((3.2f - w1) / 2.6f));
-                cv.Tone = Mathf.Lerp(0.8f, 1.04f, CedarNoise.Rand(counter, 3, seed));
-                cv.Capsule(prev, next, w0, w1, bark, frost, clip);
-                // hoar frost crystals fuzz the finest twigs
-                if (w1 < 0.9f && depth >= 4)
-                    for (int k = 0; k < 1; k++)
-                    {
-                        Vector2 q = Vector2.Lerp(prev, next, CedarNoise.Rand(counter, 40 + k + s * 5, seed))
-                                    + new Vector2(CedarNoise.Rand(counter, 60 + k, seed) - 0.5f, CedarNoise.Rand(counter, 80 + k, seed) - 0.5f) * 3.2f;
-                        cv.Dot(q, 0.55f + 0.5f * CedarNoise.Rand(counter, 90 + k, seed), bark, 1f, clip);
-                    }
-                // side twigs off this segment
-                int idx = counter++;
-                if (depth < 5)
-                {
-                    float side = (idx & 1) == 0 ? 1f : -1f;
-                    float ca = a + side * Mathf.Lerp(0.42f, 0.95f, CedarNoise.Rand(idx, 7, seed)) * spread;
-                    Grow(next, ca, len * Mathf.Lerp(0.42f, 0.62f, CedarNoise.Rand(idx, 8, seed)), Mathf.Max(0.45f, w1 * 0.66f), depth + 1);
-                }
-                prev = next;
-            }
-            // terminal fork
-            Grow(prev, a + 0.38f * spread, len * 0.6f, Mathf.Max(0.45f, width * 0.55f), depth + 1);
-            Grow(prev, a - 0.38f * spread, len * 0.55f, Mathf.Max(0.45f, width * 0.5f), depth + 1);
-        }
-        Vector2 root = new Vector2(clip.x + clip.width * 0.5f, clip.y + 2f);
-        for (int s = 0; s < stems; s++)
-        {
-            float ang = Mathf.PI * 0.5f + (s - (stems - 1) * 0.5f) * 0.42f * spread + (CedarNoise.Rand(s, 1, seed) - 0.5f) * 0.2f;
-            Grow(root, ang, clip.height * Mathf.Lerp(0.27f, 0.33f, CedarNoise.Rand(s, 2, seed)), 3.0f, 0);
-        }
-    }
+    internal static Color[,] FoliagePixels() => FoliageAtlas();
 
-    // A whole frosted broadleaf crown (no trunk below the fork): dense fine twigs coated in hoar
-    // frost, slightly darker and greyer inside where twigs shade each other.
-    private static void Crown(Canvas2D cv, RectInt clip, int habit)
+    /// <summary>Rewrites only the tree cells of the saved atlas. Its other cells, GUID and import settings stay.</summary>
+    internal static void RefreshTreeCells()
     {
-        int seed = 1650 + habit * 53;
-        var bark = new Color(0.24f, 0.22f, 0.21f);
-        float spread = new[] { 1.05f, 0.5f, 0.85f }[habit];
-        int leaders = new[] { 4, 2, 3 }[habit];
-        Vector2 centre = new Vector2(clip.x + clip.width * 0.5f, clip.y + clip.height * 0.5f);
-        float maxR = clip.width * 0.47f;
-        int counter = 0;
-        void Grow(Vector2 p, float angle, float len, float width, int depth)
+        string path = Folder + "/CV_FoliageAtlas.png";
+        var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        tex.LoadImage(File.ReadAllBytes(path));
+        const int w = 256 * AtlasCols, h = 256 * AtlasRows;
+        if (tex.width != w || tex.height != h && tex.height != 1024) throw new InvalidOperationException("Unexpected atlas size " + tex.width + " x " + tex.height);
+        // the first four rows keep their place, so an atlas from before the snow levels grows upward
+        Color32[] had = tex.GetPixels32();
+        var flat = new Color32[w * h];
+        Array.Copy(had, flat, had.Length);
+        if (tex.height != h) { UnityEngine.Object.DestroyImmediate(tex); tex = new Texture2D(w, h, TextureFormat.RGBA32, false); }
+        var px = new Color[w, h];
+        CedarTreeTextures.Fill(px);
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
         {
-            if (depth > 6 || len < 2.2f) return;
-            Vector2 prev = p;
-            float a = angle;
-            for (int s = 1; s <= 3; s++)
-            {
-                a += (CedarNoise.Rand(counter, s, seed) - 0.5f) * 0.4f;
-                Vector2 next = prev + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * len / 3f;
-                // keep a rounded crown envelope inside the cell
-                Vector2 rel = (next - centre) / maxR;
-                rel.x *= habit == 1 ? 1.5f : 1.08f;
-                rel.y *= 0.92f;
-                // an irregular, lobed outline with a few deep gaps, not a smooth dome
-                float ang = Mathf.Atan2(rel.y, rel.x);
-                float lobe = 0.82f + 0.22f * CedarNoise.FbmP(ang / (Mathf.PI * 2f) + 0.5f, habit * 0.31f, 7, seed + 5, 3);
-                if (rel.magnitude > lobe) return;
-                if (depth >= 3 && CedarNoise.Rand(counter, 17, seed) < 0.07f) return;
-                float w1 = Mathf.Max(0.45f, width * (1f - s * 0.12f));
-                float inner = Mathf.Clamp01(rel.magnitude);
-                cv.Tone = Mathf.Lerp(0.74f, 1.03f, inner * inner) * Mathf.Lerp(0.9f, 1.05f, CedarNoise.Rand(counter, 7, seed));
-                cv.Capsule(prev, next, width * (1f - (s - 1) * 0.12f), w1, bark, Mathf.Lerp(0.35f, 0.93f, Mathf.Clamp01((2.6f - w1) / 2.1f)), clip);
-                if (w1 < 0.8f && CedarNoise.Rand(counter, 11, seed) < 0.2f)
-                {
-                    Vector2 q = next + new Vector2(CedarNoise.Rand(counter, 12, seed) - 0.5f, CedarNoise.Rand(counter, 13, seed) - 0.5f) * 3f;
-                    cv.Dot(q, 0.7f, bark, 1f, clip);
-                }
-                int idx = counter++;
-                float side = (idx & 1) == 0 ? 1f : -1f;
-                Grow(next, a + side * Mathf.Lerp(0.4f, 0.9f, CedarNoise.Rand(idx, 8, seed)) * spread,
-                    len * Mathf.Lerp(0.45f, 0.62f, CedarNoise.Rand(idx, 9, seed)), w1 * 0.68f, depth + 1);
-                prev = next;
-            }
-            Grow(prev, a + 0.35f * spread, len * 0.62f, width * 0.55f, depth + 1);
-            Grow(prev, a - 0.35f * spread, len * 0.58f, width * 0.5f, depth + 1);
+            int cell = y / 256 * AtlasCols + x / 256;
+            if (cell != 6 && cell != 7) flat[y * w + x] = px[x, y];
         }
-        Vector2 root = new Vector2(centre.x, clip.y + 3f);
-        for (int l = 0; l < leaders; l++)
-        {
-            float ang = Mathf.PI * 0.5f + (l - (leaders - 1) * 0.5f) * 0.5f * spread;
-            Grow(root, ang, clip.height * 0.36f, 4.2f, 0);
-        }
-    }
-
-    // A frosted crown seen from above: limbs radiate from the centre, fine twigs at the rim.
-    private static void CrownFromAbove(Canvas2D cv, RectInt clip)
-    {
-        int seed = 1690;
-        var bark = new Color(0.24f, 0.22f, 0.21f);
-        Vector2 c = new Vector2(clip.x + clip.width * 0.5f, clip.y + clip.height * 0.5f);
-        float maxR = clip.width * 0.47f;
-        int counter = 0;
-        void Grow(Vector2 p, float angle, float len, float width, int depth)
-        {
-            if (depth > 5 || len < 2.2f) return;
-            Vector2 prev = p;
-            float a = angle;
-            for (int s = 1; s <= 3; s++)
-            {
-                a += (CedarNoise.Rand(counter, s, seed) - 0.5f) * 0.45f;
-                Vector2 next = prev + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * len / 3f;
-                if ((next - c).magnitude > maxR) return;
-                float w1 = Mathf.Max(0.45f, width * 0.88f);
-                cv.Tone = Mathf.Lerp(0.85f, 1.03f, (next - c).magnitude / maxR);
-                cv.Capsule(prev, next, width, w1, bark, Mathf.Lerp(0.3f, 0.92f, Mathf.Clamp01((2.6f - w1) / 2.1f)), clip);
-                int idx = counter++;
-                float side = (idx & 1) == 0 ? 1f : -1f;
-                Grow(next, a + side * Mathf.Lerp(0.45f, 0.95f, CedarNoise.Rand(idx, 8, seed)),
-                    len * Mathf.Lerp(0.45f, 0.62f, CedarNoise.Rand(idx, 9, seed)), w1 * 0.66f, depth + 1);
-                prev = next;
-            }
-            Grow(prev, a + 0.4f, len * 0.6f, width * 0.55f, depth + 1);
-            Grow(prev, a - 0.4f, len * 0.55f, width * 0.5f, depth + 1);
-        }
-        for (int l = 0; l < 7; l++)
-            Grow(c, l * Mathf.PI * 2f / 7f + CedarNoise.Rand(l, 1, seed) * 0.5f, maxR * 0.62f, 3.6f, 0);
-    }
-
-    private static void ConiferSpray(Canvas2D cv, RectInt clip, int variant)
-    {
-        int seed = 1700 + variant * 13;
-        float snowy = variant == 4 ? 0.35f : 0.65f;
-        Vector2 root = new Vector2(clip.x + clip.width * 0.5f, clip.y + 4f);
-        Vector2 tip = new Vector2(clip.x + clip.width * 0.5f, clip.yMax - 10f);
-        var twig = new Color(0.30f, 0.25f, 0.2f);
-        cv.Capsule(root, tip, 3f, 1f, twig, 0.1f, clip);
-        for (int k = 0; k < 900; k++)
-        {
-            float t = CedarNoise.Rand(k, 1, seed);
-            Vector2 on = Vector2.Lerp(root, tip, t);
-            float reach = clip.width * 0.45f * Mathf.Sin(Mathf.Clamp01(t * 1.1f) * Mathf.PI * 0.85f + 0.2f);
-            float side = CedarNoise.Rand(k, 2, seed) < 0.5f ? -1f : 1f;
-            float along = CedarNoise.Rand(k, 3, seed);
-            Vector2 a = on + new Vector2(side * reach * along * 0.85f, -along * 6f);
-            Vector2 b = a + new Vector2(side * (5f + 6f * CedarNoise.Rand(k, 4, seed)), 6f + 5f * CedarNoise.Rand(k, 5, seed));
-            float g = CedarNoise.Rand(k, 6, seed);
-            var needle = Mix(new Color(0.13f, 0.2f, 0.16f), new Color(0.24f, 0.31f, 0.24f), g);
-            // snow lies in clumps on the upper face of the spray
-            float clump = CedarNoise.Fbm(a.x / 14f, a.y / 14f, seed + 3, 2);
-            float frost = Mathf.Clamp01((clump - (1f - snowy)) * 3.5f) * (b.y > a.y ? 1f : 0.4f);
-            cv.Capsule(a, b, 1.3f, 0.6f, needle, frost, clip);
-        }
+        tex.SetPixels32(flat);
+        tex.Apply();
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (imp.maxTextureSize < h) { imp.maxTextureSize = h; imp.SaveAndReimport(); }
+        Foliage = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     private static void Shrub(Canvas2D cv, RectInt clip)

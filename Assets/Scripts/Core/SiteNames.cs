@@ -28,7 +28,7 @@ namespace CLSR.Simulation
         }
 
         public static SiteNames For(string ruleset) =>
-            ruleset == CedarBalance.Ruleset ? Cedar : ruleset == PracticeRun.RulesetId ? Practice : Stable;
+            CedarBalance.IsBoard(ruleset) ? Cedar : ruleset == PracticeRun.RulesetId ? Practice : Stable;
 
         private static SiteNames FromPrefixes(params (string prefix, int sites, string shown, string name)[] map)
         {

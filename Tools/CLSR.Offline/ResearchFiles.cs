@@ -9,7 +9,8 @@ namespace CLSR.Offline
 {
     /// <summary>
     /// Research CSV utilities for a researcher's computer. They use the game's own reader, writer and merge
-    /// rules, print counts and opaque keys only, and never print responses.
+    /// rules, print counts and opaque keys only, and never print responses. Single-device files and online-room files
+    /// are two formats: each command recognises the format by the header, and nothing ever mixes them.
     /// </summary>
     internal static class ResearchFiles
     {
@@ -23,10 +24,13 @@ namespace CLSR.Offline
                     case "check" when args.Length == 2: return Check(args[1]);
                     case "decode" when args.Length == 3: return Decode(args[1], args[2]);
                     case "dictionary":
-                        string path = Path.Combine(root, "Tools", "ResearchData", "DATA_DICTIONARY.md");
-                        Directory.CreateDirectory(Path.GetDirectoryName(path));
-                        File.WriteAllText(path, ResearchSchema.Dictionary(), new UTF8Encoding(false));
-                        Console.WriteLine("Wrote " + path);
+                        foreach ((string file, string dictionary) in Dictionaries())
+                        {
+                            string path = Path.Combine(root, "Tools", "ResearchData", file);
+                            Directory.CreateDirectory(Path.GetDirectoryName(path));
+                            File.WriteAllText(path, dictionary, new UTF8Encoding(false));
+                            Console.WriteLine("Wrote " + path);
+                        }
                         return 0;
                 }
             }
@@ -42,10 +46,40 @@ namespace CLSR.Offline
             return 2;
         }
 
+        /// <summary>The dictionaries of the current formats, and of the earlier ones, whose files stay readable.</summary>
+        public static IEnumerable<(string file, string text)> Dictionaries()
+        {
+            const string single = "Research CSV data dictionary", rooms = "Online research CSV data dictionary", earlier = " (earlier format, reading only)";
+            yield return ("DATA_DICTIONARY.md", ResearchSchema.Dictionary());
+            yield return ("ONLINE_DATA_DICTIONARY.md", OnlineResearch.Table.Dictionary(rooms, "backend/rooms/Research/OnlineResearchSchema.cs"));
+            yield return ("DATA_DICTIONARY_V1.md", ResearchSchema.TableV1.Dictionary(single + earlier, "Assets/Scripts/Core/ResearchSchema.cs"));
+            yield return ("ONLINE_DATA_DICTIONARY_V1.md", OnlineResearch.TableV1.Dictionary(rooms + earlier, "backend/rooms/Research/OnlineResearchSchema.cs"));
+        }
+
         private static List<ResearchRow> Read(string path)
         {
-            try { return ResearchCsv.Read(File.ReadAllText(path, new UTF8Encoding(false, true))); }
+            try
+            {
+                string text = File.ReadAllText(path, new UTF8Encoding(false, true));
+                return ResearchCsv.Read(text, FormatOf(text));
+            }
             catch (ResearchDataException problem) { throw new ResearchDataException(Path.GetFileName(path) + ": " + problem.Message); }
+        }
+
+        /// <summary>By the header line alone. Anything unknown is read as the single-device format, whose reader then says what is wrong.</summary>
+        internal static ResearchTable FormatOf(string text)
+        {
+            int end = text.IndexOf('\n');
+            string header = (end < 0 ? text : text.Substring(0, end)).TrimEnd('\r').Replace("\"", "");
+            foreach (ResearchTable table in new[] { ResearchSchema.TableV1, OnlineResearch.Table, OnlineResearch.TableV1 })
+                if (header == ResearchCsv.HeaderOf(table)) return table;
+            return ResearchSchema.Table;
+        }
+
+        private static void Validate(List<ResearchRow> rows)
+        {
+            if (rows.Count > 0 && (rows[0].Table == OnlineResearch.Table || rows[0].Table == OnlineResearch.TableV1)) OnlineResearch.Validate(rows);
+            else ResearchDataset.Validate(rows);
         }
 
         /// <summary>Adds the sessions of every input to OUT (created if missing). Safe to repeat.</summary>
@@ -63,10 +97,11 @@ namespace CLSR.Offline
                 added += result.Added;
                 present += result.AlreadyPresent;
             }
-            string text = ResearchCsv.Write(rows), fresh = output + ".new";
+            ResearchTable format = rows.Count > 0 ? rows[0].Table : ResearchSchema.Table;
+            string text = ResearchCsv.Write(rows, format), fresh = output + ".new";
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             File.WriteAllText(fresh, text, new UTF8Encoding(false));
-            ResearchDataset.Validate(ResearchCsv.Read(File.ReadAllText(fresh)));
+            Validate(ResearchCsv.Read(File.ReadAllText(fresh), format));
             if (File.Exists(output)) File.Replace(fresh, output, output + ".bak"); else File.Move(fresh, output);
             Console.WriteLine($"{output}: {rows.Select(r => r.SessionId).Distinct().Count()} sessions, {rows.Count} rows ({added} added, {present} already present).");
             return 0;
@@ -75,8 +110,8 @@ namespace CLSR.Offline
         private static int Check(string path)
         {
             List<ResearchRow> rows = Read(path);
-            ResearchDataset.Validate(rows);
-            Console.WriteLine($"{path}: valid {ResearchSchema.Version}, {rows.Count} rows.");
+            Validate(rows);
+            Console.WriteLine($"{path}: valid {(rows.Count > 0 ? rows[0].Table.Version : ResearchSchema.Version)}, {rows.Count} rows.");
             foreach (var session in rows.GroupBy(r => r.SessionId))
             {
                 ResearchRow first = session.First();
@@ -90,9 +125,10 @@ namespace CLSR.Offline
         private static int Decode(string input, string output)
         {
             List<ResearchRow> rows = Read(input);
-            var csv = new StringBuilder(ResearchCsv.HeaderLine).Append('\n');
+            ResearchTable format = rows.Count > 0 ? rows[0].Table : ResearchSchema.Table;
+            var csv = new StringBuilder(ResearchCsv.HeaderOf(format)).Append('\n');
             foreach (ResearchRow row in rows)
-                csv.Append(string.Join(",", ResearchSchema.Header.Select(c => "\"" + row[c].Replace("\"", "\"\"") + "\""))).Append('\n');
+                csv.Append(string.Join(",", format.Header.Select(c => "\"" + row[c].Replace("\"", "\"\"") + "\""))).Append('\n');
             File.WriteAllText(output, csv.ToString(), new UTF8Encoding(false));
             Console.WriteLine("Wrote " + output + ". Do not open this copy in a spreadsheet: formulas in answers are live.");
             return 0;

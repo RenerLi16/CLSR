@@ -320,7 +320,7 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         report.AppendLine("== Full Game, fourth run: skip every round");
         yield return FourRoundAcceptance("skip");
         yield return ToMenu();
-        report.AppendLine("== Full Game, fifth run: revisit, telescope range after a visit, skipped looks");
+        report.AppendLine("== Full Game, fifth run: revisit, telescope range after a visit, interrupted looks");
         yield return FourRoundAcceptance("revisit");
         yield return ToMenu();
         yield return Shot("11-menu-again");
@@ -380,8 +380,8 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         Check(Flow.DevEstimate("N1") == 5 && Flow.DevEstimate("W1") == 8 && Flow.DevEstimate("R1") == 6 && Flow.DevEstimate("C1") == 2 &&
               new[] { "N1", "W1", "R1", "C1" }.All(r => !Flow.DevVerified(r) && Flow.DevObserved(r) == 0) && Flow.DevReleasedReports.Count == 0,
             label + ": fresh estimates, no sightings, no confirmations, no reports");
-        Check(Flow.DevOutlook("N1") == "2 destinations left · average 3.5 points." && Flow.DevOutlook("W1") == "2 destinations left · average 4 points." &&
-              Flow.DevOutlook("R1") == "2 destinations left · average 4 points." && Flow.DevOutlook("C1") == "1 destination left · 3 points.",
+        Check(Flow.DevOutlook("N1") == "2 destinations left · average 3.5 LP." && Flow.DevOutlook("W1") == "2 destinations left · average 4 LP." &&
+              Flow.DevOutlook("R1") == "2 destinations left · average 4 LP." && Flow.DevOutlook("C1") == "1 destination left · 3 LP.",
             label + ": branch averages North 3.5, West 4, River 4, Cliff 3");
         Check(Flow.DevStandalone("W3") == 4 && Flow.DevStandalone("W4") == 4 && Flow.DevTotalRescued == 0, label + ": no previously reached sites");
         Check(string.Join(",", Flow.DevLegalTargets) == "N1,N2,W1,W2,R1,R2,C1,C2", label + ": telescope range from Camp (" + string.Join(",", Flow.DevLegalTargets) + ")");
@@ -390,12 +390,12 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         else if (label == "pricing") yield return PricingAndFourRoutes(false);
         else if (label == "reverse") yield return PricingAndFourRoutes(true);
         else if (label == "skip") yield return SkipEveryRound();
-        else yield return RevisitAndSkippedLooks();
+        else yield return RevisitAndLostLooks();
 
         Check(!loaded.Contains(GameModes.BlackridgeScene), label + ": Blackridge never loaded (" + string.Join(",", loaded) + ")");
     }
 
-    /// <summary>The three private turns through the telescope screens. Null target = skip.</summary>
+    /// <summary>The three private turns through the telescope screens. Null target: a look that is cut short.</summary>
     private IEnumerator PrivateTurns(string[] looks, string tag = null)
     {
         string fingerprint = Flow.DevPublicFingerprint;
@@ -409,8 +409,8 @@ public sealed class ModeVerificationDriver : MonoBehaviour
             Check(Flow.DevFingerprintEquals(fingerprint), "  player " + (p + 1) + " sees the same public information as player 1");
             if (looks[p] == null)
             {
-                Flow.DevSkipSighting();
-                Check(Flow.DevPhase == "Initial", "  player " + (p + 1) + " skips the look");
+                Flow.DevLoseLook();
+                Check(Flow.DevPhase == "Handoff", "  player " + (p + 1) + " loses the look; nothing is asked");
             }
             else
             {
@@ -421,8 +421,17 @@ public sealed class ModeVerificationDriver : MonoBehaviour
                 Flow.DevBeginSighting(looks[p]);
                 Check(Flow.DevPhase == "TelescopeView", "  player " + (p + 1) + " looks at " + looks[p]);
                 Flow.DevEndSighting();
+                Check(Flow.DevPhase == "TelescopeReport" && Flow.DevReportSite == looks[p], "  the count prompt belongs to " + looks[p]);
+                Flow.DevReport(p); // any number: it is never checked
             }
-            Check(Flow.DevPhase == "Initial", "  private initial judgment follows");
+        }
+        string released = Flow.DevPublicFingerprint;
+        for (int p = 0; p < 3; p++)
+        {
+            yield return null;
+            Check(Flow.DevPhase == "Handoff" && Flow.DevPlayer == p, "  player " + (p + 1) + ": hand-off to the private proposal");
+            Flow.DevOpenForm();
+            Check(Flow.DevPhase == "Initial" && Flow.DevFingerprintEquals(released), "  every player proposes on the same released map");
             Flow.DevFinishInitial();
         }
         yield return null;
@@ -566,11 +575,11 @@ public sealed class ModeVerificationDriver : MonoBehaviour
         Check(ReviewStudyFlow.DevScores.LastOrDefault() == "Cedar Valley: 0/21", "results show 0 of 21");
     }
 
-    private IEnumerator RevisitAndSkippedLooks()
+    private IEnumerator RevisitAndLostLooks()
     {
         yield return PrivateTurns(new string[] { null, null, null });
-        Check((Flow.DevReleaseSummary ?? "").Contains("No telescope sightings"), "three skips add no progress (" + Flow.DevReleaseSummary + ")");
-        Check(new[] { "N1", "W1", "R1", "C1" }.All(r => Flow.DevObserved(r) == 0), "no branch progress after skips");
+        Check((Flow.DevReleaseSummary ?? "").Contains("No telescope sightings"), "three interrupted looks add no progress (" + Flow.DevReleaseSummary + ")");
+        Check(new[] { "N1", "W1", "R1", "C1" }.All(r => Flow.DevObserved(r) == 0), "no branch progress after them");
         yield return Dispatch(new[] { "W1" }, 1, 1, 1);
         Flow.DevAfterResult();
         Check(string.Join(",", Flow.DevLegalTargets) == "N1,N2,W2,W3,W4,R1,R2,C1,C2", "reaching W1 brings W3 and W4 into range (" + string.Join(",", Flow.DevLegalTargets) + ")");

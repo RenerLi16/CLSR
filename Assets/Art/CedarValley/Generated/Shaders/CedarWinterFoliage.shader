@@ -1,6 +1,8 @@
-// Alpha-tested crown cards for frosted deciduous twigs, conifer sprays, shrubs and dead grass.
-// The atlas carries colour (frost already painted on the twigs) and coverage in alpha.
-// Vertex colour tints each tree; vertex alpha adds extra hoar frost. Normals are spherical
+// Alpha-tested crown cards for leaf clusters, conifer sprays, shrubs and dead grass.
+// The atlas carries colour (snow and frost already painted on) and coverage in alpha. Vertex colour
+// tints each tree, but only its needles: painted snow keeps the ivory of the ground, cooling a little
+// deep in the crown, and is left off the undersides of sprays. Vertex alpha above 0.12 adds hoar
+// frost; 0.08 marks a picture of a whole tree, which has no underside. Normals are spherical
 // (pointing out of the crown), so cards shade together as one soft, volumetric canopy.
 Shader "CLSR/Winter Foliage"
 {
@@ -9,7 +11,7 @@ Shader "CLSR/Winter Foliage"
         _MainTex ("Atlas (rgb colour, a coverage)", 2D) = "white" {}
         _Cutoff ("Alpha cutoff", Range(0,1)) = 0.42
         _Color ("Tint", Color) = (1,1,1,1)
-        _FrostColor ("Hoar frost", Color) = (0.93,0.95,0.97,1)
+        _FrostColor ("Hoar frost", Color) = (0.95,0.945,0.93,1)
         _Wrap ("Extra light wrap", Range(0,1)) = 0.35
         _Backlight ("Backlit glow", Range(0,1)) = 0.55
     }
@@ -58,14 +60,20 @@ Shader "CLSR/Winter Foliage"
                 return o;
             }
 
-            half4 frag (v2f i) : SV_Target
+            half4 frag (v2f i, fixed face : VFACE) : SV_Target
             {
                 TelescopeSightlineClip(i.wpos);
                 half4 t = tex2D(_MainTex, i.uv);
                 clip(t.a - _Cutoff);
                 half3 n = normalize(i.wn);
-                half3 albedo = t.rgb * i.col.rgb * _Color.rgb;
-                albedo = lerp(albedo, _FrostColor.rgb * (0.9 + 0.1 * t.g), saturate(i.col.a) * 0.6);
+                half white = saturate((min(t.r, min(t.g, t.b)) - 0.58) * 6);
+                half depth = saturate(i.col.g * 1.6 - 0.6);
+                half3 tint = lerp(i.col.rgb, lerp(half3(0.80, 0.85, 0.92), half3(1, 1, 1), depth), white);
+                half3 albedo = t.rgb * tint * _Color.rgb;
+                half under = step(face, 0) * step(i.col.a, 0.04);
+                albedo = lerp(albedo, half3(0.27, 0.33, 0.28) * i.col.g, white * under);
+                n = normalize(n + half3(0, 0.6, 0) * white * (1 - under));
+                albedo = lerp(albedo, _FrostColor.rgb * (0.9 + 0.1 * t.g), saturate(i.col.a) * step(0.12, i.col.a) * 0.6);
                 half atten = SHADOW_ATTENUATION(i);
                 half3 lit = WinterLit(albedo, n, 1, atten, _Wrap);
                 half3 v = normalize(UnityWorldSpaceViewDir(i.wpos));

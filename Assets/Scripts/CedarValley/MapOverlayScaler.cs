@@ -271,6 +271,7 @@ public class MapOverlayScaler : MonoBehaviour
             {
                 if (src == null || dst == null) continue;
                 if (dst.text != src.text) dst.text = src.text;
+                if (dst.font != src.font) dst.font = src.font;
                 dst.color = src.color;
                 textHeight = Mathf.Max(textHeight, dst.preferredHeight);
             }

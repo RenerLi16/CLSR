@@ -11,7 +11,8 @@ namespace CLSR.Simulation
     /// </summary>
     public static class PracticeRun
     {
-        public const string RulesetId = "practice_round_v2";
+        /// <summary>v4 asks for a count or Unsure after every look; in v3 both could be skipped, and v2 kept a private note.</summary>
+        public const string RulesetId = "practice_round_v4";
         /// <summary>Practice points. The scored game still opens with its own first grant.</summary>
         public const int Allowance = 4;
         public const int CarryLimit = 2;
@@ -24,6 +25,12 @@ namespace CLSR.Simulation
 
         /// <summary>Where each player looks in the exercise: two different sites of branch A, one of branch B.</summary>
         public static readonly IReadOnlyList<string> Looks = new[] { "A", "C", "B" };
+        /// <summary>
+        /// What the two example teammates answer after their looks, in the order of <see cref="Looks"/>: a number, and an
+        /// Unsure, so that both kinds of marker are on the map. The learner's own answer is theirs, and never prefilled:
+        /// the first entry is no answer at all.
+        /// </summary>
+        public static readonly IReadOnlyList<SightAnswer> Reports = new[] { default, SightAnswer.Count(1), SightAnswer.Unsure };
         /// <summary>The joint plan the exercise ends with: two routes that share A.</summary>
         public static readonly IReadOnlyList<string> Destinations = new[] { "C", "D" };
 
@@ -31,17 +38,17 @@ namespace CLSR.Simulation
         public static ScenarioSpec Build(ScenarioSpec authored, List<string> errors)
         {
             if (errors == null) throw new ArgumentNullException(nameof(errors));
-            if (authored == null) { errors.Add(Loc.T("board.1001", "No training map.")); return null; }
+            if (authored == null) { errors.Add(Loc.T("board.1001", "No tutorial map.")); return null; }
             void Expect(string id, string parent, int cost, int people)
             {
                 NodeSpec node = authored.Get(id);
                 if (node == null || node.ParentId != parent || node.Difficulty != cost || node.Survivors != people)
-                    errors.Add(Loc.T("board.1002", "Practice needs site {0} beyond {1} with cost {2} and {3} people.", id, parent, cost, people));
+                    errors.Add(Loc.T("board.1002", "The tutorial needs site {0} beyond {1} with {2} LP and {3} people.", id, parent, cost, people));
             }
             Expect("A", ScenarioSpec.CampId, 1, 0);
             Expect("C", "A", 2, 1);
             Expect("D", "A", 1, 1);
-            if (authored.Get("B")?.ParentId != ScenarioSpec.CampId) errors.Add(Loc.T("board.1003", "Practice needs branch B at Camp."));
+            if (authored.Get("B")?.ParentId != ScenarioSpec.CampId) errors.Add(Loc.T("board.1003", "The tutorial needs branch B at Camp."));
             if (errors.Count > 0) return null;
 
             var sites = new List<SiteOverride>();

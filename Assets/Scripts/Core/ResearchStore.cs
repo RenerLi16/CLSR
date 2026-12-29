@@ -8,7 +8,9 @@ namespace CLSR.Simulation
     /// <summary>Another program has the dataset open. Told apart by type, never by its words.</summary>
     public sealed class DatasetBusyException : IOException
     {
-        public DatasetBusyException(string message) : base(message) { }
+        private readonly Func<string> words;
+        public DatasetBusyException(Func<string> words) => this.words = words;
+        public override string Message => words();
     }
 
     /// <summary>
@@ -19,7 +21,8 @@ namespace CLSR.Simulation
     /// </summary>
     public sealed class ResearchStore
     {
-        public const string DatasetName = "cedar_research.csv";
+        /// <summary>cedar_research.csv holds the earlier v1 sessions. It is left exactly as it is: another format gets another file.</summary>
+        public const string DatasetName = "cedar_research_v2.csv";
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         /// <param name="folder">Where the dataset lives.</param>
@@ -41,7 +44,7 @@ namespace CLSR.Simulation
 
         public string Folder { get; }
         public string DatasetPath => Path.Combine(Folder, DatasetName);
-        private string StagingFolder => Path.Combine(Folder, "staging");
+        private string StagingFolder => Path.Combine(Folder, "staging_v2");
         private string StagePath(string sessionId) => Path.Combine(StagingFolder, sessionId + ".csv");
 
         private readonly Dictionary<string, int> staged = new Dictionary<string, int>();
@@ -111,7 +114,7 @@ namespace CLSR.Simulation
         private FileStream Lock()
         {
             try { return new FileStream(Path.Combine(Folder, ".cedar_research.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException) { throw new DatasetBusyException(Loc.T("records.1242", "Another program is saving to the research file.")); }
+            catch (IOException) { throw new DatasetBusyException(() => Loc.T("records.1242", "Another program is saving to the research file.")); }
         }
 
         private void Unstage(string sessionId)

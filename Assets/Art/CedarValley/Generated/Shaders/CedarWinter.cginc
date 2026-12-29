@@ -62,6 +62,17 @@ inline half3 WinterFinish(half3 c, float3 wpos)
     return lerp(WinterTone(c), _WinterHazeColor.rgb, WinterHazeAmount(wpos));
 }
 
+// Ground decals keep their place on screen but test depth a little nearer the eye, so they never
+// sink into a slope between their own vertices.
+inline float4 WinterDecalClip(float3 wpos, float metres)
+{
+    float4 pos = mul(UNITY_MATRIX_VP, float4(wpos, 1.0));
+    float3 toEye = UNITY_MATRIX_P[3][3] < 0.5 ? normalize(_WorldSpaceCameraPos - wpos) : UNITY_MATRIX_V[2].xyz;
+    float4 nearer = mul(UNITY_MATRIX_VP, float4(wpos + toEye * metres, 1.0));
+    pos.z = nearer.z / nearer.w * pos.w;
+    return pos;
+}
+
 // Detail normal from a world-XZ normal map (rg = slope in x and z, 0.5 = flat), applied
 // mostly where the surface faces up so steep faces keep their own triplanar detail.
 inline half3 WinterPerturbUp(half3 n, half2 slope, half strength)

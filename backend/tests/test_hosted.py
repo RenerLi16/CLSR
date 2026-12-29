@@ -473,7 +473,7 @@ class Billing(Case):
         self.assertEqual(400, call(app, body=b"{}")[0])
 
     def test_no_eligible_plan_costs_nothing(self):
-        with mock.patch("backend.stage5.server.eligible_plans", return_value={}):
+        with mock.patch("backend.stage5.choices.eligible_plans", return_value={}):
             self.expect(422, "no_supported_choice", call(self.app(), body=requests(condition=DIRECT)[0]), 0)
         self.assertEqual(0, self.attempts())
 

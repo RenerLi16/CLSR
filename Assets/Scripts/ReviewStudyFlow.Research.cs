@@ -6,7 +6,7 @@ using CLSR.Presentation;
 using CLSR.Simulation;
 using UnityEngine;
 
-// The private research record (cedar_research_v1). Every call sits at the source of one logical action,
+// The private research record (cedar_research_v2). Every call sits at the source of one logical action,
 // never in a redraw. It is off unless the researcher turns it on in Setup, it is separate from the event
 // log, and nothing here talks to a network, a shared screen or the support service. Practice leaves only
 // its start, end, duration and restart count.
@@ -21,7 +21,9 @@ public sealed partial class ReviewStudyFlow
     private int runKind, sessionMode;
 
     private static ResearchStore researchStore;
-    private static string researchProblem;
+    private static Func<string> researchWords;
+    /// <summary>Why recording or saving does not work, for the researcher, in the language on screen.</summary>
+    private static string researchProblem => researchWords?.Invoke();
     /// <summary>Finished sessions that are not in the dataset yet. They wait for another try.</summary>
     private static readonly List<ResearchRecorder> unsavedResearch = new List<ResearchRecorder>();
     private static int completedRounds;
@@ -69,7 +71,7 @@ public sealed partial class ReviewStudyFlow
                 researchStore = new ResearchStore(ResearchFolder, Directory.GetParent(Application.dataPath).FullName);
             return true;
         }
-        catch (ArgumentException problem) { researchProblem = problem.Message; return false; }
+        catch (ArgumentException problem) { researchWords = () => problem.Message; return false; }
     }
 
     /// <summary>
@@ -79,8 +81,16 @@ public sealed partial class ReviewStudyFlow
     private bool StartResearch(string conditionSource)
     {
         completedRounds = 0;
-        researchProblem = null;
+        researchWords = null;
         if (!recordResearch || !ResearchAvailable) return true;
+        if (session.Board != CedarBalance.Release && AutomatedResearchFolder == null && RunKinds[runKind] != ResearchSessionInfo.Demonstration)
+        {
+            bool candidate = session.Board == CedarBalance.Candidate;
+            researchWords = () => candidate
+                ? Loc.T("setup.candidateRecord", "The price candidate is for development. Record it only as a demo.")
+                : Loc.T("setup.developmentRecord", "The development map is not the study map. Record it only as a demo.");
+            return false;
+        }
         if (!OpenStore()) return false;
         if (!ExportsByDownload)
         {
@@ -93,6 +103,7 @@ public sealed partial class ReviewStudyFlow
             SessionMode = SessionModes[sessionMode],
             Condition = StudyProtocol.ConditionCode(session.Condition),
             ConditionSource = conditionSource,
+            Ruleset = session.Board,
             SurveyVersion = CedarSurvey.Version(session.ExtendedSurvey),
             BuildVersion = Application.version,
             SkipTimers = session.SkipTimers,
@@ -109,7 +120,8 @@ public sealed partial class ReviewStudyFlow
         try { write(); return true; }
         catch (Exception problem) when (problem is IOException || problem is UnauthorizedAccessException || problem is ResearchDataException)
         {
-            researchProblem = problem is ResearchDataException || problem is DatasetBusyException ? problem.Message : Loc.T("hud.researchFallback", "The research folder could not be written.");
+            bool told = problem is ResearchDataException || problem is DatasetBusyException;
+            researchWords = () => told ? problem.Message : Loc.T("hud.researchFallback", "The research folder could not be written.");
             Debug.LogWarning("Research CSV: " + problem.GetType().Name + " while saving. The session is kept for another try.");
             return false;
         }
@@ -118,7 +130,7 @@ public sealed partial class ReviewStudyFlow
     private static void StageResearch()
     {
         if (session?.Research == null || ExportsByDownload) return;
-        if (Guard(() => researchStore.Stage(session.Research))) researchProblem = null;
+        if (Guard(() => researchStore.Stage(session.Research))) researchWords = null;
     }
 
     // ------------------------------------------------------------------ rows
@@ -141,6 +153,7 @@ public sealed partial class ReviewStudyFlow
         Phase.Handoff => "handoff",
         Phase.TelescopeSelect => "telescope_select",
         Phase.TelescopeView => "telescope_view",
+        Phase.TelescopeReport => "telescope_report",
         Phase.Initial => "private_proposal",
         Phase.Discuss => "discussion",
         Phase.WaitForSupport => "message_wait",
@@ -154,7 +167,7 @@ public sealed partial class ReviewStudyFlow
         _ => phase.ToString().ToLowerInvariant(),
     };
 
-    private static bool IsPrivate(Phase phase) => phase == Phase.TelescopeSelect || phase == Phase.TelescopeView || phase == Phase.Initial ||
+    private static bool IsPrivate(Phase phase) => phase == Phase.TelescopeSelect || phase == Phase.TelescopeView || phase == Phase.TelescopeReport || phase == Phase.Initial ||
         phase == Phase.PreOutcome || phase == Phase.PostOutcome;
 
     private static long Ms(double seconds) => (long)Math.Round(Math.Max(0, seconds) * 1000);
@@ -204,6 +217,7 @@ public sealed partial class ReviewStudyFlow
     {
         EndPreview();
         EndHelp(null);
+        ReportScreenLeft();
         if (span != null)
         {
             long used = Ms(SpanSeconds), lost = Math.Min(used, Ms(SpanLost)); // whole milliseconds, so the three columns always add up
@@ -218,6 +232,7 @@ public sealed partial class ReviewStudyFlow
     {
         zoomSource = null;
         draftTrack = null;
+        ReportScreenEntered();
         if (!Recording || session.ScenarioIndex < 0) return;
         if (phase == Phase.Observe && game.CurrentDay != openRound) RecordPublicState("round_open");
         span = new PhaseSpan
@@ -241,14 +256,17 @@ public sealed partial class ReviewStudyFlow
             focusLostAt = SessionClock;
             if (look != null && look.ViewStarted >= 0) look.LostAt = SessionClock;
             Record("app_pause");
+            Report("app_pause");
             return;
         }
         if (focusLostAt < 0) return;
         double away = SessionClock - focusLostAt;
         if (span != null) span.Lost += SessionClock - Math.Max(focusLostAt, span.Started);
         if (look != null && look.LostAt >= 0) { look.Lost += SessionClock - look.LostAt; look.LostAt = -1; }
+        screenLost += SessionClock - Math.Max(focusLostAt, screenSince);
         focusLostAt = -1;
         Record("app_resume")?.Set("pause_ms", Ms(away));
+        if (Report("app_resume") is CLSR.Online.WireEvent back) back.pauseMs = Ms(away);
     }
 
     // ------------------------------------------------------------------ public information
@@ -311,7 +329,9 @@ public sealed partial class ReviewStudyFlow
         string site = previewLogged;
         previewLogged = null;
         double shown = SessionClock - previewSince;
-        if (site == null || shown < .3 || !Recording) return;
+        if (site == null || shown < .3) return;
+        if (Report("site_preview", previewSource) is CLSR.Online.WireEvent seen) { seen.site = site; seen.displayMs = Ms(shown); }
+        if (!Recording) return;
         PublicView view = scenario.View();
         SiteColumns(Record("site_preview", previewSource), view, site)?.Set("display_ms", Ms(shown)).Set("cost_delta", ToggleDelta(view, site));
     }
@@ -319,19 +339,31 @@ public sealed partial class ReviewStudyFlow
     private ResearchRow SiteColumns(ResearchRow row, PublicView view, string site) =>
         row?.Set("site_id", site).Set("branch_id", scenario.Spec.BranchRootOf(site)).Set("local_cost", view.Get(site)?.SiteCost).Set("route_cost", view.StandalonePrice(site));
 
-    private void RecordBranchCard(string action, string root, string source) =>
+    private void RecordBranchCard(string action, string root, string source)
+    {
         BranchColumns(Record("branch_card", source), HudView.Get(root), HudView.Get(root)?.BranchEstimate)?.Set("action", action);
+        Report("branch_card", source, action, root);
+    }
 
-    private void RecordToggle(string type, bool open, string source) => Record(type, source)?.Set("action", open ? "open" : "close");
+    private void RecordToggle(string type, bool open, string source)
+    {
+        Record(type, source)?.Set("action", open ? "open" : "close");
+        Report(type, source, open ? "open" : "close");
+    }
 
     private void EndHelp(string source)
     {
         if (helpSince < 0) return;
         Record("help", source ?? "system")?.Set("action", "close").Set("duration_ms", Ms(SessionClock - helpSince));
+        if (Report("help", source ?? "system") is CLSR.Online.WireEvent closed) { closed.action = "close"; closed.durationMs = Ms(SessionClock - helpSince); }
         helpSince = -1;
     }
 
-    private void RecordMapView(string action, string source) => Record("map_view", source)?.Set("action", action);
+    private void RecordMapView(string action, string source)
+    {
+        Record("map_view", source)?.Set("action", action);
+        Report("map_view", source, action);
+    }
 
     /// <summary>One row per finished zoom gesture: recorded when the view has been still for a moment.</summary>
     private void TrackZoom()
@@ -350,12 +382,23 @@ public sealed partial class ReviewStudyFlow
 
     private void RecordBlocked(string source)
     {
+        if (OnlineRecorded) { ReportBlocked(source); return; }
         if (!Recording) return;
         if (phase == Phase.Discuss || phase == Phase.FinalPlan) { RecordPlanRefused("lock", "over_budget", source); return; }
         string site = SelectedSite;
         string reason = phase == Phase.WaitForSupport ? "message_pending" : phase != Phase.TelescopeSelect ? "unavailable" : site == null ? "no_site" : TelescopeReason(site);
         ResearchRow row = Record("action_blocked", source)?.Set("reason_code", reason).Set("accepted", false);
         if (phase == Phase.TelescopeSelect && site != null) SiteColumns(row, scenario.View(), site);
+    }
+
+    /// <summary>Online: the same reasons. A refused team lock is the service's to record.</summary>
+    private void ReportBlocked(string source)
+    {
+        if (OnlineBlock != null) return; // only waiting for the server or for a teammate
+        string site = phase == Phase.TelescopeSelect ? SelectedSite : null;
+        if (!(Report("action_blocked", source) is CLSR.Online.WireEvent fact)) return;
+        fact.site = site ?? "";
+        fact.reason = TeamPlanStep ? "over_budget" : phase == Phase.WaitForSupport ? "message_pending" : phase != Phase.TelescopeSelect ? "unavailable" : site == null ? "no_site" : TelescopeReason(site) ?? "unavailable";
     }
 
     // ------------------------------------------------------------------ plans
@@ -390,6 +433,7 @@ public sealed partial class ReviewStudyFlow
 
     private void RecordPlanEdit(string action, string site, List<string> before, string source)
     {
+        ReportPlan("plan_edit", action, "", source, site, before);
         if (!Recording || session.ScenarioIndex < 0) return;
         DraftTrack track = Draft;
         revisions.TryGetValue(track.PlanId, out int revision);
@@ -401,15 +445,30 @@ public sealed partial class ReviewStudyFlow
         SiteColumns(PlanColumns(Record("plan_edit", source), before, DraftTargets), scenario.View(), site)?.Set("action", action).Set("accepted", true);
     }
 
+    /// <summary>Online: this player's own proposal only. The team's plan is recorded from what the service accepted.</summary>
+    private void ReportPlan(string kind, string action, string reason, string source, string site, IEnumerable<string> before)
+    {
+        if (phase != Phase.Initial || site == null || !(Report(kind, source) is CLSR.Online.WireEvent fact)) return;
+        fact.action = action;
+        fact.reason = reason;
+        fact.site = site;
+        fact.before = before.ToArray();
+        fact.after = DraftTargets.ToArray();
+    }
+
     private void RecordPlanRefused(string action, string reason, string source, string site = null)
     {
+        ReportPlan("plan_reject", action, reason, source, site, DraftTargets);
         if (!Recording || session.ScenarioIndex < 0) return;
         ResearchRow row = PlanColumns(Record("plan_reject", source), DraftTargets, DraftTargets)?.Set("action", action).Set("accepted", false).Set("reason_code", reason);
         if (site != null) SiteColumns(row, scenario.View(), site);
     }
 
-    private void RecordEmptyPrompt(string action, string source) =>
+    private void RecordEmptyPrompt(string action, string source)
+    {
         PlanColumns(Record("empty_plan_prompt", source), DraftTargets, DraftTargets)?.Set("action", action);
+        Report("empty_plan_prompt", source, action);
+    }
 
     /// <summary>An immutable copy of the plan at a submission or lock, with the step's own timing.</summary>
     private ResearchRow RecordLock(string type, string source)
@@ -441,7 +500,7 @@ public sealed partial class ReviewStudyFlow
     private LookTrack look;
     private string LookId => "r" + game.CurrentDay + "_p" + (player + 1) + "_look";
 
-    private string TelescopeReason(string site) => !FourRounds ? null : scenario.Simulation.CheckObservable(site) switch
+    private string TelescopeReason(string site) => !FourRounds ? null : scenario.CheckObservable(site) switch
     {
         ObservationError.None => null,
         ObservationError.AlreadyReached => "already_reached",
@@ -452,7 +511,14 @@ public sealed partial class ReviewStudyFlow
 
     private void RecordLookSelect(string site, string source, bool changed)
     {
-        string reason = Recording ? TelescopeReason(site) : null;
+        string reason = Recording || OnlineRecorded ? TelescopeReason(site) : null;
+        if (Report("look_select", source) is CLSR.Online.WireEvent fact)
+        {
+            fact.site = site;
+            fact.action = changed ? "change" : "select";
+            fact.accepted = reason == null ? 1 : 0;
+            fact.reason = reason ?? "";
+        }
         SiteColumns(Record("look_select", source), HudView, site)?.Set("look_id", LookId).Set("action", changed ? "change" : "select").Set("accepted", reason == null).Set("reason_code", reason);
     }
 
@@ -488,6 +554,14 @@ public sealed partial class ReviewStudyFlow
         EndFocusGesture();
         if (look.LostAt >= 0) look.Lost += SessionClock - look.LostAt;
         double viewed = SessionClock - look.ViewStarted;
+        if (Report("look_view") is CLSR.Online.WireEvent fact)
+        {
+            ReportFocus(fact, false);
+            fact.durationMs = Ms(viewed);
+            fact.pauseMs = Math.Min(fact.durationMs, Ms(look.Lost));
+            fact.firstMs = look.FirstFocus < 0 ? -1 : Ms(look.FirstFocus);
+            fact.figures = sighting.FiguresShown;
+        }
         FocusSummary(LookColumns(Record("look_finish")))?.Set("status", "completed").Set("duration_ms", Ms(viewed)).Set("active_look_ms", Ms(viewed - look.Lost))
             .Set("figures_rendered", sighting.FiguresShown);
         look = null;
@@ -497,17 +571,28 @@ public sealed partial class ReviewStudyFlow
         row?.Set("focus_start", look.Start).Set("focus_end", look.Last).Set("focus_min", look.Min).Set("focus_max", look.Max).Set("focus_adjustments", look.Adjustments)
             .Set("focus_travel", look.Travel).Set("focus_reversals", look.Reversals).Set("first_action_ms", look.FirstFocus < 0 ? (long?)null : Ms(look.FirstFocus));
 
-    private void RecordLookSkipped()
+    /// <summary>Nothing was in range. No player chose that.</summary>
+    private void RecordNoTarget()
     {
-        bool any = HasLegalTelescopeTarget;
-        Record("look_skip", Pressed)?.Set("look_id", LookId).Set("status", any ? "skipped" : "no_target").Set("reason_code", any ? "participant_skip" : "no_target");
+        Record("look_skip", Pressed)?.Set("look_id", LookId).Set("status", "no_target").Set("reason_code", "no_target")
+            .Set("report_status", ResearchFacts.ReportStatus(SightReport.None));
+    }
+
+    /// <summary>The answer to the count prompt, once, exactly as given. What the view really showed is on the look_finish row.</summary>
+    private void RecordReport(string source)
+    {
+        if (!Recording) return;
+        RescueSimulation sim = scenario.Simulation;
+        SiteColumns(Record("look_report", source), HudView, sim.SlotSite(player))?.Set("look_id", LookId).Set("report_status", ResearchFacts.ReportStatus(sim.ReportState(player)))
+            .Set("reported_count", sim.ReportedCount(player)).Set("duration_ms", Ms(SpanSeconds)).Set("active_ms", Ms(SpanSeconds - SpanLost));
+        StageResearch();
     }
 
     private void RecordLookInterrupted()
     {
         if (look == null) return;
         EndFocusGesture();
-        FocusSummary(LookColumns(Record("look_interrupted")))?.Set("status", "interrupted")
+        FocusSummary(LookColumns(Record("look_interrupted")))?.Set("status", "interrupted").Set("report_status", ResearchFacts.ReportStatus(SightReport.None))
             .Set("duration_ms", look.ViewStarted < 0 ? (long?)null : Ms(SessionClock - look.ViewStarted));
         look = null;
     }
@@ -550,6 +635,12 @@ public sealed partial class ReviewStudyFlow
     {
         if (look?.Input == null) return;
         look.Adjustments++;
+        if (Report("look_focus", "focus_wheel") is CLSR.Online.WireEvent fact)
+        {
+            ReportFocus(fact, true);
+            fact.firstMs = Ms(look.GestureStarted - look.ViewStarted);
+            fact.durationMs = Ms(look.GestureMoved - look.GestureStarted);
+        }
         LookColumns(Record("look_focus", "focus_wheel"))?.Set("focus_input", look.Input).Set("focus_start", look.GestureFrom).Set("focus_end", look.Last)
             .Set("focus_min", look.GestureMin).Set("focus_max", look.GestureMax).Set("focus_travel", look.GestureTravel).Set("focus_reversals", look.GestureReversals)
             .Set("focus_adjustments", look.Adjustments).Set("first_action_ms", Ms(look.GestureStarted - look.ViewStarted)).Set("duration_ms", Ms(look.GestureMoved - look.GestureStarted));
@@ -562,12 +653,12 @@ public sealed partial class ReviewStudyFlow
 
     private void RecordMessageRequested(string source = "local_mock") => Record("message_requested")?.Set("message_id", MessageId).Set("message_source", source);
 
-    private void RecordMessage(string status, string source, string provider, string model, string promptVersion, double latency, string failure)
+    private void RecordMessage(string status, string source, string provider, string model, string promptVersion, double latency, string failure, string insight = null)
     {
         messageShownAt = SessionClock;
         Record("message_shown")?.Set("message_id", MessageId).Set("message_source", source).Set("message_status", status).Set("ai_shown", showedSupportMessage)
             .Set("message_label", interventionLabel).Set("message_text", message).Set("provider", provider).Set("model", model).Set("prompt_version", promptVersion)
-            .Set("latency_ms", source != "neutral" && source != "offline_sample" ? Ms(latency) : (long?)null).Set("failure_code", ResearchFacts.Code(failure));
+            .Set("latency_ms", source != "neutral" && source != "offline_sample" ? Ms(latency) : (long?)null).Set("failure_code", ResearchFacts.Code(failure)).Set("insight_id", string.IsNullOrEmpty(insight) ? null : insight);
     }
 
     private void RecordMessageClosed() =>
@@ -637,7 +728,7 @@ public sealed partial class ReviewStudyFlow
     private static void SaveResearch()
     {
         if (!OpenStore()) return;
-        researchProblem = null;
+        researchWords = null;
         foreach (ResearchRecorder waiting in unsavedResearch.ToArray())
             if (Guard(() => researchStore.Commit(waiting))) unsavedResearch.Remove(waiting);
     }
@@ -693,7 +784,7 @@ public sealed partial class ReviewStudyFlow
     private bool stopOpen;
     private double stopOpenedAt;
 
-    private bool CanStop => Recording && phase != Phase.TelescopeView && phase != Phase.Setup;
+    private bool CanStop => OnlinePlay ? CanStopOnline : Recording && phase != Phase.TelescopeView && phase != Phase.Setup;
 
     /// <summary>An opaque page, so it can open from a private screen. The step underneath stays exactly as it was.</summary>
     private void DrawStopScreen()

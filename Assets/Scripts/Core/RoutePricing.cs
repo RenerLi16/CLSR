@@ -29,7 +29,7 @@ namespace CLSR.Simulation
         public double AveragePrice;
         public bool AllReached => LeavesLeft == 0;
 
-        /// <summary>"2 destinations left · average 3.5 points.", "1 destination left · 2 points." or "All destinations reached."</summary>
+        /// <summary>"2 destinations left · average 3.5 LP.", "1 destination left · 2 LP." or "All destinations reached."</summary>
         public string Text
         {
             get
@@ -105,12 +105,12 @@ namespace CLSR.Simulation
             return reverse;
         }
 
-        /// <summary>"2 points", "1 point", "3.5 points": at most one decimal place.</summary>
+        /// <summary>"2 LP", "1 LP", "3.5 LP": at most one decimal place.</summary>
         public static string FormatPoints(double value)
         {
             double rounded = Math.Round(value, 1, MidpointRounding.AwayFromZero);
             string number = rounded.ToString("0.#", CultureInfo.InvariantCulture);
-            return rounded == 1 ? Loc.T("hud.routePoint", "{n} point", number) : Loc.T("hud.routePoints", "{n} points", number);
+            return rounded == 1 ? Loc.T("hud.routePoint", "{n} LP", number) : Loc.T("hud.routePoints", "{n} LP", number);
         }
 
         public static string FormatPoints(int value) => FormatPoints((double)value);

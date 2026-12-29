@@ -52,7 +52,7 @@ public sealed partial class ReviewStudyFlow
     {
         get
         {
-            if (session == null || InPractice || !FourRounds || BalancePreview) return null;
+            if (session == null || OnlinePlay || InPractice || !FourRounds || BalancePreview) return null;
             return session.History ??= new GameHistory(scenario.Spec.RulesetId, scenario.View());
         }
     }
@@ -185,8 +185,20 @@ public sealed partial class ReviewStudyFlow
         while (stopOpen && Waiting()) yield return null; // never counted as displayed behind another screen
         if (!Waiting()) yield break;
 
+        PublicView view = scenario.View();
         failure = failure ?? SupportReplyCheck.Problem(reply, history, provider, condition,
-            requestId, lockId, round, scenario.View(), Names, session.Locale);
+            requestId, lockId, round, view, Names, session.Locale, LanguageSettings.Words(Languages.Find(session.Locale)));
+        // The checked selection once more in the words of the screens, in every language: the player may read another one than
+        // the request named, now or later. Nothing is asked again.
+        Func<Wording, string> texts = null;
+        if (failure == null)
+        {
+            var said = new System.Collections.Generic.Dictionary<string, string>();
+            foreach (Language language in Languages.All)
+                if (language.Available) said[language.Code] = SupportText.Shown(LanguageSettings.Words(language), reply, condition, view, Names);
+            texts = words => said.TryGetValue(words.Language.Code, out string text) ? text : null;
+            if (said.Values.Any(string.IsNullOrEmpty)) failure = "invalid_translation";
+        }
         if (failure != null)
         {
             Stage5Unavailable(provider, latency, failure);
@@ -194,13 +206,12 @@ public sealed partial class ReviewStudyFlow
         }
         history.Pin(reply.prompt_version, reply.model);
         string model = string.IsNullOrEmpty(reply.model) ? null : reply.model;
-        ShowIntervention(Stage5Label(provider), reply.Shown, true);
+        ShowIntervention(() => Stage5Label(provider), texts, true);
         LogIntervention("shown", provider, model, reply.prompt_version, latency, null);
-        RecordMessage("shown", Stage5Source(provider), provider, model, reply.prompt_version, latency, null);
-        history.NoteSelection(reply.question_id, reply.phrasing_id, reply.plan_id, reply.reason_id, reply.limit_id);
+        RecordMessage("shown", Stage5Source(provider), provider, model, reply.prompt_version, latency, null, reply.insight_id);
+        history.NoteSelection(reply.insight_id);
         LogEvent("intervention_selection", "round", round, "catalog_version", reply.catalog_version,
-            "question", reply.question_id, "phrasing", reply.phrasing_id, "plan", reply.plan_id, "reason", reply.reason_id,
-            "limit", reply.limit_id, "recommended_targets", string.Join(",", SupportReplyCheck.Targets(reply, Names)),
+            "insight", reply.insight_id, "limit", reply.limit_id, "recommended_targets", string.Join(",", SupportReplyCheck.Targets(reply, Names)),
             "recommended_cost", reply.cost, "matches_provisional", reply.matches_provisional);
         if (reply.usage != null && reply.usage.reported)
             LogEvent("support_usage", "round", round, "input_tokens", reply.usage.input_tokens,
@@ -210,7 +221,7 @@ public sealed partial class ReviewStudyFlow
     /// <summary>The fixed notice. Never a substitute message, another provider or a second try.</summary>
     private void Stage5Unavailable(string provider, double latency, string failure)
     {
-        ShowIntervention(UnavailableTitle, UnavailableText, false);
+        ShowUnavailable();
         LogIntervention("unavailable", provider, null, null, latency, failure);
         RecordMessage("unavailable", Stage5Source(provider), null, null, null, latency, failure);
     }

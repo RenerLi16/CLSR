@@ -25,10 +25,12 @@ namespace CLSR.Offline
                 case "research":
                     return ResearchFiles.Run(root, args.Skip(1).ToArray());
                 case "fixtures":
-                    var problems = new List<string>();
-                    ScenarioSpec scored = ScenarioAssetLoader.LoadScored(Path.Combine(root, "Assets", "Scenario Data", "S3_CedarValley.asset"), problems);
-                    if (scored == null) { Console.WriteLine(string.Join("\n", problems)); return 1; }
-                    return SupportFixtures.Write(root, scored);
+                    return SupportFixtures.Write(root, board =>
+                    {
+                        var problems = new List<string>();
+                        return ScenarioAssetLoader.LoadScored(Path.Combine(root, "Assets", "Scenario Data", "S3_CedarValley.asset"), problems, board)
+                            ?? throw new InvalidDataException(string.Join("; ", problems));
+                    });
                 default:
                     Console.WriteLine("Usage: dotnet run -c Release -- test | eval [--variants N] [--out DIR] | research ... | fixtures");
                     return command == "help" ? 0 : 2;

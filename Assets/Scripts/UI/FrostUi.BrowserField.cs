@@ -17,6 +17,8 @@ internal static partial class FrostUi
     [System.Runtime.InteropServices.DllImport("__Internal")] private static extern int ClsrFieldLeft();
     [System.Runtime.InteropServices.DllImport("__Internal")] private static extern string ClsrFieldRead();
     [System.Runtime.InteropServices.DllImport("__Internal")] private static extern string ClsrFieldClose();
+    [System.Runtime.InteropServices.DllImport("__Internal")] private static extern int ClsrFieldCaret();
+    [System.Runtime.InteropServices.DllImport("__Internal")] private static extern void ClsrFieldAim(int caret);
     private static bool UsesBrowserField => Loc.Current.InputMethod;
     private static void CaptureKeys(bool game) => WebGLInput.captureAllKeyboardInput = game;
 #else
@@ -25,9 +27,45 @@ internal static partial class FrostUi
     private static int ClsrFieldLeft() => 0;
     private static string ClsrFieldRead() => "";
     private static string ClsrFieldClose() => "";
+    private static int ClsrFieldCaret() => 0;
+    private static void ClsrFieldAim(int caret) { }
     private static bool UsesBrowserField => false;
     private static void CaptureKeys(bool game) { }
 #endif
+
+    // ----- a field put aside while the language picker lies over the screen
+    private static string heldField, heldText;
+    private static int heldCaret;
+    private static bool heldBack;
+
+    /// <summary>
+    /// Before the language picker opens: the field being written in is put aside, with its words, a half-composed one included,
+    /// and its caret. Nothing is submitted, and the answer itself stays with the form.
+    /// </summary>
+    internal static void HoldField()
+    {
+        if (browserField != null)
+        {
+            heldField = browserField;
+            heldText = CloseBrowserField();
+            heldCaret = ClsrFieldCaret();
+        }
+        else if (focusTextField != null && GUIUtility.keyboardControl != 0)
+        {
+            heldField = focusTextField;
+            heldText = null;
+            heldCaret = ((TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), GUIUtility.keyboardControl)).cursorIndex;
+            GUIUtility.keyboardControl = 0;
+            focusTextField = null;
+        }
+        else return;
+        heldBack = false;
+    }
+
+    /// <summary>The picker is closed: writing goes on where it was, in the kind of field the language on screen now uses.</summary>
+    internal static bool ReturnField() => heldBack = heldField != null;
+
+    private static bool TakesFieldBack(string name) => heldBack && heldField == name && !LanguagePicker.Open;
 
     private static string BrowserField(string name, string value, int limit, Rect rect, int id)
     {
@@ -43,14 +81,17 @@ internal static partial class FrostUi
             }
             else value = ClsrFieldRead();
         }
-        else if (Press(rect) | TakeActivation(id, true))
+        else if (Press(rect) | TakeActivation(id, true) | (TakesFieldBack(name) && input.type == EventType.Repaint))
         {
+            int caret = TakesFieldBack(name) ? heldCaret : -1;
+            heldField = null;
             CloseBrowserField();
             browserField = name;
             browserSeen = Time.frameCount;
             focus = id;
             CaptureKeys(false);
             ClsrFieldOpen(value, limit);
+            if (caret >= 0) ClsrFieldAim(caret);
         }
         if (input.type != EventType.Repaint) return value;
         bool editing = browserField == name;

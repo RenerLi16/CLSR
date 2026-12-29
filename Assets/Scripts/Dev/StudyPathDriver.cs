@@ -13,11 +13,12 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// The scored V3 path the way participants reach it: start menu, practice, four rounds, end. Scripted pointer and
+/// The scored path the way participants reach it, on the release board (V5) or on the earlier V3 one: start menu, practice, four rounds, end. Scripted pointer and
 /// key events go through the screens' own OnGUI. One session per condition. A listener on this computer stands in
 /// for the Stage 5 service: it keeps each request and answers with the team's own plan, or a fixed question.
 /// All answers are invented and nothing live is called.
-/// Started by Tools > CLSR Modes > Run V3 Study Path Check. Output: Logs/CedarRefinement/11/study-path.
+/// Started by Tools > CLSR Modes > Run Release Study Path Check or Run V3 Study Path Check, which also choose the board.
+/// Output: Logs/CedarRefinement/18/study-path for the release board, 11/study-path for V3.
 /// </summary>
 public sealed class StudyPathDriver : MonoBehaviour
 {
@@ -30,6 +31,37 @@ public sealed class StudyPathDriver : MonoBehaviour
     private static ReviewStudyFlow Flow => ReviewStudyFlow.ActiveFlow;
     private static SiteNames Names => SiteNames.Cedar;
     private static string Id(string label) => Names.Id(label);
+
+    /// <summary>One played game on a board: what is looked at, what is sent, and what the rules make of it.</summary>
+    private sealed class Script
+    {
+        public string Preset;
+        public string[] Prices, Targets;
+        public string[][] Looks, OtherLooks;
+        public int[] Opening, Spent, Rescued;
+        /// <summary>A second leaf drafted in round 3 and taken back, and what both cost together.</summary>
+        public string Extra;
+        public int BothCost;
+    }
+
+    private static readonly Script V3 = new Script
+    {
+        Preset = "V3", Prices = new[] { "A1  3 LP", "D1  1 LP", "C3  2 LP" }, Targets = S("D2", "C1", "B4", "A4"),
+        Looks = new[] { S("D1", "D2", "C1"), S("B1", "B2", "A1"), S("C2", "C3", "A2"), S("B3", null, null) },
+        OtherLooks = new[] { S("B2", "B2", "B2"), S("B1", null, "A1"), S("D3", "C2", "C3"), S(null, null, null) },
+        Opening = new[] { 2, 2, 5, 7 }, Spent = new[] { 2, 1, 4, 7 }, Rescued = new[] { 5, 2, 5, 6 }, Extra = "B3", BothCost = 5,
+    };
+
+    /// <summary>The worked example of Cedar 17, as in the offline tests.</summary>
+    private static readonly Script V5 = new Script
+    {
+        Preset = "V5Dev", Prices = new[] { "A1  3 LP", "D1  2 LP", "C2  5 LP" }, Targets = S("C1", "A1", "A3", "C5"),
+        Looks = new[] { S("A1", "A2", "C1"), S("C2", "C3", "C4"), S("A3", "A4", "D1"), S("B1", "B2", "D2") },
+        OtherLooks = new[] { S("B2", "B2", "B2"), S("B1", null, "A1"), S("A3", "C2", "C3"), S(null, null, null) },
+        Opening = new[] { 2, 3, 4, 8 }, Spent = new[] { 1, 3, 2, 8 }, Rescued = new[] { 1, 2, 5, 10 }, Extra = "A4", BothCost = 3,
+    };
+
+    private static Script Route => CedarBalance.IsV5(DevelopmentBoard.Ruleset) ? V5 : V3;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -46,7 +78,7 @@ public sealed class StudyPathDriver : MonoBehaviour
         previousProvider = UnityEditor.SessionState.GetString(ReviewStudyFlow.Stage5SettingKey, "");
         UnityEditor.SessionState.SetString(ReviewStudyFlow.Stage5SettingKey, "");
         Application.runInBackground = true;
-        root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "CedarRefinement", "11", "study-path"));
+        root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "CedarRefinement", Route == V5 ? "18" : "11", "study-path"));
         Directory.CreateDirectory(root);
         Application.logMessageReceived += Console;
         StartCoroutine(Run());
@@ -119,7 +151,7 @@ public sealed class StudyPathDriver : MonoBehaviour
     {
         if (Flow == null || Flow.DevPhase == "Setup") return;
         foreach (var (text, _, _) in FrostUi.Drawn)
-            if (Regex.IsMatch(text, @"\bLP\b|[Ee]stimat|\bEst\.|→|North Ridge|West Woods|River Road|Cliff Pass|\bN[1-4]\b|\bW[1-4]\b|\bR[1-5]\b") || !Flow.DevInPractice && Regex.IsMatch(text, "^Unknown$|^\\?$") && text != "?") stray.Add(text);
+            if (Regex.IsMatch(text, @"\bEP\b|[Ee]stimat|\bEst\.|→|North Ridge|West Woods|River Road|Cliff Pass|\bN[1-4]\b|\bW[1-4]\b|\bR[1-5]\b") || !Flow.DevInPractice && Regex.IsMatch(text, "^Unknown$|^\\?$") && text != "?") stray.Add(text);
     }
 
     // ------------------------------------------------------------------ the run
@@ -173,7 +205,7 @@ public sealed class StudyPathDriver : MonoBehaviour
         Check(!ReviewStudyFlow.DevSkipTimers && ReviewStudyFlow.DevCondition is >= 1 and <= 3 && !ReviewStudyFlow.DevPreview, "a condition was assigned, clocks run, and this is no preview (condition " + ReviewStudyFlow.DevCondition + ")");
         yield return Practice(true);
         yield return Cedar();
-        yield return Game(new[] { S("D1", "D2", "C1"), S("B1", "B2", "A1"), S("C2", "C3", "A2"), S("B3", null, null) }, true, true);
+        yield return Game(Route.Looks, true);
     }
 
     private IEnumerator Researcher(string name, int condition, Vector2Int size, string record, bool lesson)
@@ -197,8 +229,8 @@ public sealed class StudyPathDriver : MonoBehaviour
         if (!lesson) { yield return Settled(); if (Flow.DevGuideButton("skip", out Rect rect)) yield return GameViewInput.Click(rect.center); }
         else yield return Practice(false); // the lesson again, in the small window
         yield return Cedar();
-        if (record != null) yield return Game(new[] { S("D1", "D2", "C1"), S("B1", "B2", "A1"), S("C2", "C3", "A2"), S("B3", null, null) }, false, true);
-        else yield return Game(new[] { S("B2", "B2", "B2"), S("B1", null, "A1"), S("D3", "C2", "C3"), S(null, null, null) }, false, false);
+        if (record != null) yield return Game(Route.Looks, true);
+        else yield return Game(Route.OtherLooks, false);
     }
 
     private IEnumerator Press(string key)
@@ -224,7 +256,7 @@ public sealed class StudyPathDriver : MonoBehaviour
                 Rect box = Flow.DevGuideBox;
                 Check(box.width > 0 && box.xMin >= 0 && box.yMin >= 0 && box.xMax <= Screen.width && box.yMax <= Screen.height, $"  {Flow.DevGuideProgress} {step}: the card fits [{Flow.DevGuideTitle}] {Flow.DevGuideFigure}");
                 if (step == "mission" || step == "unknown-B") Check(!Flow.DevPointsShown, "  no points counter before its own step");
-                if (step == "points") Check(Flow.DevPointsShown && Words("4", "EP available"), "  the counter arrives with the first price");
+                if (step == "points") Check(Flow.DevPointsShown && Words("4", "LP available"), "  the counter arrives with the first price");
                 if (step == "unknown-A") Check(Flow.DevSign("A") == "0/2 observed" && Flow.DevSign("B") == "0/3 observed", "  signs start with progress only");
                 if (step == "release-A") Check(Flow.DevGuideFigure == "2/2 observed" && Flow.DevSign("A") == "Confirmed 2 / 2 remaining" && Flow.DevObservedMark("A") && Flow.DevObservedMark("C") && !Flow.DevObservedMark("D"), "  2/2 confirms 2: " + Flow.DevSign("A"));
                 if (step == "release-B") Check(Flow.DevSign("B") == "1/3 observed", "  Branch B stays unknown at 1/3");
@@ -240,19 +272,22 @@ public sealed class StudyPathDriver : MonoBehaviour
                 yield return Click("marker:G");
             }
             else if (step.StartsWith("choose-") || step.StartsWith("draft-")) { yield return Settled(); yield return Click("marker:" + step.Substring(step.Length - 1)); }
-            else if (step == "note-A" && !Flow.DevNoteShown("A").HasValue)
+            else if (step == "count-A")
             {
                 yield return Settled();
-                yield return Note("A", "0");
-                Check(Flow.DevNoteShown("A") == 0 && Flow.DevDraft.Length == 0 && Flow.DevPhase == "Initial", "  a note of 0 is kept; nothing is planned or submitted");
-                yield return Shot("practice-note-kept");
+                yield return GameViewInput.Key(KeyCode.N);
+                Check(Flow.DevReportOpen && Flow.DevGuideStep == "count-A", "  N does nothing at the count prompt");
+                yield return Click("report:0");
+                yield return Until(() => Flow.DevPhase == "Initial", 3f);
+                Check(Flow.DevGuideStep == "teammates" && Flow.DevSeen("A") == "Seen 0" && Flow.DevSeen("C") == "Seen 1" && Flow.DevSeen("B") == "Seen ?" && Flow.DevObservedMark("B"), "  one tap: three reports appear together, 0 is a number and an unsure one is a question mark");
+                yield return Shot("practice-released");
                 if (!restart) continue;
                 restart = false;
                 yield return GuideButton("restart");
                 yield return GuideButton("restart!");
                 yield return Until(() => Flow != null && Flow.DevGuideStep == "mission", 10f);
                 yield return Frames(4);
-                Check(Flow.DevNoteKept(0, "A") == null && Flow.DevBalance == 4, "  restarting practice forgets the note");
+                Check(Flow.DevSeen("A") == "" && !Flow.DevObservedMark("A") && Flow.DevBalance == 4, "  restarting practice forgets the reports");
             }
             else if (step == "unknown-B" && Flow.DevGuideButton("back", out Rect back))
             {
@@ -267,7 +302,7 @@ public sealed class StudyPathDriver : MonoBehaviour
             else yield return Action();
             yield return Frames(2);
         }
-        Check(Flow.DevPhase == "PracticeResult" && Flow.DevTotalRescued == 2 && Flow.DevLastOutcome?.Spent == 4, "practice ends with one dispatch: 2 rescued for 4 EP");
+        Check(Flow.DevPhase == "PracticeResult" && Flow.DevTotalRescued == 2 && Flow.DevLastOutcome?.Spent == 4, "practice ends with one dispatch: 2 rescued for 4 LP");
         yield return Shot("practice-ready");
         yield return Action();
     }
@@ -279,25 +314,14 @@ public sealed class StudyPathDriver : MonoBehaviour
         yield return Frames(3);
     }
 
-    private IEnumerator Note(string site, string digits)
-    {
-        yield return Click("label:" + site);
-        if (!Check(Flow.DevNoteEditing == site, "  the label of " + site + " opens its note")) yield break;
-        string log = ReviewStudyFlow.DevLog + ReviewStudyFlow.DevResearchCsv;
-        foreach (char digit in digits) yield return Click("note:" + digit);
-        yield return Click("note:done");
-        Check(Flow.DevNoteEditing == "", "  the note closes");
-        Check(ReviewStudyFlow.DevLog + ReviewStudyFlow.DevResearchCsv == log, "  writing it added nothing to the event log or the record");
-    }
-
     private IEnumerator Cedar()
     {
         yield return Until(() => SceneManager.GetActiveScene().name == GameModes.CedarScene && Flow != null && Flow.DevPhase == "Observe");
         yield return Frames(8);
-        Check(Flow.DevRulesetId == CedarBalance.Ruleset && !ReviewStudyFlow.DevPreview && ReviewStudyFlow.DevHasHistory && Flow.DevRound == 1 && Flow.DevBalance == 2, "the scored game runs V3 as a normal session with its history: 2 EP");
+        Check(Flow.DevRulesetId == DevelopmentBoard.Ruleset && !ReviewStudyFlow.DevPreview && ReviewStudyFlow.DevHasHistory && Flow.DevRound == 1 && Flow.DevBalance == 2, "the scored game runs " + DevelopmentBoard.Ruleset + " as a normal session with its history: 2 LP");
         Check(Names.Site("C1") == "D1" && new[] { "N1", "W1", "R1", "C1" }.All(r => Flow.DevSign(r) == $"0/{Flow.DevNeeded(r)} observed"), "every branch starts at zero progress and without a number");
-        Check(Words("A1  3 EP", "D1  1 EP", "C3  2 EP", "Alpine Ridge", "Birch Woods", "Creek Road", "Drift Pass"), "labels show names and prices");
-        CedarBalance preset = JsonUtility.FromJson<CedarBalance>(File.ReadAllText(Path.Combine(Application.dataPath, "../Tools/MapBalance/CedarFour/V3/preset.json")));
+        Check(Words(Route.Prices) && Words("Alpine Ridge", "Birch Woods", "Creek Road", "Drift Pass"), "labels show names and prices");
+        CedarBalance preset = JsonUtility.FromJson<CedarBalance>(File.ReadAllText(Path.Combine(Application.dataPath, "../Tools/MapBalance/CedarFour", Route.Preset, "preset.json")));
         bool same = true;
         for (int i = 0; i < preset.ids.Length; i++)
             same &= Flow.DevSceneDifficulty(preset.ids[i]) == preset.costs[i] && Flow.DevSceneSurvivorCount(preset.ids[i]) == preset.survivors[i] && Flow.DevSiteSurvivorsShown(preset.ids[i]) == preset.survivors[i];
@@ -307,32 +331,39 @@ public sealed class StudyPathDriver : MonoBehaviour
 
     private static string[] S(params string[] sites) => sites;
 
-    // ----- four rounds: D2, C1, B4, A4
-    private IEnumerator Game(string[][] looks, bool notes, bool realLooks)
+    // ----- four rounds with the plans of the board's script
+    private IEnumerator Game(string[][] looks, bool realLooks)
     {
-        string[] target = { "D2", "C1", "B4", "A4" };
-        int[] opening = { 2, 2, 5, 7 }, spent = { 2, 1, 4, 7 }, rescued = { 5, 2, 5, 6 };
+        string[] target = Route.Targets;
+        int[] opening = Route.Opening, spent = Route.Spent, rescued = Route.Rescued;
         int total = 0, requests = service.Bodies.Count;
         for (int r = 0; r < 4; r++)
         {
             yield return Until(() => Flow.DevPhase == "Observe" && Flow.DevRound == r + 1, 10f);
             yield return Frames(4);
-            Check(Flow.DevBalance == opening[r] && Words(opening[r].ToString(), "EP available"), $"round {r + 1} opens with {opening[r]} EP on screen");
+            Check(Flow.DevBalance == opening[r] && Words(opening[r].ToString(), "LP available"), $"round {r + 1} opens with {opening[r]} LP on screen");
             yield return Action();
             string before = Flow.DevPublicFingerprint;
             for (int p = 0; p < 3; p++)
             {
                 yield return Until(() => Flow.DevPhase == "Handoff", 8f);
-                Check(Flow.DevNoteShown(Id("D2")) == null && Flow.DevNoteEditing == "", $"  hand-off to player {p + 1} shows no note");
                 yield return Ready();
-                yield return Turn(r, p, looks[r][p], notes, realLooks);
-                Check(Flow.DevFingerprintEquals(before), "  the public board is the same for player " + (p + 1));
+                yield return Turn(r, p, looks[r][p], realLooks);
+                if (p < 2) Check(Flow.DevFingerprintEquals(before), "  nothing is public while an observation is open (after player " + (p + 1) + ")");
+            }
+            yield return Until(() => Flow.DevPhase == "Handoff" && Flow.DevPlayer == 0, 8f);
+            string released = Flow.DevPublicFingerprint;
+            for (int p = 0; p < 3; p++)
+            {
+                yield return Until(() => Flow.DevPhase == "Handoff", 8f);
+                yield return Ready();
+                Check(Flow.DevPhase == "Initial" && Flow.DevPlayer == p && Flow.DevFingerprintEquals(released), $"  player {p + 1} proposes on the released map");
+                if (p == 0 && r == 0) { yield return Release(looks[0]); yield return Shot("released-map"); }
                 yield return Action();
             }
             yield return Until(() => Flow.DevPhase == "Discuss", 8f);
             yield return Frames(4);
-            Check(Names.Site("N1") == "A1" && Flow.DevReachedSites.Length >= 0 && !new[] { "D2", "B2", "A3" }.Any(l => Flow.DevNoteShown(Id(l)).HasValue), "  discussion shows no player's note");
-            if (r == 0) yield return Release(looks[0]);
+            Check(Flow.DevFingerprintEquals(released), "  the third proposal publishes nothing new");
             yield return Shot("discussion-" + (r + 1));
             if (r == 0 && looks[0][0] == "D1")
             {
@@ -344,19 +375,19 @@ public sealed class StudyPathDriver : MonoBehaviour
                 yield return Shot("card-unknown");
                 yield return GameViewInput.Key(KeyCode.Escape);
             }
-            if (r == 2) yield return Click("marker:" + Id("B3")); // shared trail, then removed again
+            if (r == 2) yield return Click("marker:" + Id(Route.Extra)); // shared trail, then removed again
             yield return Click("marker:" + Id(target[r]));
             if (r == 2)
             {
-                Check(Flow.DevDraftCost == 5, "  B3 and B4 together cost 5: B1 and B2 are paid once (" + Flow.DevDraftCost + ")");
-                yield return Click("marker:" + Id("B3"));
+                Check(Flow.DevDraftCost == Route.BothCost, $"  {Route.Extra} and {target[r]} together cost {Route.BothCost}: their shared trail is paid once ({Flow.DevDraftCost})");
+                yield return Click("marker:" + Id(Route.Extra));
             }
-            Check(Flow.DevDraft.SequenceEqual(new[] { Id(target[r]) }) && Flow.DevDraftCost == spent[r] && Words(target[r]), $"  {target[r]} is planned for {spent[r]} EP");
+            Check(Flow.DevDraft.SequenceEqual(new[] { Id(target[r]) }) && Flow.DevDraftCost == spent[r] && Words(target[r]), $"  {target[r]} is planned for {spent[r]} LP");
             yield return Shot("plan-" + (r + 1));
             yield return Action();
             yield return Until(() => Flow.DevPhase == "Intervention", 20f);
             yield return Frames(3);
-            Check(ReviewStudyFlow.DevCondition == 1 ? Flow.DevMessage == StudyProtocol.NeutralMessage : Flow.DevAiShown && !Regex.IsMatch(Flow.DevMessage, @"\bLP\b|stimate"), "  message: " + Flow.DevMessage);
+            Check(ReviewStudyFlow.DevCondition == 1 ? Flow.DevMessage == StudyProtocol.NeutralMessage : Flow.DevAiShown && !Regex.IsMatch(Flow.DevMessage, @"\bEP\b|stimate"), "  message: " + Flow.DevMessage);
             yield return Shot("message-" + (r + 1));
             if (r == 1 && !ReviewStudyFlow.DevSkipTimers)
             {
@@ -374,7 +405,7 @@ public sealed class StudyPathDriver : MonoBehaviour
             yield return Frames(4);
             total += rescued[r];
             var done = Flow.DevLastOutcome;
-            Check(done.Spent == spent[r] && done.Rescued == rescued[r] && done.Expired == 0 && Flow.DevTotalRescued == total && Words($"{total} / 21 rescued"), $"  round {r + 1}: {done.Spent} EP, {done.Rescued} rescued, {total} in all");
+            Check(done.Spent == spent[r] && done.Rescued == rescued[r] && done.Expired == 0 && Flow.DevTotalRescued == total && Words($"{total} / 21 rescued"), $"  round {r + 1}: {done.Spent} LP, {done.Rescued} rescued, {total} in all");
             if (looks[0][0] == "D1") Check(Flow.DevSign(Id("D1")) == "Confirmed 6 / 1 remaining", "  Drift Pass: 6 confirmed, 1 remains");
             yield return Shot("result-" + (r + 1));
             yield return Action();
@@ -391,7 +422,7 @@ public sealed class StudyPathDriver : MonoBehaviour
         yield return Shot("end");
         int sent = service.Bodies.Count - requests;
         Check(sent == (tag.StartsWith("a") || ReviewStudyFlow.DevCondition == 1 ? 0 : 4), "support requests sent: " + sent);
-        foreach (string body in service.Bodies.Skip(requests)) Check(!Regex.IsMatch(body, @"[:\[,]97\b|""(N|W|R)[1-5]""|[Nn]ote"), "  a request holds no note and no internal site ID");
+        foreach (string body in service.Bodies.Skip(requests)) Check(!Regex.IsMatch(body, @"[:\[,]97\b|""(N|W|R)[1-5]""|[Nn]ote"), "  a request holds no private note and no internal site ID");
         Check(!Regex.IsMatch(ReviewStudyFlow.DevLog + ReviewStudyFlow.DevResearchCsv, "\"[a-z_]*note[a-z_]*\"|my_note|private_note"), "no event or column is about notes");
         yield return PanelAction();
         yield return Until(() => Flow == null || Flow.DevPhase == "Complete", 5f);
@@ -407,59 +438,48 @@ public sealed class StudyPathDriver : MonoBehaviour
             Check(new[] { "B1", "B2", "B3", "B4" }.Count(l => Flow.DevObservedMark(Id(l))) == 1 && Flow.DevObservedMark(Id("B2")) && Flow.DevSign(Id("B1")) == "1/3 observed", "  three looks at B2 give one mark and one credit");
             yield break;
         }
+        if (looks[0] == "A1")
+        {
+            Check(Flow.DevSign(Id("A1")) == "2/3 observed" && Flow.DevSign(Id("C1")) == "1/3 observed" && Flow.DevSign(Id("B1")) == "0/3 observed" && Flow.DevSign(Id("D1")) == "0/2 observed", "  A1, A2 and C1 confirm nothing yet: every branch stays unknown");
+            yield break;
+        }
         Check(Flow.DevSign(Id("D1")) == "Confirmed 6 / 6 remaining" && Flow.DevSign(Id("C1")) == "1/3 observed" && Flow.DevSign(Id("A1")) == "0/3 observed" && Flow.DevSign(Id("B1")) == "0/3 observed", "  D1 and D2 confirm Drift Pass at 6; the others stay unknown");
         Check(Words("Confirmed 6", "6 remaining", "1/3 observed"), "  the signs say so on screen");
     }
 
-    /// <summary>One private turn: marker chooses, label notes, then a look or a skip.</summary>
-    private IEnumerator Turn(int r, int p, string look, bool notes, bool realLooks)
+    /// <summary>What a scripted player enters, or null for Unsure. Invented, and sometimes wrong.</summary>
+    private static int? Entered(int r, int p) => p == 0 ? 0 : p == 1 ? 3 : r % 2 == 0 ? (int?)null : 2;
+
+    /// <summary>One observation turn: the marker chooses, then a look with its answer. Null: a look that is cut short.</summary>
+    private IEnumerator Turn(int r, int p, string look, bool realLooks)
     {
-        string d2 = Id("D2");
         Check(Flow.DevPhase == "TelescopeSelect" && Flow.DevPlayer == p, $"  round {r + 1}, player {p + 1}");
-        if (r > 0 && notes) Check(Flow.DevNoteShown(d2) == (p == 0 ? 0 : p == 1 ? 3 : (int?)null), $"  player {p + 1} sees only their own number for D2: {Flow.DevNoteShown(d2)?.ToString() ?? "none"}");
-        if (r == 1 && notes) yield return Shot("own-notes-p" + (p + 1));
-        if (r == 0 && p == 0 && notes)
-        {
-            yield return Click("label:" + d2);
-            Check(Flow.DevNoteEditing == d2 && Flow.DevSelectedSite == null, "  pressing a label opens the note and chooses no target");
-            yield return GameViewInput.Key(KeyCode.Alpha8);
-            yield return Shot("note-editor");
-            yield return GameViewInput.Key(KeyCode.Tab);
-            yield return GameViewInput.Key(KeyCode.Escape);
-            Check(Flow.DevNoteEditing == "" && Flow.DevNoteShown(d2) == null && Flow.DevPhase == "TelescopeSelect", "  Escape leaves the note as it was");
-            yield return Click("label:" + d2);
-            yield return Click("note:4");
-            yield return Click("action"); // outside the pad: finishes the note and nothing else
-            Check(Flow.DevNoteShown(d2) == 4 && Flow.DevPhase == "TelescopeSelect", "  a press elsewhere only finishes the note");
-            yield return Click("label:" + d2);
-            yield return Click("note:clear");
-            Check(Flow.DevNoteShown(d2) == null, "  Clear removes it");
-        }
         if (look == null)
         {
-            Flow.DevSkipSighting();
+            Flow.DevLoseLook();
             yield return Frames(3);
+            Check(Flow.DevPhase == "Handoff", "  a lost look asks for nothing");
+            yield break;
         }
-        else
-        {
-            yield return Click("marker:" + Id(look));
-            Check(Flow.DevSelectedSite == Id(look) && Flow.DevActionLabel == "Observe " + look && Flow.DevNoteEditing == "", "  the marker chooses " + look);
-            if (r == 0 && p == 0) yield return Shot("choose-look");
-            yield return Action();
-            yield return Until(() => Flow.DevSightingViewing, 15f);
-            if (r == 0 && p < 2) yield return Shot("look-" + look);
-            if (realLooks) yield return Until(() => Flow.DevPhase == "Initial", 20f);
-            else { yield return Frames(5); Flow.DevEndSighting(); }
-            yield return Frames(4);
-        }
-        Check(Flow.DevPhase == "Initial" && !Flow.DevObservedMark(Id("B2")) | r > 0, "  own proposal; this round's looks are not public yet");
-        if (r == 0 && notes && p < 2)
-        {
-            yield return Note(d2, p == 0 ? "0" : "3");
-            Check(Flow.DevNoteShown(d2) == (p == 0 ? 0 : 3) && Flow.DevDraft.Length == 0, "  the note is on the label and the plan is untouched");
-            yield return Shot("noted-p" + (p + 1));
-        }
-        if (r == 0 && !notes) { yield return Note(d2, "97"); Check(Flow.DevNoteShown(d2) == 97, "  a two-digit note"); }
+        yield return GameViewInput.Key(KeyCode.N);
+        yield return Click("label:" + Id(look));
+        Check(Flow.DevPhase == "TelescopeSelect" && Flow.DevSelectedSite == Id(look), "  a label means its own site; N opens nothing");
+        Check(Flow.DevActionLabel == "Observe " + look, "  " + look + " is chosen");
+        if (r == 0 && p == 0) yield return Shot("choose-look");
+        yield return Action();
+        yield return Until(() => Flow.DevSightingViewing, 15f);
+        if (r == 0 && p < 2) yield return Shot("look-" + look);
+        if (realLooks) yield return Until(() => Flow.DevPhase == "TelescopeReport", 20f);
+        else { yield return Frames(5); Flow.DevEndSighting(); }
+        yield return Settled();
+        yield return Frames(4);
+        Check(Flow.DevReportOpen && Flow.DevReportSite == Id(look) && Words(look + " · Survivors seen", "0", "1", "2", "3", "4", "Unsure"), "  the count prompt names " + look);
+        if (r == 0 && p == 0) yield return Shot("count-prompt");
+        int? count = Entered(r, p);
+        if (p == 1) yield return GameViewInput.Key(KeyCode.Alpha0 + count.Value); // one by keyboard
+        else yield return Click(count.HasValue ? "report:" + count : "report:unsure");
+        yield return Frames(3);
+        Check(Flow.DevPhase == "Handoff", "  one answer hands the device on");
     }
 
     /// <summary>Stands in for the Stage 5 service on this computer.</summary>

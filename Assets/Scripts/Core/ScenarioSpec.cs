@@ -291,8 +291,8 @@ namespace CLSR.Simulation
             var errors = new List<string>();
             if (TotalDays < 1) errors.Add(Loc.T("scenario.1245", "Scenario must contain at least one day."));
             if (DailyCap < 1 || MaxExpeditions < 1)
-                errors.Add(Loc.T("scenario.1246", "Scenario must allow at least one logistics point and one expedition per day."));
-            if (TotalPoints < 0) errors.Add(Loc.T("scenario.1247", "Scenario logistics pool cannot be negative."));
+                errors.Add(Loc.T("scenario.1246", "Scenario must allow at least 1 LP and one expedition per day."));
+            if (TotalPoints < 0) errors.Add(Loc.T("scenario.1247", "Scenario LP pool cannot be negative."));
             if (!SharedPathPricing && (LimitedCarry || TelescopeVerification))
                 errors.Add(Loc.T("scenario.1248", "A carry limit and telescope verification need shared-path rounds."));
             if (SharedPathPricing)
@@ -302,7 +302,7 @@ namespace CLSR.Simulation
                     if (grant < 0) errors.Add(Loc.T("scenario.1250", "Round grants cannot be negative."));
                 foreach (NodeSpec node in Nodes)
                     if (node.CacheReward > 0)
-                        errors.Add(Loc.T("scenario.reward", "Node {0} has a storage reward; round grants are the only source of points.", node.Id));
+                        errors.Add(Loc.T("scenario.reward", "Node {0} has a storage reward; round grants are the only source of LP.", node.Id));
             }
 
             var seen = new HashSet<string>();

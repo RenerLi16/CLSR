@@ -13,7 +13,6 @@ internal static partial class CedarValleyBuilder
     private const float SnowU = 0.84375f;
 
     private static Material matConifer;
-    private static MeshBuilder[] midTpl, farTpl, fieldTpl, closeTpl;
 
     private static void PrepareForestLod()
     {
@@ -30,19 +29,7 @@ internal static partial class CedarValleyBuilder
         var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(atlasPath);
         WinterConiferMaterial(atlas);
 
-        int variants = CedarConifers.Forms.Length;
-        farTpl = new MeshBuilder[variants];
-        midTpl = new MeshBuilder[variants];
-        fieldTpl = new MeshBuilder[variants];
-        closeTpl = new MeshBuilder[variants];
-        for (int v = 0; v < variants; v++)
-        {
-            farTpl[v] = CedarConifers.Build(v, 0);
-            midTpl[v] = CedarConifers.Build(v, 1);
-            fieldTpl[v] = CedarConifers.Build(v, 1, simplified: true);
-            closeTpl[v] = CedarConifers.Build(v, 2);
-            Info($"{CedarConifers.Forms[v].Name}: {Tris(farTpl[v])} far, {Tris(fieldTpl[v])}/{Tris(midTpl[v])} mid, +{Tris(closeTpl[v])} close triangles");
-        }
+        PrepareTreeTemplates();
         PrepareBroadleafLod();
     }
 
@@ -61,8 +48,9 @@ internal static partial class CedarValleyBuilder
         {
             int v = Array.IndexOf(Variants, p.variant);
             Matrix4x4 m = Matrix4x4.TRS(LayoutPos(p), Quaternion.Euler(0f, LayoutYaw(p), 0f), Vector3.one * p.scale);
-            mb.Append(tier == 0 ? farTpl[v] : midTpl[v], m);
-            if (tier == 2) mb.Append(closeTpl[v], m);
+            // wood only: the flat test draws with the opaque atlas material
+            mb.Append(coniferTpl[v][(int)(tier == 0 ? TreeSet.Far : TreeSet.Mid)].Wood, m);
+            if (tier == 2) mb.Append(coniferTpl[v][(int)TreeSet.CloseDetail].Wood, m);
         }
         return mb.ToMesh("flat sample tier " + tier);
     }

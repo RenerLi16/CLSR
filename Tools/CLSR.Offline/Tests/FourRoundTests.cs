@@ -41,9 +41,9 @@ namespace CLSR.Offline.Tests
         {
             for (int p = 0; p < sites.Length; p++)
             {
-                if (sites[p] == null) { Assert.True(sim.SkipObservation(p), "player " + (p + 1) + " skips"); continue; }
+                if (sites[p] == null) { SupportFixtures.Lose(sim, p); continue; }
                 Assert.Equal(ObservationError.None, sim.BeginObservation(p, sites[p]), "player " + (p + 1) + " observes " + sites[p]);
-                Assert.True(sim.CompleteObservation(p), "sighting of " + sites[p] + " completes");
+                Assert.True(sim.CompleteObservation(p) && sim.SubmitReport(p, SightAnswer.Unsure), "sighting of " + sites[p] + " completes");
             }
             return sim.ReleaseObservations();
         }
@@ -135,7 +135,7 @@ namespace CLSR.Offline.Tests
             Assert.True(BuildErrors(r => Sites(r, r.Sites.Select(s => s.Id == "C3" ? new SiteOverride("C3", 1, 5) : s).ToList()))
                 .Any(e => e.Contains("C3 must hold 0 to 4")), "too many people for the telescope");
             Assert.True(BuildErrors(r => Sites(r, r.Sites.Select(s => s.Id == "N1" ? new SiteOverride("N1", 0, 0) : s).ToList()))
-                .Any(e => e.Contains("N1 must cost at least 1")), "free site");
+                .Any(e => e.Contains("N1 must need at least 1 LP")), "free site");
             Assert.True(BuildErrors(r => Sites(r, r.Sites.Concat(new[] { new SiteOverride("Camp", 0, 0) }).ToList()))
                 .Any(e => e.Contains("Camp cannot be overridden")), "camp override");
             Assert.True(BuildErrors(r => { r.Branches = r.Branches.Where(b => b.RootId != "C1").ToList(); return r; })
@@ -275,13 +275,13 @@ namespace CLSR.Offline.Tests
         {
             var sim = new RescueSimulation(Cedar4());
             PublicView view = sim.View();
-            Assert.Equal("2 destinations left · average 3.5 points.", view.Outlook("N1").Text, "North");
-            Assert.Equal("2 destinations left · average 4 points.", view.Outlook("W1").Text, "West");
-            Assert.Equal("2 destinations left · average 4 points.", view.Outlook("R1").Text, "River");
-            Assert.Equal("1 destination left · 3 points.", view.Outlook("C1").Text, "Cliff");
+            Assert.Equal("2 destinations left · average 3.5 LP.", view.Outlook("N1").Text, "North");
+            Assert.Equal("2 destinations left · average 4 LP.", view.Outlook("W1").Text, "West");
+            Assert.Equal("2 destinations left · average 4 LP.", view.Outlook("R1").Text, "River");
+            Assert.Equal("1 destination left · 3 LP.", view.Outlook("C1").Text, "Cliff");
             Commit(sim); Commit(sim);
             Commit(sim, "W3");
-            Assert.Equal("1 destination left · 2 points.", sim.View().Outlook("W1").Text, "West after W3");
+            Assert.Equal("1 destination left · 2 LP.", sim.View().Outlook("W1").Text, "West after W3");
             Commit(sim, "W4");
             BranchOutlook done = sim.View().Outlook("W1");
             Assert.True(done.AllReached && done.AveragePrice == 0 && done.Text == "All destinations reached.", "complete branch");
@@ -315,16 +315,17 @@ namespace CLSR.Offline.Tests
             var sim = new RescueSimulation(Cedar4());
             Assert.Equal(ObservationError.None, sim.BeginObservation(0, "W2"), "player 1 starts");
             Assert.Equal(ObservationError.AlreadyUsed, sim.BeginObservation(0, "W1"), "one opportunity per player");
-            Assert.True(sim.CompleteObservation(0) && !sim.CompleteObservation(0), "completion counts once");
-            Assert.True(sim.SkipObservation(1) && !sim.SkipObservation(1), "a confirmed skip locks the slot");
-            Assert.Equal(ObservationError.AlreadyUsed, sim.BeginObservation(1, "W1"), "no look after a skip");
+            Assert.True(sim.CompleteObservation(0) && !sim.CompleteObservation(0) && sim.SubmitReport(0, 2), "completion counts once");
+            Assert.True(!sim.SettleWithoutTarget(1) && sim.SlotState(1) == ObservationSlot.Open, "with sites in range nobody can pass");
+            SupportFixtures.Lose(sim, 1);
+            Assert.Equal(ObservationError.AlreadyUsed, sim.BeginObservation(1, "W1"), "no second look after a lost one");
             Assert.Equal(ObservationError.None, sim.BeginObservation(2, "C1"), "player 3 starts but never finishes");
             Assert.Equal(ObservationError.InvalidPlayer, sim.BeginObservation(3, "C1"), "three players");
             PublicView beforeRelease = sim.View();
             Assert.True(beforeRelease.Get("W1").BranchSitesObserved == 0, "nothing is public before the release");
             ObservationRelease release = sim.ReleaseObservations();
-            Assert.True(release.Completed == 1 && release.Skipped == 1 && release.Unfinished == 1 && release.NewDistinctSites == 1,
-                "one completed sighting, one skip, one unfinished");
+            Assert.True(release.Completed == 1 && release.NoTarget == 0 && release.Unfinished == 2 && release.NewDistinctSites == 1,
+                "one completed sighting, two unfinished");
             Assert.True(!sim.CompleteObservation(2), "a late callback after the release adds nothing");
             Assert.Equal(ObservationError.Released, sim.BeginObservation(2, "C1"), "no sightings after discussion opens");
             ObservationRelease twice = sim.ReleaseObservations();
@@ -416,7 +417,7 @@ namespace CLSR.Offline.Tests
             {
                 Assert.Equal(view, TestRunner.Dump(sim.View()), "player " + (p + 1) + " sees the same public view");
                 Assert.Equal(ObservationError.None, sim.BeginObservation(p, looks[p]), "look");
-                Assert.True(sim.CompleteObservation(p), "complete");
+                Assert.True(sim.CompleteObservation(p) && sim.SubmitReport(p, 1), "complete");
                 Assert.Equal(payload, SupportSnapshot.Build(StudyProtocol.DirectRecommendation, sim.View(), Go(), judgments),
                     "support sees nothing private before the release");
             }

@@ -206,15 +206,18 @@ namespace CLSR.Offline.Tests
             List<ResearchRow> both = ResearchDataset.Merge(old.Rows, now.Rows).Rows;
             ResearchDataset.Validate(both);
             List<ResearchRow> back = ResearchCsv.Read(ResearchCsv.Write(both));
-            Assert.Equal("cedar_short_v2:survivor_estimate,cedar_short_v3:telescope_observation",
+            Assert.Equal("cedar_short_v2:survivor_estimate," + CedarSurvey.StandardVersion + ":telescope_observation",
                 string.Join(",", back.Where(r => r.EventType == "survey_item").Select(r => r["survey_version"] + ":" + r["response_code"])), "each session keeps its own version and answer");
 
             // the kept v2 example still reads, unchanged, with the current reader
             string kept = TestRunner.Source("Tools/ResearchData/synthetic_cedar_research.csv");
-            List<ResearchRow> rows = ResearchCsv.Read(kept);
+            Assert.Equal(ResearchSchema.TableV1, ResearchFiles.FormatOf(kept), "recognised as the earlier format");
+            List<ResearchRow> rows = ResearchCsv.Read(kept, ResearchSchema.TableV1);
             ResearchDataset.Validate(rows);
             Assert.True(rows.All(r => r["survey_version"].StartsWith("cedar_short_v2")) && !rows.Any(r => r["response_code"] == "telescope_observation"), "a v2 file stays a v2 file");
-            Assert.Equal(kept, ResearchCsv.Write(rows), "and writes back byte for byte");
+            Assert.Equal(kept, ResearchCsv.Write(rows, ResearchSchema.TableV1), "and writes back byte for byte");
+            Refuses(() => ResearchCsv.Read(kept), "header", "it is not a file of the current format");
+            Refuses(() => ResearchDataset.Merge(now.Rows, rows), "schema version", "and the two never mix: a missing column is not a skipped count");
         }
 
         private static ResearchSessionInfo Info(string kind = "automated", bool skip = false) => new ResearchSessionInfo
@@ -270,8 +273,43 @@ namespace CLSR.Offline.Tests
         [Test]
         public static void DataDictionaryIsCurrent()
         {
-            Assert.Equal(ResearchSchema.Dictionary(), TestRunner.Source("Tools/ResearchData/DATA_DICTIONARY.md").Replace("\r\n", "\n"),
-                "run: dotnet run -c Release -- research dictionary");
+            foreach ((string file, string text) in ResearchFiles.Dictionaries())
+                Assert.Equal(text, TestRunner.Source("Tools/ResearchData/" + file).Replace("\r\n", "\n"), file + ", run: dotnet run -c Release -- research dictionary");
+        }
+
+        [Test]
+        public static void EveryKindOfObservationStaysDistinct()
+        {
+            var r = new ResearchRecorder(Info());
+            r.Add("session_start", 0);
+            void Look(string type, SightReport state, int? count, string site) => r.Add(type, 1).Set("round", 1).Set("player_slot", 1).Set("site_id", site)
+                .Set("report_status", ResearchFacts.ReportStatus(state)).Set("reported_count", count);
+            Look("look_report", SightReport.Submitted, 0, "C1");
+            Look("look_report", SightReport.Unsure, null, "C1");
+            Look("look_report", SightReport.Skipped, null, "C1"); // an old record keeps its own word
+            Look("look_skip", SightReport.None, null, null);
+            Look("look_interrupted", SightReport.None, null, "C2");
+            Look("look_finish", SightReport.Pending, null, "C1"); // seen, and the count prompt still open: nothing is claimed
+            r.Finish("completed", null, 2, 4, 0);
+            List<ResearchRow> back = ResearchCsv.Read(r.ToCsv()).Skip(1).Take(6).ToList();
+            Assert.Equal("look_report:submitted:0|look_report:unsure:|look_report:report_skipped:|look_skip:no_opportunity:|look_interrupted:no_opportunity:|look_finish::",
+                string.Join("|", back.Select(x => x["event_type"] + ":" + x["report_status"] + ":" + x["reported_count"])), "six different facts");
+            Assert.True(back.All(x => x["observation_protocol"] == StudyProtocol.ObservationProtocol), "every row names the procedure");
+        }
+
+        [Test]
+        public static void ThePublicStateHoldsReportsWithoutPlayers()
+        {
+            var sim = new RescueSimulation(ObservationRunTests.Scored());
+            string[] looks = { "W2", "W2", "C1" };
+            SightAnswer[] counts = { 2, 0, SightAnswer.Unsure };
+            for (int p = 0; p < 3; p++) Assert.True(sim.BeginObservation(p, looks[p]) == ObservationError.None && sim.CompleteObservation(p) && sim.SubmitReport(p, counts[p]), "look");
+            string before = ResearchFacts.PublicState(sim.View());
+            Assert.True(!Regex.IsMatch(before, "\"values\""), "nothing before the release");
+            sim.ReleaseObservations();
+            string after = ResearchFacts.PublicState(sim.View());
+            Assert.True(after.Contains("\"reports\":[{\"round\":1,\"values\":[0,2],\"unsure_count\":0}]") && after.Contains("\"reports\":[{\"round\":1,\"values\":[],\"unsure_count\":1}]"), "both counts, sorted, and the Unsure as itself");
+            Assert.True(!Regex.IsMatch(after, "player|slot|seat"), "without a player");
         }
 
         [Test]
@@ -335,7 +373,7 @@ namespace CLSR.Offline.Tests
             Refuses(() => ResearchCsv.Read(good.Replace(header, header + ",extra")), "header", "an extra column");
             Refuses(() => ResearchCsv.Read(good + "a,b\n"), "fields instead of", "a short record");
             Refuses(() => ResearchCsv.Read(good + "\"open"), "never closed", "an open quote");
-            Refuses(() => ResearchDataset.Validate(ResearchCsv.Read(good.Replace("cedar_research_v1", "cedar_research_v0"))), "schema version", "another version");
+            Refuses(() => ResearchDataset.Validate(ResearchCsv.Read(good.Replace(ResearchSchema.Version, "cedar_research_v0"))), "schema version", "another version");
             List<ResearchRow> rows = ResearchCsv.Read(good);
             Refuses(() => ResearchDataset.Validate(rows.Take(rows.Count - 1).ToList()), "session_complete", "a missing terminal row");
             Refuses(() => ResearchDataset.Validate(rows.Where(r => r.Seq != 3).ToList()), "sequence", "a gap in the sequence");
@@ -397,7 +435,7 @@ namespace CLSR.Offline.Tests
             store.Commit(one);
             string saved = File.ReadAllText(store.DatasetPath);
             Assert.Equal(one.ToCsv(), saved, "first session");
-            Assert.Equal(0, Directory.GetFiles(Path.Combine(folder, "staging")).Length, "nothing left staged");
+            Assert.Equal(0, Directory.GetFiles(Path.Combine(folder, "staging_v2")).Length, "nothing left staged");
             store.Commit(one);
             Assert.Equal(saved, File.ReadAllText(store.DatasetPath), "saving the same session again changes nothing");
 
@@ -406,7 +444,7 @@ namespace CLSR.Offline.Tests
             using (new FileStream(Path.Combine(folder, ".cedar_research.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 Refuses(() => store.Commit(two), "Another program", "a locked dataset");
             Assert.Equal(saved, File.ReadAllText(store.DatasetPath), "a failed save leaves the dataset untouched");
-            Assert.Equal(1, Directory.GetFiles(Path.Combine(folder, "staging")).Length, "the finished session is still staged");
+            Assert.Equal(1, Directory.GetFiles(Path.Combine(folder, "staging_v2")).Length, "the finished session is still staged");
             ResearchStore.Recovery recovery = new ResearchStore(folder).RecoverStaged();
             Assert.True(recovery.Saved == 1 && recovery.Interrupted == 0, "the next start saves it");
             Assert.Equal(saved + two.ToCsv().Substring(ResearchCsv.HeaderLine.Length + 1), File.ReadAllText(store.DatasetPath), "whole, after the first");
@@ -418,15 +456,15 @@ namespace CLSR.Offline.Tests
             three.Add("round_result", 60).Set("round", 1);
             three.Add("survey_item", 61).Set("response_text", "private words");
             store.Stage(three);
-            string staged = Directory.GetFiles(Path.Combine(folder, "staging")).Single();
+            string staged = Directory.GetFiles(Path.Combine(folder, "staging_v2")).Single();
             Assert.True(File.ReadAllText(staged).Contains("private words"), "staged while running");
-            File.AppendAllText(staged, "cedar_research_v1,\"cut off");
+            File.AppendAllText(staged, ResearchSchema.Version + ",\"cut off");
             recovery = new ResearchStore(folder).RecoverStaged();
             Assert.Equal(1, recovery.Interrupted, "recovered as interrupted");
             List<ResearchRow> all = ResearchCsv.Read(File.ReadAllText(store.DatasetPath));
             ResearchRow last = all[all.Count - 1];
             Assert.True(last["session_status"] == "interrupted" && last["completed_rounds"] == "1" && last["main_analysis_eligible"] == "false", "status only");
-            Assert.True(!File.ReadAllText(store.DatasetPath).Contains("private words") && Directory.GetFiles(Path.Combine(folder, "staging")).Length == 0, "no private content left behind");
+            Assert.True(!File.ReadAllText(store.DatasetPath).Contains("private words") && Directory.GetFiles(Path.Combine(folder, "staging_v2")).Length == 0, "no private content left behind");
 
             // a damaged or foreign dataset is never overwritten
             File.WriteAllText(store.DatasetPath, "a,b\n1,2\n");
@@ -439,7 +477,7 @@ namespace CLSR.Offline.Tests
         [Test]
         public static void PrivateRecordsNeverReachOtherChannels()
         {
-            foreach (string file in new[] { "Logging", "Support", "Hud", "MapLabels", "Help" })
+            foreach (string file in new[] { "Logging", "Support", "Hud", "MapLabels", "Help", "Reports" })
             {
                 string source = TestRunner.Source("Assets/Scripts/ReviewStudyFlow." + file + ".cs");
                 Assert.True(!Regex.IsMatch(source, @"ToCsv\(|\.Rows\b|ResearchCsv|TextOf\("), file + " reads the private record");

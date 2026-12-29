@@ -65,6 +65,11 @@ class PublicState:
         self.observed = dict.fromkeys(board.roots, 0)
         self.rescued = dict.fromkeys(board.roots, 0)
         self.score = 0
+        # v4 only: every released observation, site -> [(round, counts entered, rising)]. An empty tuple of counts
+        # means that the site was observed and nobody gave a number.
+        self.seen = {}
+        # v5 only: how many players answered Unsure, site -> {round: number}. It is not a count and never stands for one.
+        self.unsure = {}
 
     def new_sites(self, targets):
         """Unpaid sites on the union of the Camp-to-target paths, each once."""
@@ -80,6 +85,10 @@ class PublicState:
     def remaining(self, root):
         """People left under the public total, or None while there is no public total."""
         return None if self.total[root] is None else max(0, self.total[root] - self.rescued[root])
+
+    def unsure_at(self, site):
+        """How many answers for a site that is still unreached were Unsure. Its real result replaces them."""
+        return 0 if site in self.reached else sum(self.unsure.get(site, {}).values())
 
     def unreached(self, root=None):
         return [site for site in self.board.order

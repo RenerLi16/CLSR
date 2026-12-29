@@ -15,8 +15,8 @@ internal static class CedarTextures
     public static void GenerateAll()
     {
         Directory.CreateDirectory(Folder);
-        FreshSnow = Make("CV_FreshSnow", 512, FreshSnowPixel, true);      // tile 8 m
-        PackedSnow = Make("CV_PackedSnow", 512, PackedSnowPixel(), true); // tile 4 m
+        FreshSnow = Make("CV_FreshSnow", 512, FreshSnowPixel, true, smooth: true); // tile 8 m
+        PackedSnow = Make("CV_PackedSnow", 512, PackedSnowPixel(), true, smooth: true); // tile 4 m
         TrailBed = Make("CV_TrailBed", 512, TrailBedPixel(), true);       // 2.4 m wide x 2.4 m long
         Rock = Make("CV_Rock", 512, RockPixel, true);                     // tile 6 m
         Ice = Make("CV_RiverIce", 512, IcePixel, true);                   // tile 12 m
@@ -24,6 +24,13 @@ internal static class CedarTextures
         Blob = Make("CV_ContactShadow", 128, BlobPixel, false, clamp: true);
         Needles = Make("CV_Needles", 256, NeedlePixel, true);
         Bark = Make("CV_Bark", 256, BarkPixel, true);
+    }
+
+    /// <summary>Rewrites the two ground snow textures in place; every other texture stays.</summary>
+    public static void RefreshSnow()
+    {
+        FreshSnow = Make("CV_FreshSnow", 512, FreshSnowPixel, true, smooth: true);
+        PackedSnow = Make("CV_PackedSnow", 512, PackedSnowPixel(), true, smooth: true);
     }
 
     public static void LoadAll()
@@ -35,7 +42,7 @@ internal static class CedarTextures
 
     private static Texture2D Load(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "/" + name + ".png");
 
-    private static Texture2D Make(string name, int size, Func<float, float, Color> pixel, bool srgb, bool clamp = false)
+    private static Texture2D Make(string name, int size, Func<float, float, Color> pixel, bool srgb, bool clamp = false, bool smooth = false)
     {
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, false, !srgb);
         var px = new Color[size * size];
@@ -55,9 +62,10 @@ internal static class CedarTextures
         imp.mipmapEnabled = true;
         imp.wrapMode = clamp ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         imp.filterMode = FilterMode.Trilinear;
-        imp.anisoLevel = clamp ? 1 : 4;
+        imp.anisoLevel = clamp ? 1 : smooth ? 8 : 4;
         imp.maxTextureSize = size;
-        imp.textureCompression = TextureImporterCompression.Compressed;
+        // near-flat tones turn into visible 4 x 4 blocks when compressed
+        imp.textureCompression = smooth ? TextureImporterCompression.Uncompressed : TextureImporterCompression.Compressed;
         imp.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
@@ -71,9 +79,9 @@ internal static class CedarTextures
         float fine = CedarNoise.FbmP(u, v, 48, 12, 2);
         float warp = CedarNoise.FbmP(u, v, 4, 13, 3) * 6f;
         float ripple = Mathf.Sin((u * 0.8f + v * 0.6f) * Mathf.PI * 2f * 22f + warp) * 0.5f + 0.5f;
-        Color lo = new Color(0.84f, 0.89f, 0.95f), hi = new Color(0.975f, 0.985f, 1f);
+        Color lo = new Color(0.885f, 0.882f, 0.88f), hi = new Color(0.985f, 0.978f, 0.965f); // pearl to ivory; the sky adds the blue
         Color c = Mix(lo, hi, 0.25f + 0.6f * n + 0.15f * fine);
-        c *= 0.985f + 0.03f * ripple * n;
+        c *= 0.99f + 0.02f * ripple * n;
         int ix = Mathf.FloorToInt(u * 512), iy = Mathf.FloorToInt(v * 512);
         if (CedarNoise.Rand(ix, iy, 14) > 0.9965f) c = Mix(c, Color.white, 0.8f);
         c.a = 1f;
@@ -113,12 +121,12 @@ internal static class CedarTextures
     private static Func<float, float, Color> PackedSnowPixel()
     {
         const float tile = 4f;
-        Print[] prints = RandomPrints(150, 21, 0.26f, 0.31f);
+        Print[] prints = RandomPrints(34, 21, 0.26f, 0.31f);
         return (u, v) =>
         {
             float n = CedarNoise.FbmP(u, v, 8, 22, 4);
             float fine = CedarNoise.FbmP(u, v, 64, 23, 2);
-            Color c = Mix(new Color(0.66f, 0.71f, 0.78f), new Color(0.82f, 0.86f, 0.91f), 0.3f + 0.55f * n + 0.15f * fine);
+            Color c = Mix(new Color(0.79f, 0.775f, 0.75f), new Color(0.93f, 0.92f, 0.9f), 0.3f + 0.55f * n + 0.15f * fine);
             float depth = 0f;
             foreach (Print p in prints)
             {
@@ -128,10 +136,10 @@ internal static class CedarTextures
                 float b = BootDepth(dx, dy, p.ang, p.len);
                 depth = b > 0f ? Mathf.Max(depth, b) : depth + b * 0.2f;
             }
-            c *= 1f - 0.09f * Mathf.Clamp01(depth) + 0.04f * Mathf.Clamp01(-depth * 3f);
+            c *= 1f - 0.055f * Mathf.Clamp01(depth) + 0.04f * Mathf.Clamp01(-depth * 3f);
             // icy, polished patches
             float glaze = Mathf.Clamp01((CedarNoise.FbmP(u, v, 5, 24, 3) - 0.62f) * 6f);
-            c = Mix(c, new Color(0.80f, 0.86f, 0.92f), glaze * 0.4f);
+            c = Mix(c, new Color(0.88f, 0.89f, 0.9f), glaze * 0.4f);
             c.a = 1f;
             return c;
         };

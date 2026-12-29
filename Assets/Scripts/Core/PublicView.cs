@@ -19,8 +19,13 @@ namespace CLSR.Simulation
         public int Depth;
         public NodeDiscovery Discovery;
         public bool SurvivorsRescuedHere;
-        /// <summary>Telescope rounds: the team has a released sighting of this site. Not by whom, how often or what was seen.</summary>
+        /// <summary>Telescope rounds: the team has a released sighting of this site. Not by whom.</summary>
         public bool ObservedByTeam;
+        /// <summary>
+        /// Telescope rounds: the answers for this site, by round: numbers, which may be wrong and may disagree, and how many
+        /// players were unsure. Kept after the site is reached, as a record.
+        /// </summary>
+        public IReadOnlyList<RoundReport> Reports = System.Array.Empty<RoundReport>();
         /// <summary>Minimum points to pass (revealed when any team reaches the node).</summary>
         public int? KnownDifficulty;
         /// <summary>Survivors still waiting here (revealed when a team passes the node).</summary>
@@ -58,6 +63,28 @@ namespace CLSR.Simulation
         /// <summary>First-level sites with an estimate: max(0, current estimate or confirmed total − rescues in the branch).</summary>
         public int? BranchRemaining;
         public bool IsReached => Discovery == NodeDiscovery.Reached;
+
+        /// <summary>The different counts that still count for this site, rising. Empty without a number, and once the site's real result is public.</summary>
+        public List<int> OpenCounts()
+        {
+            var values = new SortedSet<int>();
+            if (!IsReached) foreach (RoundReport report in Reports) foreach (int value in report.Values) values.Add(value);
+            return new List<int>(values);
+        }
+
+        /// <summary>Answers of Unsure that still count for this site. 0 once its real result is public.</summary>
+        public int OpenUnsure()
+        {
+            int unsure = 0;
+            if (!IsReached) foreach (RoundReport report in Reports) unsure += report.Unsure;
+            return unsure;
+        }
+
+        /// <summary>
+        /// The evidence for this unreached site is not one clear number: somebody was unsure, or different numbers were
+        /// entered in any round so far. Two equal numbers are no conflict. Worked out from the released answers each time.
+        /// </summary>
+        public bool HasConflictOrUnsure => OpenUnsure() > 0 || OpenCounts().Count > 1;
     }
 
     /// <summary>
@@ -92,6 +119,8 @@ namespace CLSR.Simulation
         /// <summary>Telescope coordination and majority verification are part of these rules.</summary>
         public bool TelescopeVerification;
         public int TotalRescued;
+        /// <summary>The published number of people on the map ("3 / 21 rescued"). Where they are is not published.</summary>
+        public int Population;
         public bool GameOver;
         public bool BranchReportsPending;
         /// <summary>The true scenario total; only published after the scenario ends.</summary>
@@ -221,6 +250,13 @@ namespace CLSR.Simulation
             return new List<PublicNode>();
         }
 
+        /// <summary>For a view that is rebuilt from published values only (<see cref="CLSR.Online.OnlineBoard"/>).</summary>
+        internal void Add(PublicNode node)
+        {
+            Nodes.Add(node);
+            byId[node.Id] = node;
+        }
+
         internal static PublicView From(RescueSimulation sim, ICollection<string> publicCaches)
         {
             ScenarioSpec spec = sim.Scenario;
@@ -242,6 +278,7 @@ namespace CLSR.Simulation
                 PointsExpired = sim.PointsExpired,
                 TelescopeVerification = spec.TelescopeVerification,
                 TotalRescued = sim.TotalRescued,
+                Population = spec.TotalSurvivors,
                 GameOver = sim.GameOver,
                 BranchReportsPending = sim.HasPendingBranchReports,
                 FinalTotalSurvivors = sim.GameOver ? spec.TotalSurvivors : (int?)null,
@@ -265,6 +302,7 @@ namespace CLSR.Simulation
                         sim.IsExplored(id) ? NodeDiscovery.Blocked : NodeDiscovery.Unexplored,
                     SurvivorsRescuedHere = sim.IsRescued(id),
                     ObservedByTeam = spec.TelescopeVerification && sim.WasScoped(id),
+                    Reports = spec.TelescopeVerification ? new List<RoundReport>(sim.ReportsOf(id)) : (IReadOnlyList<RoundReport>)System.Array.Empty<RoundReport>(),
                     KnownDifficulty = sim.PublicSiteCost(id),
                     SiteCost = spec.SharedPathPricing ? sim.CurrentDifficulty(id) : (int?)null,
                     KnownRemainingHere = passed ? sim.RemainingHere(id) : (int?)null,

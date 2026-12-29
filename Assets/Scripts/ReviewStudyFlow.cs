@@ -10,7 +10,11 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
 {
     private enum Phase { Setup, Practice, PracticeResult, Observe, Handoff, Initial, Discuss,
         WaitForSupport, Intervention, Reconsider, FinalPlan, PreOutcome, Result, PostOutcome,
-        ScenarioResult, Complete, BranchReport, TelescopeSelect, TelescopeView }
+        ScenarioResult, Complete, BranchReport, TelescopeSelect, TelescopeView,
+        /// <summary>The completed look's one question: how many people this player saw.</summary>
+        TelescopeReport,
+        /// <summary>Online only: this player has finished the step and waits for the others.</summary>
+        Waiting }
 
     private const string PracticeScene = "PrototypeMap";
     private const float MapDragThreshold = 6f;
@@ -42,8 +46,13 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         public int ScenarioIndex = -1;
         public string[] Order;
         public GameMode Mode;
-        /// <summary>The language of the whole run. Only the start screen can change it.</summary>
+        /// <summary>
+        /// The language that every support request of this game names, as it was when the game began: the service holds a game to
+        /// one. It says nothing about the screen, which follows 文/A at any time.
+        /// </summary>
         public string Locale = Loc.Code;
+        /// <summary>The board of the scored game, fixed when the run starts. The candidate only where a developer asked for it.</summary>
+        public string Board = DevelopmentBoard.Ruleset;
         /// <summary>The Editor's balance preview: scored rounds only, without practice, AI, history or any record. Never set by a normal run.</summary>
         public bool Preview;
         public readonly List<string> Scores = new();
@@ -54,8 +63,10 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         public int PracticeRestarts;
         /// <summary>The researcher's setting before the run: two more written questions at the end.</summary>
         public bool ExtendedSurvey;
-        /// <summary>The private research record; null unless the researcher turned it on in Setup.</summary>
+        /// <summary>The private research record; null unless the researcher turned it on in Setup. Never used online: the room service keeps that one.</summary>
         public ResearchRecorder Research;
+        /// <summary>The room of a three-device game, or null for three players at one screen.</summary>
+        public CLSR.Online.OnlineSession Online;
     }
 
     /// <summary>A study screen owns the map (standard review flow or the v16 Cedar flow).</summary>
@@ -99,6 +110,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
 
     private static bool IsPointerOverMap(Vector2 pointer)
     {
+        if (LanguagePicker.Covers(pointer)) return false;
         if (active != null && active.UsesHud)
             return pointer.x >= 0f && pointer.x < Screen.width && pointer.y >= HudTop && pointer.y < Screen.height &&
                 !active.IsPointerOverHud(pointer) && !active.IsPointerGuarded(pointer);
@@ -115,7 +127,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private GraphCameraFraming mapCamera;
     private RescueNode pressedNode;
     private Vector2 mapPressPosition, lastDragPosition;
-    private string pressedSite, pressedNote;
+    private string pressedSite;
     private bool mapPointerHeld, mapDragging;
     private Phase phase, form;
     private int player, chosenCondition;
@@ -125,7 +137,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private GUIStyle labelStyle, headingStyle, statusStyle, noticeStyle;
     private GUIStyle buttonStyle, toggleStyle, textAreaStyle;
     private float phaseEnds;
-    private string message, error, openChoice;
+    private string openChoice;
     private readonly List<ExpeditionAssignment> draft = new();
     private List<ExpeditionAssignment> provisional, finalPlan;
     private string[] finalShown; // the final plan's sites in the order its list showed them (display only)
@@ -166,6 +178,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     {
         FinishResearch("interrupted", "returned_to_menu");
         CloseHistory();
+        if (CLSR.Online.OnlineSession.Current is CLSR.Online.OnlineSession room && room != null) room.Quit();
         session = null;
     }
 
@@ -180,13 +193,14 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         ConsumeBalancePreview();
 #endif
         phase = session == null ? Phase.Setup :
-            Phase.Observe;
+            OnlineScored ? Phase.Waiting : Phase.Observe;
+        sceneFrame = Time.frameCount;
         // The standard flow runs a map's scored study rules wherever the map defines them (Cedar
         // Valley: the four-round run). They are applied before the first frame, so the simulation,
         // site visuals, telescope figures, signs and public view all start from the same values.
         // Practice runs its own isolated fixture; the v16 flow never attaches here.
         if (InPractice && scenario != null && scenario.IsReady) scenario.UsePracticeRules();
-        if (scenario != null && scenario.IsReady && scenario.HasStandardRun) scenario.UseStandardRunRules();
+        if (scenario != null && scenario.IsReady && scenario.HasStandardRun) scenario.UseStandardRunRules(session?.Board ?? DevelopmentBoard.Ruleset); // before a session: the board it would get
         if (scenario != null && scenario.IsReady && scenario.Spec.TelescopeVerification) ColorSites();
         if (game != null)
         {
@@ -199,6 +213,11 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private void Start()
     {
         FrostUi.ResetFocus(); // a fresh scene starts with no carried-over keyboard focus
+        if (OnlinePlay)
+        {
+            if (InPractice && session.PracticeStartedAt < 0) session.PracticeStartedAt = SessionClock;
+            return; // the timeline, the log and the record of an online game are the room service's
+        }
         if (session != null && scenario != null && scenario.IsReady)
         {
             BeginHistory();
@@ -215,7 +234,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         // Wheel zoom only applies over the map itself, never over HUD panels or forms.
         GraphCameraFraming.AllowWheelZoomAt = pointer =>
         {
-            bool allowed = active == this && !IsTelescopeScreen && !stopOpen && IsPointerOverMap(pointer);
+            bool allowed = active == this && !IsTelescopeScreen && !stopOpen && !LanguagePicker.Open && IsPointerOverMap(pointer);
             if (allowed) zoomSource = "map";
             return allowed;
         };
@@ -247,8 +266,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
                 mapDragging = false;
                 mapPressPosition = lastDragPosition = pointer;
                 pressedNode = CanSelectMapNode ? GetNodeAt(pointer) : null;
-                pressedNote = UsesHud && NotesOpen ? BadgeAt(pointer) : null;
-                pressedSite = UsesHud && pressedNote == null ? SiteAt(pointer) : null;
+                pressedSite = UsesHud ? SiteAt(pointer) : null;
                 input.Use();
                 break;
             case EventType.MouseDrag when GUIUtility.hotControl == control:
@@ -260,13 +278,8 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
                 if (UsesHud)
                 {
                     // a deliberate click or tap (not a camera drag) toggles the draft or picks the look
-                    string site = pressedSite, note = pressedNote;
-                    // on a player's own turn a label opens that player's note; only the marker observes or plans
-                    if (note != null)
-                    {
-                        if (!mapDragging && IsPointerOverMap(pointer) && BadgeAt(pointer) == note) pendingBoardAction = () => OpenNote(note);
-                    }
-                    else if (!mapDragging && site != null && IsPointerOverMap(pointer) && SiteAt(pointer) == site)
+                    string site = pressedSite;
+                    if (!mapDragging && site != null && IsPointerOverMap(pointer) && SiteAt(pointer) == site)
                     {
                         if (IsHudPlanning) pendingBoardAction = () => ToggleOnMap(site, "map");
                         else if (phase == Phase.TelescopeSelect) pendingBoardAction = () => ChooseTelescopeSite(site, "map");
@@ -312,7 +325,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         mapPointerHeld = false;
         mapDragging = false;
         pressedNode = null;
-        pressedSite = pressedNote = null;
+        pressedSite = null;
     }
 
     private static RescueNode GetNodeAt(Vector2 pointer)
@@ -346,6 +359,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     /// <summary>Damaged map data never starts a game, and never does so silently.</summary>
     private void DrawLoadProblem()
     {
+        LanguagePicker.Guard();
         FrostUi.BeginScreen();
         FrostUi.Fill(new Rect(0, 0, Screen.width, Screen.height), FrostUiTheme.Coal);
         float w = Mathf.Min(620f * FrostUi.S, Screen.width - 32f);
@@ -356,6 +370,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         FrostUi.Status(scenario.LoadProblem, FrostUi.Tone.Warning);
         if (FrostUi.Button(Loc.T("panel.277", "Back to main menu"), FrostUi.Kind.Primary)) GameModes.ReturnToMenu();
         GUILayout.EndArea();
+        LanguagePicker.Draw();
         FrostUi.EndScreen();
     }
 
@@ -363,11 +378,21 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     {
         if (session == null && phase != Phase.Setup) return;
         if (phaseEnteredAt < 0f) phaseEnteredAt = Time.unscaledTime; // a scene that has just loaded settles like any new step
+        LanguagePicker.Guard(); // before every other reader of the event: it lies above all of them
+        FollowLanguage();
         NotePress();
-        GuardNoteKeys();
-        GuardGuideKeys(); // before the screen's own keyboard focus sees them
+        if (OnlineBlocks) LanguagePicker.GuardAlone();
+        else
+        {
+            GuardReportKeys();
+            GuardGuideKeys(); // before the screen's own keyboard focus sees them
+        }
+        if (ShieldOnline()) return;
         FrostUi.BeginScreen();
+        LanguagePicker.Place(); // the header keeps clear of it
         DrawScreen();
+        DrawOnlineOver();
+        LanguagePicker.Draw(GuideAtLanguage, OnlineBlocks);
         FrostUi.EndScreen();
     }
 
@@ -377,23 +402,26 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         TickGuide();
         EnsureTextStyles();
         TrackFrostPopupPointer(Event.current);
-        if (stopOpen) { FrostUi.Quiet = SharedRounds; DrawStopScreen(); return; }
+        if (DrawOnlinePage()) return;
+        if (stopOpen) { FrostUi.Quiet = SharedRounds; if (OnlinePlay) DrawOnlineStopScreen(); else DrawStopScreen(); return; }
         // Private hand-offs and the sighting own the whole screen: no map input reaches the map.
         if (phase == Phase.Handoff) { FrostUi.Quiet = SharedRounds; DrawHandoffScreen(); DrawSightingFade(); return; }
         if (phase == Phase.TelescopeView) { FrostUi.Quiet = SharedRounds; DrawTelescopeView(); return; }
         if (UsesHud)
         {
             FrostUi.Quiet = true;
-            GuardNoteInput();
+            PressStopCorner();
             GuardGuideInput();
             ShieldHelp();
             HandleMapPointer();
             DrawMapHud();
             DrawGuide();
+            DrawStopCorner();
             DrawSightingFade();
             return;
         }
         FrostUi.Quiet = SharedRounds;
+        PressStopCorner();
         GuardGuideInput();
         HandleMapPointer();
         if (Event.current.type == EventType.Repaint) hudAnchors.Clear(); // the map header and its controls are not on this screen
@@ -410,6 +438,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         DrawPanelScreen();
         if (!DrawsMapLabels) DrawFrostNodePopup();
         DrawGuide();
+        DrawStopCorner();
         DrawSightingFade();
     }
 
@@ -420,10 +449,13 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         return mapCamera;
     }
 
+    private int textLanguage = -1;
+
     private void EnsureTextStyles()
     {
-        if (labelStyle != null)
+        if (labelStyle != null && textLanguage == Loc.Revision)
             return;
+        textLanguage = Loc.Revision;
 
         labelStyle = new GUIStyle(GUI.skin.label) {
             font = StudyFont, fontStyle = FontStyle.Normal, fontSize = 38, wordWrap = true,
@@ -519,13 +551,16 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         showedSupportMessage = false; // exposure belongs to one round only
         if (InPractice) // one learner: straight to the telescope map, nothing to hand over
         {
-            form = Phase.Initial;
+            form = Phase.TelescopeSelect;
             player = 0;
             ResetForm();
             GetMapCamera()?.ResetView();
             Go(Phase.TelescopeSelect);
             return;
         }
+        // First all three observations, then one release, then all three proposals on the released map.
+        if (FourRounds && UsesTelescope) { BeginForms(Phase.TelescopeSelect); return; }
+        ReleaseSightings(); // a map without a telescope has nothing to wait for
         BeginForms(Phase.Initial);
     }
 
@@ -537,6 +572,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     {
         if (phase != Phase.Initial) return;
         if (InPractice) { FinishPracticeProposal(); return; }
+        if (OnlinePlay) { SubmitOnlineForm(); return; }
         if (!FormAnswered()) return; // the plan may be empty, the questions may not
         RecordProposal();
         SubmitSurvey();
@@ -545,9 +581,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         draft.Clear();
         liteRouteSlots.Clear();
         if (NextPlayer()) return;
-        // All three private turns used the same public snapshot. The team's sightings are now
-        // released together, before the round's discussion, provisional plan and support message.
-        ReleaseSightings();
+        // All three proposed on the same released map. Nothing more is published when discussion opens.
         Timed(Phase.Discuss, StudyProtocol.InitialDiscussionSeconds);
     }
 
@@ -561,6 +595,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private void FinishPreOutcome()
     {
         if (phase != Phase.PreOutcome || !FormAnswered()) return;
+        if (OnlineScored) { SubmitOnlineForm(); return; }
         SubmitSurvey();
         // practice only previews this form, so there is no other player to pass it to
         if (InPractice) ResetForm();
@@ -574,6 +609,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private void FinishPostOutcome()
     {
         if (phase != Phase.PostOutcome || !FormAnswered()) return;
+        if (OnlineScored) { SubmitOnlineForm(); return; }
         SubmitSurvey();
         if (NextPlayer()) return;
         if (game.GameOver) CompleteScenario();
@@ -607,16 +643,17 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
 
     private bool Deploy()
     {
+        if (OnlineScored) return false; // only the room service resolves a scored round
         if (!game.TrySetPlan(draft))
         {
-            error = SharedRounds ? PlanShortfallText() ?? Loc.T("flow.426", "This plan cannot be dispatched. Recheck the destinations.") :
-                Loc.T("flow.427", "This plan cannot be dispatched. Recheck destinations and available points.");
+            Tell(SharedRounds ? PlanShortfall() ?? (() => Loc.T("flow.426", "This plan cannot be dispatched. Recheck the destinations.")) :
+                () => Loc.T("flow.427", "This plan cannot be dispatched. Recheck destinations and available LP."));
             return false;
         }
         // Bound to the round on screen: a repeated confirmation cannot resolve or grant another round.
         if (!game.ConfirmPlan(game.CurrentDay))
         {
-            error = Loc.T("flow.428", "This round has already been dispatched.");
+            Tell(() => Loc.T("flow.428", "This round has already been dispatched."));
             return false;
         }
         draft.Clear();
@@ -643,7 +680,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
             SceneManager.LoadScene(scene);
         else
         {
-            notes.Reset();
             game.RestartGame();
             BeginHistory();
             Go(sameScenePhase);
@@ -652,6 +688,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
 
     private void NextScenario()
     {
+        if (OnlinePlay) { FinishOnlinePractice(); return; } // the scored round opens for everyone together
         if (InPractice)
         {
             LogPracticeComplete();
@@ -693,7 +730,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private void Go(Phase next, bool clearError = true)
     {
         CloseLiteDraft();
-        CloseNote(false);
         ClearHudInteraction();
         ClearMapGesture();
         FrostUi.ResetFocus();
@@ -704,13 +740,14 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         Phase previous = phase;
         phase = next;
         phaseEnteredAt = Time.unscaledTime;
+        if (next == Phase.Initial) CueRelease(); // each proposer sees what the release confirmed
         OpenSurvey(next);
         RecordPhaseEnter(previous);
         scroll = Vector2.zero;
         liteNoteScroll = Vector2.zero;
         showDestinations = false;
         openChoice = null;
-        if (clearError) error = null;
+        if (clearError) Tell(null);
         if (Event.current != null) GUI.FocusControl(null);
     }
 
@@ -746,11 +783,11 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         string note = Loc.Authored(scenario.GetDefinition(id)?.playerNote);
         if (view.TelescopeVerification)
             // Four-round rules: a site's own cost and distance; its own outcome once reached.
-            return Loc.T("flow.436", "Site cost {0} · distance from camp {1}", Show(node.SiteCost), node.Depth) +
+            return Loc.T("flow.436", "Site LP {0} · distance from camp {1}", Show(node.SiteCost), node.Depth) +
                 (node.RescuedHere.HasValue ? Loc.T("flow.437", " · {0} rescued here", node.RescuedHere) : "") +
                 (string.IsNullOrEmpty(note) ? "" : "\n" + note);
         string cost = view.SharedPathPricing
-            ? Loc.T("flow.438", "COST {0} | ROUTE {1}", Show(node.SiteCost), view.StandalonePrice(id))
+            ? Loc.T("flow.438", "SITE LP {0} | ROUTE LP {1}", Show(node.SiteCost), view.StandalonePrice(id))
             : Loc.T("flow.439", "DIFF {0}", Show(node.KnownDifficulty));
         return Loc.T("flow.440", "HERE {0} | BEYOND {1} | {2}", Show(node.KnownRemainingHere), Show(node.KnownRemainingBeyond), cost) +
             branchText + (string.IsNullOrEmpty(note) ? "" : "\n" + note);
@@ -802,11 +839,14 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private int PlanCost(IEnumerable<ExpeditionAssignment> plan) => scenario.View().Quote(Targets(plan)).Total;
 
     /// <summary>Null if the draft fits the balance, otherwise the shortfall message.</summary>
-    private string PlanShortfallText()
+    private string PlanShortfallText() => PlanShortfall()?.Invoke();
+
+    /// <summary>The same with its figures as they are now, in whatever language it is read.</summary>
+    private Func<string> PlanShortfall()
     {
         int cost = PlanCost(draft), balance = game.LogisticsRemaining;
-        return cost <= balance ? null :
-            Loc.T("flow.447", "This plan costs {0} but the team has {1}. Short by {2}.", Lp(cost), Lp(balance), Lp(cost - balance));
+        return cost <= balance ? null : () =>
+            Loc.T("flow.447", "This plan requires {0} but the team has {1}. Short by {2}.", Lp(cost), Lp(balance), Lp(cost - balance));
     }
 
     /// <summary>Adds or removes one destination in the working draft (no state change in the game).</summary>
@@ -823,6 +863,6 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
             liteRouteSlots[id] = NextRouteSlot();
             draft.Add(new ExpeditionAssignment { targetNodeId = id, assignedGroups = 0 });
         }
-        error = null;
+        Tell(null);
     }
 }

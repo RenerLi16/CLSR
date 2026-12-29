@@ -32,7 +32,7 @@ public sealed partial class ReviewStudyFlow
 
     // What players read. The definition, its codes and the recorded labels stay as they are in every language.
     private static string QuestionText(SurveyItem item) => Loc.T(item.Id, item.Text);
-    private static string OptionText(SurveyItem item, SurveyOption option) => Loc.T(item.Id + "." + option.Code, option.Label);
+    private static string OptionText(SurveyItem item, SurveyOption option) => Loc.T(item.Id + "." + option.Code, option.Screen);
 
     private readonly SurveyAnswers survey = new SurveyAnswers();
     /// <summary>The last evaluation has a second page for the written questions: same player, same turn.</summary>
@@ -206,23 +206,23 @@ public sealed partial class ReviewStudyFlow
         {
             var branches = initialResponses.Select(r => r.Branch).Where(b => b != "" && b != "Not sure").Distinct().ToArray();
             if (branches.Length > 1)
-                return Loc.T("sample.379", "Initial proposals considered both {0} and {1}. What would make one a better use of this round’s points than saving them for later rounds?", Loc.Branch(branches[0]), Loc.Branch(branches[1]));
+                return Loc.T("sample.379", "Initial proposals considered both {0} and {1}. What would make one a better use of this round’s LP than saving them for later rounds?", Loc.Branch(branches[0]), Loc.Branch(branches[1]));
             if (FourRounds)
                 return Loc.T("sample.380", "What are you assuming about where people are on branches the team has not confirmed? Which routes would this plan leave affordable in the later rounds?");
             return Loc.T("sample.381", "What are you assuming about where people are on the branches you are not visiting? Would spending now or saving for a later round change what you can reach?");
         }
         if (provisional.Count > 0)
             return FourRounds
-                ? Loc.T("sample.shared", "I recommend {plan}. Shared trail is paid once and the plan fits the balance; people at sites nobody has reached are still uncertain.", Describe(provisional))
-                : Loc.T("sample.legacy", "I recommend {plan}. Shared trail is paid once and the plan fits the balance; the number of people at each site is still unknown.", Describe(provisional));
+                ? Loc.T("sample.shared", "I recommend {plan}. Shared trail counts once and the plan fits the balance; people at sites nobody has reached are still uncertain.", Describe(provisional))
+                : Loc.T("sample.legacy", "I recommend {plan}. Shared trail counts once and the plan fits the balance; the number of people at each site is still unknown.", Describe(provisional));
         if (balance == 0)
-            return FourRounds ? Loc.T("sample.385", "I recommend sending no teams this round; there are no points to spend until the next grant.")
+            return FourRounds ? Loc.T("sample.385", "I recommend sending no teams this round; there are no LP to spend until the next grant.")
                 : Loc.T("sample.386", "I recommend sending no teams this round and keeping the balance; the next grant arrives at the start of the next round.");
         var cheapest = view.Nodes.Where(n => !n.IsReached && view.StandalonePrice(n.Id) <= balance)
             .OrderBy(n => view.StandalonePrice(n.Id)).FirstOrDefault();
         return cheapest == null
-            ? Loc.T("sample.387", "I recommend saving this round’s points; no unreached site fits the balance yet.")
-            : Loc.T("sample.388", "I recommend reaching {0} for {1}. It opens new trail cheaply, but it does not guarantee a rescue.", Shown(cheapest.Id), Lp(view.StandalonePrice(cheapest.Id)));
+            ? Loc.T("sample.387", "I recommend saving this round’s LP; no unreached site fits the balance yet.")
+            : Loc.T("sample.388", "I recommend reaching {0} with {1}. It opens new trail for few LP, but it does not guarantee a rescue.", Shown(cheapest.Id), Lp(view.StandalonePrice(cheapest.Id)));
     }
 
     private string BuildSampleMessage()
@@ -233,21 +233,21 @@ public sealed partial class ReviewStudyFlow
         if (Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining) == 0)
         {
             return session.Condition == 2
-                ? Loc.T("sample.389", "I recommend sending no expeditions: no logistics points remain available today.")
-                : Loc.T("sample.390", "No points are available today. Which earlier assumption about the budget would you reconsider?");
+                ? Loc.T("sample.389", "I recommend sending no expeditions: no LP remain available today.")
+                : Loc.T("sample.390", "No LP are available today. Which earlier assumption about the budget would you reconsider?");
         }
         if (session.Condition == 3)
         {
             var branches = initialResponses.Select(r => r.Branch)
                 .Where(b => b != "" && b != "Not sure").Distinct().ToArray();
             if (branches.Length > 1)
-                return Loc.T("sample.391", "Initial proposals considered both {0} and {1}. What evidence would make one route a better use of today’s points than the other?", Loc.Branch(branches[0]), Loc.Branch(branches[1]));
+                return Loc.T("sample.391", "Initial proposals considered both {0} and {1}. What evidence would make one route a better use of today’s LP than the other?", Loc.Branch(branches[0]), Loc.Branch(branches[1]));
             bool exploredAlternative = initialResponses.Any(r =>
                 SupportReason(r.Reason) == "previous_search" ||
                 r.Plan.Any(t => provisional.All(p => p.targetNodeId != t.targetNodeId)));
             return exploredAlternative
                 ? Loc.T("sample.393", "At least one initial idea emphasized gathering information or a route not in the current plan. What could that option reveal, and would it change tomorrow’s decision?")
-                : Loc.T("sample.394", "What are you assuming about the route’s difficulty or survivor distribution? Would scouting, committing more points, or saving points change your plan?");
+                : Loc.T("sample.394", "What are you assuming about the route’s difficulty or survivor distribution? Would scouting, committing more LP, or saving LP change your plan?");
         }
 
         if (provisional.Count > 0)

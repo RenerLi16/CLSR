@@ -12,9 +12,9 @@ using UnityEngine;
 public class RescueGameController : MonoBehaviour
 {
     private static string StartingSummary =>
-        Loc.T("rescue.1303", "Select destinations and assign logistics points.");
+        Loc.T("rescue.1303", "Select destinations and assign LP.");
     private static string SharedStartingSummary =>
-        Loc.T("rescue.1304", "Select destinations on the map. The plan's price updates as you add or remove them.");
+        Loc.T("rescue.1304", "Select destinations on the map. The plan's LP total updates as you add or remove them.");
 
     [Header("Required Components")]
     [SerializeField]
@@ -31,7 +31,9 @@ public class RescueGameController : MonoBehaviour
     /// <summary>Raised after every resolved day, before the summary is shown.</summary>
     public event Action<DayOutcome> DayResolved;
 
-    public string LastDaySummary { get; private set; } = StartingSummary;
+    private Func<string> summary = () => StartingSummary;
+    /// <summary>The last result in words, in the language on screen.</summary>
+    public string LastDaySummary => summary();
 
     public DayOutcome LastOutcome { get; private set; }
 
@@ -44,14 +46,23 @@ public class RescueGameController : MonoBehaviour
         }
     }
 
-    public int CurrentDay => Sim.Day;
+    /// <summary>The public figures of a three-device game. While they are set, nothing here reads or changes the simulation.</summary>
+    private CLSR.Online.WireBoard online;
+
+    internal void ShowOnline(CLSR.Online.WireBoard board, DayOutcome outcome)
+    {
+        online = board;
+        if (outcome != null) LastOutcome = outcome;
+    }
+
+    public int CurrentDay => online != null ? online.round : Sim.Day;
 
     public int TotalDays => Sim.Scenario.TotalDays;
 
     public int TotalLogisticsGranted => Sim.PointsGranted;
 
     /// <summary>Points still available to plan with (pool minus today's plan).</summary>
-    public int LogisticsRemaining => Sim.Pool - PointsPlannedToday;
+    public int LogisticsRemaining => online != null ? online.pool : Sim.Pool - PointsPlannedToday;
 
     public int PendingLogistics => Sim.PendingPoints;
 
@@ -78,7 +89,7 @@ public class RescueGameController : MonoBehaviour
 
     public IReadOnlyList<ExpeditionAssignment> PlannedAssignments => plannedAssignments;
 
-    public int TotalRescued => Sim.TotalRescued;
+    public int TotalRescued => online != null ? online.rescued : Sim.TotalRescued;
 
     /// <summary>
     /// The true scenario total. Hidden information: show it to participants
@@ -86,7 +97,7 @@ public class RescueGameController : MonoBehaviour
     /// </summary>
     public int TotalSurvivors => Sim.Scenario.TotalSurvivors;
 
-    public bool GameOver => Sim.GameOver;
+    public bool GameOver => online != null ? online.over : Sim.GameOver;
 
     private void Start()
     {
@@ -216,7 +227,7 @@ public class RescueGameController : MonoBehaviour
     // final team plan reaches the engine, after all pre-outcome forms are closed.
     public bool TrySetPlan(IReadOnlyList<ExpeditionAssignment> plan)
     {
-        if (ValidatePlan(plan) != PlanError.None)
+        if (online != null || ValidatePlan(plan) != PlanError.None)
             return false;
 
         plannedAssignments.Clear();
@@ -244,7 +255,7 @@ public class RescueGameController : MonoBehaviour
 
     private bool Confirm(int? expectedRound)
     {
-        if (Sim.HasPendingBranchReports)
+        if (online != null || Sim.HasPendingBranchReports)
             return false;
 
         if (GameOver)
@@ -270,44 +281,54 @@ public class RescueGameController : MonoBehaviour
 
         scenarioController.SyncSceneFromSimulation();
         bool shared = scenarioController.Spec.SharedPathPricing;
-        LastDaySummary = shared ? BuildRoundSummary(outcome) : BuildDaySummary(outcome, scenarioController.Spec.CumulativeCosts);
+        bool cumulative = scenarioController.Spec.CumulativeCosts, limited = scenarioController.Spec.LimitedCarry;
+        int rescued = TotalRescued, everyone = TotalSurvivors, pool = Sim.Pool; // as they are now: the summary is still read when the next round has moved them
+        summary = LanguageSettings.InEveryLanguage(() => Summarize(outcome, shared, cumulative, limited, rescued, everyone, pool));
         Debug.Log((shared ? "Round " : "Day ") + outcome.Day + " result: " + LastDaySummary);
+
+        PrintCurrentState();
+        DayResolved?.Invoke(outcome);
+        return true;
+    }
+
+    /// <summary>One resolved round or day in words, with the figures of that moment.</summary>
+    private static string Summarize(DayOutcome outcome, bool shared, bool cumulative, bool limited, int rescued, int everyone, int pool)
+    {
+        string text = shared ? BuildRoundSummary(outcome) : BuildDaySummary(outcome, cumulative);
 
         if (outcome.GameOver)
         {
-            LastDaySummary +=
-                Loc.T("result.complete", " Search complete: {0} of {1} survivors rescued.", TotalRescued, TotalSurvivors) +
-                (scenarioController.Spec.SharedPathPricing && outcome.UnusedAtEnd > 0
+            text +=
+                Loc.T("result.complete", " Search complete: {0} of {1} survivors rescued.", rescued, everyone) +
+                (shared && outcome.UnusedAtEnd > 0
                     ? Loc.T("result.unused", " {0} unused.", RoutePricing.FormatPoints(outcome.UnusedAtEnd)) : "");
         }
         else
         {
             foreach (string report in outcome.RouteReports)
-                LastDaySummary += Loc.T("rescue.1321", "\n<b>Intelligence report:</b> ") + Loc.Authored(report);
+                text += Loc.T("rescue.1321", "\n<b>Intelligence report:</b> ") + Loc.Authored(report);
 
-            string opening = Loc.T("result.opens", "Round {0} opens with +{1}: balance {2}.", outcome.Day + 1, RoutePricing.FormatPoints(outcome.PointsGranted), Sim.Pool);
-            if (outcome.PointsGranted > 0 && scenarioController.Spec.LimitedCarry)
+            string opening = Loc.T("result.opens", "Round {0} opens with +{1}: balance {2} LP.", outcome.Day + 1, RoutePricing.FormatPoints(outcome.PointsGranted), pool);
+            if (outcome.PointsGranted > 0 && limited)
             {
-                LastDaySummary +=
-                    Loc.T("result.carried", "\n{0} unspent {1} carried over", outcome.PointsCarried, outcome.PointsCarried == 1 ? "point" : "points") +
-                    (outcome.PointsExpired > 0 ? Loc.T("result.expired", ", {0} expired", outcome.PointsExpired) : "") + Loc.T("list.period", ". ") + opening;
+                text +=
+                    Loc.T("result.carried", "\n{0} unspent LP carried over", outcome.PointsCarried) +
+                    (outcome.PointsExpired > 0 ? Loc.T("result.expired", ", {0} LP expired", outcome.PointsExpired) : "") + Loc.T("list.period", ". ") + opening;
             }
             else if (outcome.PointsGranted > 0)
             {
-                LastDaySummary +=
+                text +=
                     "\n" + opening;
             }
 
             if (outcome.PointsArrived > 0)
             {
-                LastDaySummary +=
-                    Loc.T("result.arrived", "\n+{0} logistics {1} arrived from storage camps.", outcome.PointsArrived, outcome.PointsArrived == 1 ? "point" : "points");
+                text +=
+                    Loc.T("result.arrived", "\n+{0} LP arrived from storage camps.", outcome.PointsArrived);
             }
         }
 
-        PrintCurrentState();
-        DayResolved?.Invoke(outcome);
-        return true;
+        return text;
     }
 
     public void RestartGame()
@@ -335,14 +356,9 @@ public class RescueGameController : MonoBehaviour
         plannedAssignments.Clear();
         lastDayResults.Clear();
         LastOutcome = null;
-        LastDaySummary = Sim.Scenario.SharedPathPricing ? SharedStartingSummary : StartingSummary;
-
+        bool sharedStart = Sim.Scenario.SharedPathPricing;
         string briefing = scenarioController.CurrentScenario.briefing;
-
-        if (!string.IsNullOrWhiteSpace(briefing))
-        {
-            LastDaySummary += "\n" + Loc.Authored(briefing);
-        }
+        summary = () => (sharedStart ? SharedStartingSummary : StartingSummary) + (string.IsNullOrWhiteSpace(briefing) ? "" : "\n" + Loc.Authored(briefing));
 
         PrintCurrentState();
     }
@@ -392,7 +408,7 @@ public class RescueGameController : MonoBehaviour
 
         var lines = new List<string>
         {
-            Loc.T("result.dispatched", "{0} dispatched for {1}; balance after dispatch {2}.", 
+            Loc.T("result.dispatched", "{0} dispatched with {1}; balance after dispatch {2} LP.", 
                 outcome.Expeditions.Count == 1 ? Loc.T("rescue.1336", "1 team") : Loc.T("result.teams", "{0} teams", outcome.Expeditions.Count), 
                 RoutePricing.FormatPoints(outcome.PointsSpent), outcome.BalanceAfterDispatch)
         };
@@ -400,7 +416,7 @@ public class RescueGameController : MonoBehaviour
         {
             string line = "• " + Loc.Authored(result.Target) + Loc.T("list.colon", ": ");
             if (result.Revisit)
-                line += Loc.T("rescue.1340", "already reached; no cost, no one new found.");
+                line += Loc.T("rescue.1340", "already reached; no LP needed, no one new found.");
             else
             {
                 line += Loc.T("result.reached", "reached {0} ({1})", Loc.Joined(System.Linq.Enumerable.Select(result.NewSites, Loc.Authored)), RoutePricing.FormatPoints(result.Points));
@@ -429,8 +445,8 @@ public class RescueGameController : MonoBehaviour
             {
                 summaries.Add(
                     (cumulativeCosts
-                        ? Loc.T("result.short", "{0} heading to {1} stopped at {2}; short by {3} points to pass.", team, target, Loc.Authored(result.StoppedAt), result.RequiredPoints)
-                        : Loc.T("result.needs", "{0} heading to {1} stopped at {2}; it needs {3} points to pass.", team, target, Loc.Authored(result.StoppedAt), result.RequiredPoints)) +
+                        ? Loc.T("result.short", "{0} heading to {1} stopped at {2}; short by {3} LP to pass.", team, target, Loc.Authored(result.StoppedAt), result.RequiredPoints)
+                        : Loc.T("result.needs", "{0} heading to {1} stopped at {2}; it needs {3} LP to pass.", team, target, Loc.Authored(result.StoppedAt), result.RequiredPoints)) +
                     (result.Rescued > 0
                         ? Loc.T("result.onTheWay", " Rescued {0} on the way.", result.Rescued)
                         : "")
@@ -454,7 +470,7 @@ public class RescueGameController : MonoBehaviour
             if (result.PointsEarned > 0)
             {
                 summaries.Add(
-                    Loc.T("result.supply", "Storage camp secured: +{0} logistics {1} tomorrow.", result.PointsEarned, result.PointsEarned == 1 ? "point" : "points")
+                    Loc.T("result.supply", "Storage camp secured: +{0} LP tomorrow.", result.PointsEarned)
                 );
             }
         }

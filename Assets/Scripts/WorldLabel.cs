@@ -18,6 +18,8 @@ public class WorldLabel : MonoBehaviour
 
     private RectTransform rect;
     private Text text;
+    /// <summary>The language the face belongs to. Another one may be chosen while the label stands.</summary>
+    private int fontFor = -1;
 
     public RectTransform Rect => rect;
 
@@ -104,6 +106,7 @@ public class WorldLabel : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (fontFor != CLSR.Simulation.Loc.Revision) { fontFor = CLSR.Simulation.Loc.Revision; text.font = ReviewStudyFlow.StudyFont; }
         FaceCamera();
     }
 

@@ -140,14 +140,18 @@ public sealed class HudInteractionDriver : MonoBehaviour
         yield return GameViewInput.Click(Marker("W2"));
         Check(Flow.DevSelectedSite == "W2" && Flow.DevActionBlock == null && Flow.DevDraft.Length == 0, "telescope choice never becomes a route");
         yield return Shot("02-telescope-select");
-        Flow.DevSkipSighting();
+        Flow.DevBeginSighting("W2");
+        Flow.DevInterruptLook();
+        for (int p = 1; p < 3; p++) Flow.DevLoseLook();
+        Check(Flow.DevPhase == "Handoff" && Flow.DevPlayer == 0, "after the third observation the proposals start with player 1");
+        Flow.DevOpenForm();
         yield return Frames(4);
         yield return GameViewInput.Click(Marker("R1"));
         Check(Flow.DevPhase == "Initial" && Flow.DevDraft.SequenceEqual(new[] { "R1" }), "private proposal toggles on the map");
         Check(Flow.DevActionLabel == "Submit proposal", "one destination: " + Flow.DevActionLabel);
         yield return Shot("03-private-proposal");
         yield return GameViewInput.Click(Marker("R1"));
-        Check(Flow.DevDraft.Length == 0 && Flow.DevActionBlock == null && Flow.DevActionLabel == "Propose saving points", "none in round 1: " + Flow.DevActionLabel);
+        Check(Flow.DevDraft.Length == 0 && Flow.DevActionBlock == null && Flow.DevActionLabel == "Propose saving LP", "none in round 1: " + Flow.DevActionLabel);
         yield return Shot("03b-private-empty");
         Flow.DevFinishInitial();
         Check(Flow.DevDraft.Length == 0 && Flow.DevPreviewSite == null, "draft and preview cleared at the handoff");
@@ -272,14 +276,11 @@ public sealed class HudInteractionDriver : MonoBehaviour
         foreach (string look in new[] { "C2", "C3", "W2" })
         {
             yield return null;
-            Flow.DevTelescopeReady();
-            Flow.DevSelectNode(look);
-            Flow.DevBeginSighting(look);
-            Flow.DevEndSighting();
-            Flow.DevFinishInitial();
+            Flow.DevObserve(look);
         }
+        for (int p = 0; p < 3; p++) { yield return null; Flow.DevPropose(); }
         yield return Frames(8);
-        Check(Flow.DevVerified("C1") && Flow.DevEstimate("C1") == 5, "Cliff confirmed at the third handoff");
+        Check(Flow.DevVerified("C1") && Flow.DevEstimate("C1") == 5, "Cliff confirmed by the release before the proposals");
         yield return Shot("17-release-cue");
         Flow.DevExpireClock();
         yield return Frames(3);

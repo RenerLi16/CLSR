@@ -73,7 +73,7 @@ public sealed partial class ReviewStudyFlow
     // ------------------------------------------------------------------ what the setup screens say
     /// <summary>The same words for every web player, whatever the condition, before anything is assigned.</summary>
     private static string HostedNotice =>
-        Loc.T("hosted.notice", "This demo doesn’t save a survey record. AI rounds send public game history and anonymous proposals, including reason choices, to the game server and OpenAI. Please use made-up answers.");
+        Loc.T("hosted.notice", "This demo doesn’t save a survey record. AI rounds send public game history, the survivor counts players enter, and anonymous proposals, including reason choices, to the game server and OpenAI. Please use made-up answers.");
 
     private static bool ShowsHostedNotice => ChooseSupport().Place == SupportPlace.Hosted;
 
@@ -82,7 +82,7 @@ public sealed partial class ReviewStudyFlow
     {
         SupportRoute route = ChooseSupport();
         FrostUi.Status(route.Problem != null ? Loc.T("hosted.unset", "AI support: this build has no server address. AI rounds show “Support unavailable”.") :
-            Loc.T("hosted.status", "AI support: OpenAI through the game server. AI rounds send public game history and anonymous proposals, including reason choices."),
+            Loc.T("hosted.status", "AI support: OpenAI through the game server. AI rounds send public game history, the survivor counts players enter, and anonymous proposals, including reason choices."),
             route.Problem != null ? FrostUi.Tone.Warning : FrostUi.Tone.Action);
         DrawFixtureMark();
     }

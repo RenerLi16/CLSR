@@ -5,9 +5,9 @@ static partial class Information
     static Profile Blind = new("random spend", Strategy.Random, Look: false);
     static Profile Ordinary = new("ordinary ratio", Strategy.Ratio, Arrange: false, Share: .85, Error: .05, Focus: false);
     static Profile Strong = new("coordinated ratio", Strategy.Ratio);
-    static Profile Plan = new("coordinated plan", Strategy.Future);
+    internal static Profile Plan = new("coordinated plan", Strategy.Future);
     static Profile Now = new("coordinated immediate", Strategy.Immediate);
-    static Profile Loose = Ordinary with { Name = "ordinary plan", Style = Strategy.Future };
+    internal static Profile Loose = Ordinary with { Name = "ordinary plan", Style = Strategy.Future };
     static Profile NoFocus = Plan with { Name = "plan no reveal priority", Focus = false };
     static Profile NoInference = Plan with { Name = "plan ignore totals", Infer = false };
     static Profile Spend = Plan with { Name = "plan spend max", Style = Strategy.Spend };
@@ -53,7 +53,7 @@ static partial class Information
     static string Home => Path.Combine(Program.Dir, "V3");
     static Layout Source => Layout.Read(Path.Combine(Program.Dir, "balanced.json")) with { Estimates = new int[4] };
     static int[] Parse(string s) => s.Select(c => c - '0').ToArray();
-    static Match Make(Layout a) => new(Program.RulesFor(a), a);
+    internal static Match Make(Layout a) => new(Program.RulesFor(a), a);
     static void Preview(Match x, int n)
     {
         Console.WriteLine($"Maximum {x.Y.Best}, opening floor {x.Y.Ceiling[1].Min()}, widest {x.Rules.Widest.Average(m => x.Y.Saved[m]):F2}, ties {x.Y.Ceiling[4].Count(v => v == x.Y.Best)}");
@@ -68,6 +68,7 @@ static partial class Information
     {
         var a = Source;
         if (args.Length == 0 || args.SequenceEqual(new[] { "preview" })) { Preview(Make(Preset), 1000); return; }
+        if (args[0] == "compare") { Compare(args.Skip(1).ToArray()); return; }
         if (args[0] == "neighbours") { NeighbourCheck(); return; }
         if (args[0] == "tune") { Forks(a, tune: true); Robust(true); return; }
         if (args[0] == "robust") { Robust(); return; }
@@ -78,7 +79,7 @@ static partial class Information
         if (args.Length > 0 && args[0] == "refine") { Refine(a); return; }
         if (args.Length == 3 && args[0] == "search") { SearchMaps(a, int.Parse(args[1]), int.Parse(args[2])); return; }
         if (args[0] != "preview" || args.Length != 3 && args.Length != 4)
-            throw new ArgumentException("Use v3 preview [costs people [carry]], report, verify, search <patterns> <draws>, refine, forks, diverse, robust, tune or neighbours.");
+            throw new ArgumentException("Use v3 preview [costs people [carry]], report, verify, search <patterns> <draws>, refine, forks, diverse, robust, tune, neighbours or compare.");
         a = a with { Costs = Parse(args[1]), Survivors = Parse(args[2]) };
         if (args.Length >= 4) a = a with { Carry = int.Parse(args[3]) };
         Preview(Make(a), 1000);

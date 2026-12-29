@@ -12,7 +12,7 @@ Shader "CLSR/Winter Lit"
         _UseVertexColor ("Use vertex colour (0/1)", Range(0,1)) = 1
         _SnowTex ("Snow", 2D) = "white" {}
         _SnowTile ("Snow tile (m)", Float) = 8
-        _SnowColor ("Snow tint", Color) = (0.94,0.95,0.965,1)
+        _SnowColor ("Snow tint", Color) = (0.955,0.94,0.91,1)
         _AutoSnow ("Snow on upward faces", Range(0,1)) = 0
         _AutoSnowStart ("Upward snow start", Range(0,1)) = 0.7
         _Wrap ("Extra light wrap", Range(0,1)) = 0.1

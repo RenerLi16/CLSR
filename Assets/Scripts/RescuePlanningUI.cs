@@ -146,10 +146,10 @@ public class RescuePlanningUI : MonoBehaviour
             Loc.T("planning.day", "DAY {0} OF {1}", gameController.CurrentDay, gameController.TotalDays);
 
         groupsText.text =
-            Loc.T("planning.left", "POINTS LEFT: {0}", gameController.LogisticsRemaining);
+            Loc.T("planning.left", "LP LEFT: {0}", gameController.LogisticsRemaining);
 
         todayText.text =
-            Loc.T("planning.today", "Today: <b>{0} / {1}</b> points · <b>{2} / {3}</b> expeditions", gameController.PointsPlannedToday, gameController.DailyDeploymentCap, 
+            Loc.T("planning.today", "Today: <b>{0} / {1}</b> LP · <b>{2} / {3}</b> expeditions", gameController.PointsPlannedToday, gameController.DailyDeploymentCap, 
                 gameController.ExpeditionsPlannedToday, gameController.MaxExpeditionsPerDay) +
             (gameController.PendingLogistics > 0
                 ? Loc.T("planning.pending", " · <b>+{0}</b> tomorrow", gameController.PendingLogistics)
@@ -182,7 +182,7 @@ public class RescuePlanningUI : MonoBehaviour
             selectedText.text = Loc.T("planning.1392", "SELECTED LOCATION: <b>NONE</b>");
             assignmentText.text =
                 Loc.T("planning.1393", "Status: <b>No location selected</b>\n") +
-                Loc.T("planning.1394", "Points assigned: <b>0</b>");
+                Loc.T("planning.1394", "LP assigned: <b>0</b>");
             return;
         }
 
@@ -228,7 +228,7 @@ public class RescuePlanningUI : MonoBehaviour
     {
         int assignedGroups =
             gameController.GetAssignedGroups(node.nodeId);
-        string assigned = Loc.T("old.points", "Points assigned: <b>{points}</b>", assignedGroups);
+        string assigned = Loc.T("old.points", "LP assigned: <b>{points}</b>", assignedGroups);
 
         if (!node.explored)
         {
@@ -240,8 +240,8 @@ public class RescuePlanningUI : MonoBehaviour
         {
             return
                 (scenarioController.Spec.CumulativeCosts
-                    ? Loc.T("planning.cost", "Status: <b>Blocked · crossing cost {0} points</b>", node.difficulty)
-                    : Loc.T("planning.needs", "Status: <b>Blocked · needs {0} points</b>", node.difficulty)) +
+                    ? Loc.T("planning.cost", "Status: <b>Blocked · crossing requires {0} LP</b>", node.difficulty)
+                    : Loc.T("planning.needs", "Status: <b>Blocked · needs {0} LP</b>", node.difficulty)) +
                 "\n" + assigned;
         }
 
@@ -305,8 +305,8 @@ public class RescuePlanningUI : MonoBehaviour
         resultText = CreateText(planningContent.transform, "ResultText", pad, -resultTop, contentWidth, PanelHeight - resultTop - buttonsTop - 24f, true, 28, TextAnchor.UpperLeft);
 
         float smallWidth = (contentWidth - gap * 2f) / 3f;
-        CreateButton(planningContent.transform, "RemoveGroupButton", Loc.T("planning.1411", "- POINT"), pad, pad + buttonHeight + gap, smallWidth, buttonHeight, RemoveGroup);
-        CreateButton(planningContent.transform, "AddGroupButton", Loc.T("planning.1412", "+ POINT"), pad + smallWidth + gap, pad + buttonHeight + gap, smallWidth, buttonHeight, AddGroup);
+        CreateButton(planningContent.transform, "RemoveGroupButton", Loc.T("planning.1411", "- 1 LP"), pad, pad + buttonHeight + gap, smallWidth, buttonHeight, RemoveGroup);
+        CreateButton(planningContent.transform, "AddGroupButton", Loc.T("planning.1412", "+ 1 LP"), pad + smallWidth + gap, pad + buttonHeight + gap, smallWidth, buttonHeight, AddGroup);
         CreateButton(planningContent.transform, "ClearPlanButton", Loc.T("planning.1413", "CLEAR PLAN"), pad + (smallWidth + gap) * 2f, pad + buttonHeight + gap, smallWidth, buttonHeight, ClearPlan);
         beginSearchLabel = CreateButton(planningContent.transform, "BeginSearchButton", Loc.T("planning.1388", "BEGIN SEARCH"), pad, pad, contentWidth, buttonHeight, BeginSearch, 34)
             .GetComponentInChildren<Text>();

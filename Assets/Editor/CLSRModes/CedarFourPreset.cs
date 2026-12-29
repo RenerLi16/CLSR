@@ -96,10 +96,68 @@ public static class CedarFourPreset
         return errors;
     }
 
-    private static CedarBalance ReadObservation(List<string> errors)
+    // ------------------------------------------------------------------ the price candidate
+    public const string CandidatePresetPath = "Tools/MapBalance/CedarFour/V4Dev/preset.json";
+
+    /// <summary>
+    /// The candidate is never imported: the game derives it from the asset's V3 run and the candidate's public prices.
+    /// This checks that the designer's file says the same, so that both price tables stay one.
+    /// </summary>
+    [MenuItem("Tools/CLSR Modes/Price Candidate/Verify preset")]
+    public static void VerifyCandidateMenu()
     {
-        string path = Path.GetFullPath(ObservationPresetPath);
-        if (!File.Exists(path)) { errors.Add("Missing preset " + ObservationPresetPath + "."); return null; }
+        var errors = new List<string>();
+        var asset = AssetDatabase.LoadAssetAtPath<RescueScenarioData>(AssetPath);
+        CedarBalance preset = ReadObservation(errors, CandidatePresetPath);
+        if (asset == null || preset == null) errors.Add("Missing scenario asset or candidate preset.");
+        else
+        {
+            if (JsonUtility.ToJson(asset.observationRun.As(CedarBalance.Candidate)) != JsonUtility.ToJson(preset)) errors.Add("The candidate preset differs from V3 in more than its two prices.");
+            preset.Build(ScenarioController.ToSpec(asset), errors);
+        }
+        if (errors.Count == 0) Debug.Log("[price candidate] PASS " + CandidatePresetPath + " equals the V3 run with the candidate prices.");
+        else Debug.LogError("[price candidate]\n" + string.Join("\n", errors.Select(e => "FAIL " + e)));
+    }
+
+    // ------------------------------------------------------------------ the V5 boards: the release and the final-round candidate
+    public const string FinalRoundPresetPath = "Tools/MapBalance/CedarFour/V5Dev/preset.json";
+
+    /// <summary>
+    /// Never imported either. Both tables of the designer's file, prices and placements, must equal the board in the game's
+    /// rules; it must build on this map; and every site needs a telescope marker with enough figures for its people.
+    /// </summary>
+    [MenuItem("Tools/CLSR Modes/Final Round Candidate/Verify preset")]
+    public static void VerifyFinalRoundMenu() => VerifyV5(CedarBalance.FinalRound, "[final round candidate]");
+
+    /// <summary>The same file against the release board, which has the same two tables under its own name.</summary>
+    [MenuItem("Tools/CLSR Modes/Verify Cedar V5 Release Preset")]
+    public static void VerifyReleaseMenu() => VerifyV5(CedarBalance.Release, "[Cedar V5 release]");
+
+    private static void VerifyV5(string board, string tag)
+    {
+        var errors = new List<string>();
+        var asset = AssetDatabase.LoadAssetAtPath<RescueScenarioData>(AssetPath);
+        CedarBalance preset = ReadObservation(errors, FinalRoundPresetPath);
+        if (asset == null || preset == null) errors.Add("Missing scenario asset or final-round preset.");
+        else
+        {
+            if (preset.rulesetId != CedarBalance.FinalRound) errors.Add("The preset file no longer carries the candidate's name.");
+            preset.rulesetId = board; // the file keeps the candidate's name; its two tables stand for both boards
+            CedarBalance own = asset.observationRun.As(board);
+            if (!own.costs.SequenceEqual(preset.costs)) errors.Add("The preset's prices differ from the board in the game's rules.");
+            if (!own.survivors.SequenceEqual(preset.survivors)) errors.Add("The preset's placements differ from the board in the game's rules.");
+            if (JsonUtility.ToJson(own) != JsonUtility.ToJson(preset)) errors.Add("The preset differs from the board in the game's rules.");
+            ScenarioSpec spec = preset.Build(ScenarioController.ToSpec(asset), errors);
+            if (spec != null) CheckMarkers(spec, errors);
+        }
+        if (errors.Count == 0) Debug.Log(tag + " PASS " + FinalRoundPresetPath + " equals " + board + ", the board in the game's rules, and every site has its telescope figures.");
+        else Debug.LogError(tag + "\n" + string.Join("\n", errors.Select(e => "FAIL " + e)));
+    }
+
+    private static CedarBalance ReadObservation(List<string> errors, string file = ObservationPresetPath)
+    {
+        string path = Path.GetFullPath(file);
+        if (!File.Exists(path)) { errors.Add("Missing preset " + file + "."); return null; }
         try { return JsonUtility.FromJson<CedarBalance>(File.ReadAllText(path)); }
         catch (ArgumentException exception) { errors.Add("Preset is not valid JSON: " + exception.Message); return null; }
     }
@@ -221,17 +279,20 @@ public static class CedarFourPreset
         }).ToList();
     }
 
-    /// <summary>Every site of the run has a telescope framing in the Cedar Valley scene.</summary>
+    /// <summary>Every site of the run has a telescope framing in the Cedar Valley scene, with a figure for each person.</summary>
     private static void CheckMarkers(ScenarioSpec spec, List<string> errors)
     {
         var markers = SceneTelescopeSites();
         if (markers == null) { errors.Add("Could not open " + ScenePath + " to check telescope markers."); return; }
         foreach (NodeSpec node in spec.Nodes)
-            if (node.Id != ScenarioSpec.CampId && !markers.Contains(node.Id))
-                errors.Add("Missing telescope marker for site " + node.Id + ".");
+        {
+            if (node.Id == ScenarioSpec.CampId) continue;
+            if (!markers.TryGetValue(node.Id, out int figures)) errors.Add("Missing telescope marker for site " + node.Id + ".");
+            else if (figures < node.Survivors) errors.Add("The telescope marker of " + node.Id + " has " + figures + " figures for " + node.Survivors + " people.");
+        }
     }
 
-    private static HashSet<string> SceneTelescopeSites()
+    private static Dictionary<string, int> SceneTelescopeSites()
     {
         var open = EditorSceneManager.GetSceneByPath(ScenePath);
         bool opened = false;
@@ -243,10 +304,10 @@ public static class CedarFourPreset
                 open = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
                 opened = true;
             }
-            var sites = new HashSet<string>();
+            var sites = new Dictionary<string, int>();
             foreach (GameObject root in open.GetRootGameObjects())
                 foreach (TelescopeSite site in root.GetComponentsInChildren<TelescopeSite>(true))
-                    if (!string.IsNullOrEmpty(site.nodeId)) sites.Add(site.nodeId);
+                    if (!string.IsNullOrEmpty(site.nodeId)) sites[site.nodeId] = site.Capacity;
             return sites;
         }
         finally

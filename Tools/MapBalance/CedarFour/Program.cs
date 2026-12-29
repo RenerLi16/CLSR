@@ -16,6 +16,7 @@ static class Program
         Dir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../.."));
         Source = ScenarioAssetLoader.Load(Path.Combine(Dir, "../../../Assets/Scenario Data/S3_CedarValley.asset"));
         if (args.Length > 0 && args[0] == "v3") { Information.Run(args.Skip(1).ToArray()); return; }
+        if (args.Length > 0 && args[0] == "v5") { FinalRound.Run(args.Skip(1).ToArray()); return; }
         if (args.Length == 0 || args[0] == "verify") { Benchmark.Run(args.Contains("--traces")); return; }
         if (args[0] == "search") { Search.Run(Layout.Read(Path.Combine(Dir, "public-v1.json"))); return; }
         var a = Layout.Read(Path.Combine(Dir, args[0]));

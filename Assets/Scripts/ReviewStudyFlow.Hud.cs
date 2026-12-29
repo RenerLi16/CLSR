@@ -11,14 +11,15 @@ using UnityEngine;
 // committed PublicView, the rule the simulation charges with; nothing here changes the game.
 public sealed partial class ReviewStudyFlow
 {
-    private static string LpUnit => active != null && active.scenario != null && active.scenario.IsReady && !active.SharedRounds ? " LP" : " EP";
+    /// <summary>One name for the resource on every screen. Records and requests keep their own words.</summary>
+    private const string LpUnit = " LP";
     private static string Lp(int points) => points + LpUnit;
     private static string Signed(int points) => (points > 0 ? "+" : points < 0 ? "−" : "") + Mathf.Abs(points) + LpUnit;
 
     /// <summary>Screens drawn as map + header + column (shared-path rules only).</summary>
-    private bool UsesHud => session != null && SharedRounds && (phase == Phase.Observe || phase == Phase.TelescopeSelect ||
+    private bool UsesHud => session != null && SharedRounds && (phase == Phase.Observe || phase == Phase.TelescopeSelect || phase == Phase.TelescopeReport ||
         phase == Phase.Initial || phase == Phase.WaitForSupport || phase == Phase.Intervention || phase == Phase.Discuss ||
-        phase == Phase.Reconsider || phase == Phase.FinalPlan || phase == Phase.Result || phase == Phase.PracticeResult);
+        phase == Phase.Reconsider || phase == Phase.FinalPlan || phase == Phase.Result || phase == Phase.PracticeResult || phase == Phase.Waiting);
     /// <summary>The draft can be edited on the map (private proposals and shared planning alike).</summary>
     private bool IsHudPlanning => SharedRounds && (phase == Phase.Initial || phase == Phase.Discuss ||
         phase == Phase.Reconsider || phase == Phase.FinalPlan);
@@ -53,7 +54,7 @@ public sealed partial class ReviewStudyFlow
     {
         get
         {
-            float w = Mathf.Max(212f, Mathf.Round(222f * FrostUi.S)); // fits "Propose saving points"
+            float w = Mathf.Max(212f, Mathf.Round(222f * FrostUi.S)); // fits "Propose saving LP"
             return new Rect(Screen.width - HudPad - w, Screen.height - HudPad - HudActionHeight, w, HudActionHeight);
         }
     }
@@ -90,12 +91,14 @@ public sealed partial class ReviewStudyFlow
 
     // ------------------------------------------------------------------ preview state (never the draft)
     private string previewSite, listHoverSite, focusedSite;
+    /// <summary>The pointed or focused site on any map screen: only its released counts are spelled out.</summary>
+    private string detailSite;
     private bool confirmEmptyPlan;
     private readonly List<string> draftUndo = new List<string>();
 
     private void ClearHudInteraction()
     {
-        previewSite = listHoverSite = focusedSite = null;
+        previewSite = listHoverSite = focusedSite = detailSite = null;
         confirmEmptyPlan = false;
         draftUndo.Clear();
         ExpandBranch(null, false);
@@ -111,12 +114,12 @@ public sealed partial class ReviewStudyFlow
     /// <summary>The one draft interaction: a click, tap, key press or list row toggles a destination.</summary>
     private void ToggleOnMap(string id, string source)
     {
-        if (!IsHudPlanning || id == null || GuideRefuses(id)) return;
+        if (!IsHudPlanning || id == null || !CanEditDraft || GuideRefuses(id)) return; // teammates may look at any price
         PublicNode node = scenario.View().Get(id);
         if (node == null) return;
         if (node.IsReached && !InDraft(id))
         {
-            error = Loc.T("hud.176", "Your team has already reached {0}.", Shown(id));
+            Tell(() => Loc.T("hud.176", "Your team has already reached {0}.", Shown(id)));
             RecordPlanRefused("add", "already_reached", source, id);
             return;
         }
@@ -126,7 +129,7 @@ public sealed partial class ReviewStudyFlow
 
     private void UndoToggle(string source)
     {
-        if (draftUndo.Count == 0) return;
+        if (draftUndo.Count == 0 || !CanEditDraft) return;
         string id = draftUndo[draftUndo.Count - 1];
         draftUndo.RemoveAt(draftUndo.Count - 1);
         ChangeDraft(id, true, source);
@@ -137,6 +140,7 @@ public sealed partial class ReviewStudyFlow
     {
         List<string> before = DraftTargets.ToList();
         ToggleDestination(id);
+        if (OnlineScored && TeamPlanStep) Room.SetDraft(DraftTargets.ToArray());
         RecordPlanEdit((undo ? "undo_" : "") + (InDraft(id) ? "add" : "remove"), id, before, source);
         if (!confirmEmptyPlan) return;
         confirmEmptyPlan = false;
@@ -172,7 +176,7 @@ public sealed partial class ReviewStudyFlow
         DrawHudNavigation();
         DrawHudAction();
         DrawExpandedBranch(HudMapRect);
-        DrawNoteEditor();
+        DrawReportPicker();
         DrawHelp();
         ApplyPendingBoardAction();
     }
@@ -180,7 +184,8 @@ public sealed partial class ReviewStudyFlow
     private void UpdatePreview()
     {
         string id = null, source = "map";
-        if (IsHudPlanning && !helpOpen && !mapDragging && noteSite == null)
+        detailSite = null;
+        if (!helpOpen && !mapDragging)
         {
             if (listHoverSite != null) { id = listHoverSite; source = "list"; }
             else if (frostPopupPointer is Vector2 pointer && IsPointerOverMap(pointer)) id = SiteAt(pointer);
@@ -188,8 +193,9 @@ public sealed partial class ReviewStudyFlow
         }
         // the practice sum explains the draft as it is: a pointer still resting on the last site must not preview the next change
         if (ShownLesson == Lesson.Plan) id = null;
-        previewSite = id;
-        NotePreview(id, source);
+        detailSite = id;
+        previewSite = IsHudPlanning ? id : null;
+        NotePreview(previewSite, source);
         listHoverSite = null;
     }
 
@@ -199,13 +205,13 @@ public sealed partial class ReviewStudyFlow
         // in a guided step the whole lit area stands for its site, a comfortable target for touch
         if (GuideLive && !string.IsNullOrEmpty(CurrentGuide.Site) && GuideLit(pointer) && hudAnchors.TryGetValue("site:" + CurrentGuide.Site, out Rect lit) &&
             Rect.MinMaxRect(lit.x - 12f, lit.y - 12f, lit.xMax + 12f, lit.yMax + 12f).Contains(pointer)) return CurrentGuide.Site;
-        if (BadgeAt(pointer) is string label) return NotesOpen ? null : label; // a label always means its own site, or that player's note on it
+        if (BadgeAt(pointer) is string label) return label; // a label always means its own site
         RescueNode node = GetNodeAt(pointer);
         return node != null && node.nodeId != ScenarioSpec_CampId ? node.nodeId : null;
     }
 
     // ------------------------------------------------------------------ header
-    private string RoundHeading => InPractice ? Loc.T("hud.177", "Practice") : Loc.T("hud.178", "Round {0} / {1}", Mathf.Min(DisplayRound, game.TotalDays), game.TotalDays);
+    private string RoundHeading => InPractice ? Loc.T("hud.177", "Tutorial Round") : Loc.T("hud.178", "Round {0} / {1}", Mathf.Min(DisplayRound, game.TotalDays), game.TotalDays);
 
     private void DrawHudHeader()
     {
@@ -270,7 +276,7 @@ public sealed partial class ReviewStudyFlow
     private static Vector2 GrantExampleSize(int round, int gain)
     {
         float s = FrostUi.S;
-        float points = FrostUi.Measure("+" + gain, FrostUi.HudNumber).x + 12f * s + Mathf.Max(FrostUi.Measure("EP", FrostUi.HudText).x, gain * PointStep);
+        float points = FrostUi.Measure("+" + gain, FrostUi.HudNumber).x + 12f * s + Mathf.Max(FrostUi.Measure("LP", FrostUi.HudText).x, gain * PointStep);
         float height = FrostUi.HudStrong.fontSize * 1.5f + Mathf.Max(FrostUi.HudNumber.fontSize * 1.25f, 1f * s + FrostUi.HudText.fontSize * 1.45f + PointSize);
         return new Vector2(Mathf.Ceil(Mathf.Max(points, FrostUi.Measure(Loc.T("hud.182", "Round {0}", round), FrostUi.HudStrong).x) + 2f * GrantPad), Mathf.Ceil(height + 2f * GrantPad));
     }
@@ -285,7 +291,7 @@ public sealed partial class ReviewStudyFlow
         FrostUi.Fill(box, new Color(.055f, .08f, .10f, 1f)); // the dark of the header's own backdrop
         FrostUi.Border(box, FrostUi.Line);
         FrostUi.Shadowed(new Rect(box.x + pad, box.y + pad, box.width - pad, line), Loc.T("hud.182", "Round {0}", round), FrostUi.HudStrong);
-        Vector2 icons = DrawPointsNumber(new Vector2(box.x + pad, box.y + pad + line), "+" + gain, "EP");
+        Vector2 icons = DrawPointsNumber(new Vector2(box.x + pad, box.y + pad + line), "+" + gain, "LP");
         DrawPointIcons(icons.x, icons.y, gain, PointStep, PointSize, FrostUi.Lp.Left);
     }
 
@@ -294,7 +300,7 @@ public sealed partial class ReviewStudyFlow
         float s = FrostUi.S;
         var (left, reserved, missing, spent, expired) = RoundPoints(view);
         int lead = left + reserved; // a draft reserves points, it does not take them yet
-        string label = ShowsRoundResult ? Loc.T("hud.left", "EP left") : Loc.T("hud.available", "EP available");
+        string label = ShowsRoundResult ? Loc.T("hud.left", "LP left") : Loc.T("hud.available", "LP available");
         Vector2 icons = DrawPointsNumber(area.position, lead.ToString(), label);
         float x = icons.x, rowY = icons.y;
 
@@ -374,8 +380,8 @@ public sealed partial class ReviewStudyFlow
     /// <summary>Upper right: the clock of a shared step, or whose private turn it is. The action names the step.</summary>
     private void DrawHudClock(float y)
     {
-        float s = FrostUi.S, right = Screen.width - HudPad;
-        if (!InPractice && (phase == Phase.TelescopeSelect || phase == Phase.Initial))
+        float s = FrostUi.S, right = LanguagePicker.Rect.x - Mathf.Round(14f * s); // beside the picker, which keeps its corner on every screen
+        if (!InPractice && (phase == Phase.TelescopeSelect || phase == Phase.TelescopeReport || phase == Phase.Initial))
         {
             string name = FrostUi.PlayerName(player + 1);
             Vector2 size = FrostUi.Measure(name, FrostUi.HudCount);
@@ -399,7 +405,7 @@ public sealed partial class ReviewStudyFlow
     // ------------------------------------------------------------------ left column
     private void DrawHudColumn()
     {
-        if (phase == Phase.Observe || phase == Phase.PracticeResult)
+        if (phase == Phase.Observe && !OnlineScored || phase == Phase.PracticeResult || phase == Phase.TelescopeReport)
         {
             // nothing to say beside the map: no surface, no anchor and no hit area
             hudColumn = default;
@@ -479,6 +485,12 @@ public sealed partial class ReviewStudyFlow
         PublicView view = HudView;
         switch (phase)
         {
+            case Phase.Observe: // online only: nobody hands a device on
+                HudRich(Loc.T("online.individual", "All three players observe and propose plans **at the same time** on their own screens."));
+                break;
+            case Phase.Waiting:
+                DrawWaiting();
+                break;
             case Phase.TelescopeSelect:
                 DrawHudTelescopeSelect();
                 break;
@@ -494,10 +506,16 @@ public sealed partial class ReviewStudyFlow
                 HudCaption(interventionLabel);
                 GUILayout.Space(FrostUi.Gap * .5f);
                 SupportMessage(message);
+                if (OnlineScored && !helpOpen && Event.current.type == EventType.Repaint && Time.unscaledTime - phaseEnteredAt > .2f && seenMessage != RoomView.message.id) // really on this screen
+                {
+                    seenMessage = RoomView.message.id;
+                    seenLocale = Loc.Code;
+                }
                 break;
             case Phase.Discuss:
             case Phase.Reconsider:
             case Phase.FinalPlan:
+                DrawTeamPlanRole();
                 if (phase == Phase.Reconsider && !string.IsNullOrEmpty(message)) SupportMessage(message);
                 DrawDraftEditor(view);
                 if (phase == Phase.FinalPlan && provisional != null && !SameTargets(provisional, draft))
@@ -522,7 +540,7 @@ public sealed partial class ReviewStudyFlow
         {
             string id = leg.targetNodeId;
             Rect row = GUILayoutUtility.GetRect(1f, rowHeight, GUILayout.ExpandWidth(true));
-            Rect remove = new(row.xMax - rowHeight, row.y, rowHeight, rowHeight), body = new(row.x, row.y, row.width - rowHeight - gap, rowHeight);
+            Rect remove = new(row.xMax - rowHeight, row.y, rowHeight, rowHeight), body = new(row.x, row.y, CanEditDraft ? row.width - rowHeight - gap : row.width, rowHeight);
             FrostUi.Fill(body, FrostUi.SurfaceRaised);
             FrostUi.Fill(new Rect(body.x, body.y, Mathf.Max(4f, 4f * s), body.height), LiteRouteColor(LiteSlot(id)));
             FrostUi.Text(new Rect(body.x + 14f * s, body.y, body.width - 18f * s, body.height), Shown(id),
@@ -531,7 +549,7 @@ public sealed partial class ReviewStudyFlow
             if (branch != null)
                 FrostUi.Text(new Rect(body.x + 46f * s, body.y, body.width - 52f * s, body.height), branch,
                     new GUIStyle(FrostUi.HudText) { alignment = TextAnchor.MiddleLeft, wordWrap = false }, FrostUi.Frost);
-            if (FrostUi.IconButton(remove, FrostUi.Glyph.Close, true)) { string by = FrostUi.ByKeyboard ? "keyboard" : "chip"; pendingBoardAction = () => ToggleOnMap(id, by); }
+            if (CanEditDraft && FrostUi.IconButton(remove, FrostUi.Glyph.Close, true)) { string by = FrostUi.ByKeyboard ? "keyboard" : "chip"; pendingBoardAction = () => ToggleOnMap(id, by); }
             if (Event.current.type == EventType.Repaint && row.Contains(Event.current.mousePosition)) listHoverSite = id;
             if (Event.current.type == EventType.Repaint)
             {
@@ -547,14 +565,14 @@ public sealed partial class ReviewStudyFlow
         float half = (tools.width - gap) * .5f;
         if (FrostUi.FlatButton(new Rect(tools.x, tools.y, half, rowHeight), showDestinations ? Loc.T("round.198", "Hide list") : Loc.T("round.199", "Site list"), true, out _))
             ToggleSiteList();
-        if (FrostUi.FlatButton(new Rect(tools.x + half + gap, tools.y, half, rowHeight), Loc.T("round.200", "Undo"), draftUndo.Count > 0, out _))
+        if (FrostUi.FlatButton(new Rect(tools.x + half + gap, tools.y, half, rowHeight), Loc.T("round.200", "Undo"), draftUndo.Count > 0 && CanEditDraft, out _))
         {
             string by = Pressed;
             pendingBoardAction = () => UndoToggle(by);
         }
         GUILayout.Space(gap);
         if (!showDestinations) return;
-        DrawSiteList(rowHeight, gap, node => !node.IsReached, node => Signed(ToggleDelta(view, node.Id)), InDraft, ToggleOnMap);
+        DrawSiteList(rowHeight, gap, node => !node.IsReached && CanEditDraft, node => Signed(ToggleDelta(view, node.Id)), InDraft, ToggleOnMap);
     }
 
     /// <summary>Two-column list of sites; hovering or focusing a row previews it on the map.</summary>
@@ -593,11 +611,8 @@ public sealed partial class ReviewStudyFlow
         float s = FrostUi.S, rowHeight = Mathf.Max(32f, Mathf.Round(32f * s)), gap = Mathf.Round(4f * s);
         string id = SelectedSite, blocked = id != null ? TelescopeBlockReason(id) : null;
         Rect tools = GUILayoutUtility.GetRect(1f, rowHeight, GUILayout.ExpandWidth(true));
-        float half = (tools.width - gap) * .5f;
-        if (FrostUi.FlatButton(new Rect(tools.x, tools.y, half, rowHeight), showDestinations ? Loc.T("round.198", "Hide list") : Loc.T("round.199", "Site list"), true, out _))
+        if (FrostUi.FlatButton(tools, showDestinations ? Loc.T("round.198", "Hide list") : Loc.T("round.199", "Site list"), true, out _))
             ToggleSiteList();
-        if (HasLegalTelescopeTarget && FrostUi.FlatButton(new Rect(tools.x + half + gap, tools.y, half, rowHeight), Loc.T("round.201", "Skip my look"), !InPractice, out _))
-            pendingBoardAction = SkipSighting;
         GUILayout.Space(gap);
         // only a problem gets a line: the rings mark what is in range, and the map and the button name the site
         string problem = !HasLegalTelescopeTarget ? Loc.T("round.202", "No site in range") : blocked;
@@ -674,12 +689,12 @@ public sealed partial class ReviewStudyFlow
 
     private string HudActionLabel => phase switch
     {
-        Phase.Observe => InPractice ? Loc.T("round.213", "Begin") : Loc.T("help.110", "Private turns"),
+        Phase.Observe => InPractice || OnlinePlay ? Loc.T("round.213", "Begin") : Loc.T("help.110", "Private turns"),
         Phase.TelescopeSelect => HasLegalTelescopeTarget ? SelectedSite is string id ? Loc.T("round.214", "Observe {0}", Shown(id)) : Loc.T("round.215", "Observe") : Loc.T("round.216", "Continue"),
         Phase.Initial => PrivateActionLabel,
         Phase.Discuss => confirmEmptyPlan ? Loc.T("round.217", "Send no one") : Loc.T("round.218", "Lock plan"),
         Phase.FinalPlan => confirmEmptyPlan ? Loc.T("round.217", "Send no one") : Loc.T("round.219", "Lock final plan"),
-        Phase.PracticeResult => Loc.T("round.220", "Start game"),
+        Phase.PracticeResult => OnlinePlay ? Loc.T("online.practiceFinish", "Finish tutorial") : Loc.T("round.220", "Start game"),
         _ => Loc.T("round.216", "Continue")
     };
 
@@ -687,10 +702,10 @@ public sealed partial class ReviewStudyFlow
     /// The private turn's one action names what it proposes. Points can be saved only while a round is still
     /// to come. It ends this player's turn; nothing is spent or carried until the team's final lock.
     /// </summary>
-    private string PrivateActionLabel => draft.Count > 0 ? Loc.T("round.221", "Submit proposal") : InPractice || IsLastRound ? Loc.T("round.222", "Propose no dispatch") : Loc.T("round.223", "Propose saving points");
+    private string PrivateActionLabel => draft.Count > 0 ? Loc.T("round.221", "Submit proposal") : InPractice || IsLastRound ? Loc.T("round.222", "Propose no dispatch") : Loc.T("round.223", "Propose saving LP");
 
     /// <summary>Why the step cannot continue yet (validation only; the clock never blocks), or null.</summary>
-    private string HudActionBlock => StepBlock ?? (InPractice ? PracticeBlock : null);
+    private string HudActionBlock => OnlineBlock ?? StepBlock ?? (InPractice ? PracticeBlock : null);
 
     private string StepBlock => phase switch
     {
@@ -708,6 +723,8 @@ public sealed partial class ReviewStudyFlow
     private void DrawHudAction()
     {
         Rect rect = HudActionRect;
+        if (phase == Phase.Waiting || phase == Phase.TelescopeReport) return; // nothing to press until the others are ready; the count has its own buttons
+        if (WatchesTeamPlan) { DrawOwnerStatus(rect); return; }
         string block = HudActionBlock;
         // a double click finishes one step, never the next one that appears under the pointer
         if (FrostUi.ActionButton(rect, HudActionLabel, block == null, out bool refused) && Time.unscaledTime - phaseEnteredAt > StepSettle) pendingBoardAction = PressHudAction;
@@ -741,15 +758,16 @@ public sealed partial class ReviewStudyFlow
     private void PressHudAction()
     {
         if (HudActionBlock != null) return;
+        if (OnlineScored) { PressOnlineAction(); return; }
         switch (phase)
         {
             case Phase.Observe: StartPrivateJudgments(); break;
             case Phase.TelescopeSelect:
-                if (!HasLegalTelescopeTarget) SkipSighting();
+                if (!HasLegalTelescopeTarget) PassWithoutTarget();
                 else BeginSighting(Lookout.Site(SelectedSite));
                 break;
             case Phase.Initial when InPractice && !ShowsSurveyPreview:
-                GuideNext(); // still on the card about notes: the proposal is explained before it can be submitted
+                GuideNext(); // still on the cards about the released map: the proposal is explained before it can be submitted
                 phaseEnteredAt = Time.unscaledTime;
                 break;
             case Phase.Initial: FinishInitialJudgment(); break;
@@ -758,7 +776,7 @@ public sealed partial class ReviewStudyFlow
             case Phase.Discuss when draft.Count == 0 && !confirmEmptyPlan:
             case Phase.FinalPlan when draft.Count == 0 && !confirmEmptyPlan:
                 confirmEmptyPlan = true; // an empty plan is allowed, but never by accident
-                error = null;
+                Tell(null);
                 RecordEmptyPrompt("shown", Pressed);
                 break;
             case Phase.Discuss:
@@ -774,7 +792,7 @@ public sealed partial class ReviewStudyFlow
     /// <summary>Everything on the HUD that owns its own pointer input.</summary>
     private bool IsPointerOverHud(Vector2 pointer)
     {
-        if (helpOpen || noteSite != null && noteRect.Contains(pointer) || hudColumn.Contains(pointer) || HudActionRect.Contains(pointer) || HudHelpRect.Contains(pointer) ||
+        if (helpOpen || OverReport(pointer) || hudColumn.Contains(pointer) || HudActionRect.Contains(pointer) || HudHelpRect.Contains(pointer) ||
             HudZoomRect.Contains(pointer)) return true;
         return IsPointerOverBranchLabel(pointer);
     }

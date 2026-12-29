@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Offline analysis and tests for CLSR. Compiles the same engine-independent
+    rules the game uses (Assets/Scripts/Core) without Unity. No NuGet packages.
+      See README.md: "dotnet run -c Release test" runs the tests and
+      "dotnet run -c Release eval" benchmarks strategies on every scenario.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>CLSR.Offline</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="Tests/*.cs" />
+    <Compile Include="../../Assets/Scripts/Core/*.cs" Link="Core/%(Filename)%(Extension)" />
+    <!-- the record format of online rooms, written by backend/rooms -->
+    <Compile Include="../../backend/rooms/Research/OnlineResearchSchema.cs" Link="Core/OnlineResearchSchema.cs" />
+  </ItemGroup>
+</Project>

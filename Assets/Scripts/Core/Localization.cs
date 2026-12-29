@@ -75,6 +75,20 @@ namespace CLSR.Simulation
             return usable;
         }
 
+        /// <summary>
+        /// What <paramref name="build"/> says in another language, without any change to the screen. For a message that is decided
+        /// once and may then be read in every language. The game's own thread only, like everything here.
+        /// </summary>
+        public static string Speaking(Wording words, Func<string> build)
+        {
+            Language language = Current;
+            Dictionary<string, string> before = catalog;
+            Current = words.Language;
+            catalog = words.Entries;
+            try { return build(); }
+            finally { Current = language; catalog = before; }
+        }
+
         /// <summary>UTF-8 lines "key, tab, text" with \n for a line break. A line that starts with # is a comment.</summary>
         public static Dictionary<string, string> Parse(string text)
         {
@@ -111,7 +125,7 @@ namespace CLSR.Simulation
         /// <summary>The catalog's template itself, or null.</summary>
         public static string Template(string key) => catalog.TryGetValue(key, out string template) ? template : null;
 
-        private static string Fill(string template, string english, object[] args)
+        internal static string Fill(string template, string english, object[] args)
         {
             if (args == null || args.Length == 0 || template.IndexOf('{') < 0) return template;
             List<string> names = null;
@@ -175,10 +189,48 @@ namespace CLSR.Simulation
         /// a key, such as a site ID, stays as it is.
         /// </summary>
         public static string Authored(string stored) =>
-            Current.IsSource || string.IsNullOrEmpty(stored) || !AuthoredText.Keys.TryGetValue(AuthoredText.Plain(stored), out string key) ? stored : T(key, stored);
+            string.IsNullOrEmpty(stored) ? stored : Current.IsSource || !AuthoredText.Keys.TryGetValue(AuthoredText.Plain(stored), out string key) ? AuthoredText.Shown(stored) : T(key, stored);
 
         /// <summary>A branch name inside a sentence or on a map, by its stored name.</summary>
         public static string Branch(string stored) => Authored(stored);
+    }
+
+    /// <summary>
+    /// The words of one language as a value. A server that speaks to three players at once uses this instead of
+    /// <see cref="Loc"/>, whose current language belongs to a whole process.
+    /// </summary>
+    public sealed class Wording
+    {
+        private readonly Dictionary<string, string> words;
+
+        public Wording(Language language, string catalogText)
+        {
+            Language = language;
+            words = language.IsSource ? new Dictionary<string, string>() : Loc.Parse(catalogText);
+            if (!language.IsSource && words.Count == 0) throw new ArgumentException("The catalog for " + language.Code + " is empty.");
+        }
+
+        public Language Language { get; }
+        internal Dictionary<string, string> Entries => words;
+        public bool Has(string key) => Language.IsSource || words.ContainsKey(key);
+        public string Template(string key) => words.TryGetValue(key, out string template) ? template : null;
+
+        /// <summary>The text for a key. A missing translation is an error here, never English by accident.</summary>
+        public string T(string key, string english, params object[] args)
+        {
+            if (Language.IsSource) return Loc.Fill(english, english, args);
+            if (!words.TryGetValue(key, out string template)) throw new KeyNotFoundException("No " + Language.Code + " text for " + key + ".");
+            return Loc.Fill(template, english, args);
+        }
+
+        /// <summary>The same sentence list as <see cref="Loc.List"/>.</summary>
+        public string List(IEnumerable<string> items)
+        {
+            string[] all = items.ToArray();
+            if (all.Length < 2) return string.Concat(all);
+            if (all.Length == 2) return T("arg.pair", "{a} and {b}", all[0], all[1]);
+            return T("arg.list", "{first}, {middle} and {last}", all[0], string.Join(T("list.comma", ", "), all.Skip(1).Take(all.Length - 2)), all[all.Length - 1]);
+        }
     }
 
     /// <summary>Where the lines of an unspaced language may break. Drawing, heights and hit areas all use this.</summary>
@@ -207,7 +259,7 @@ namespace CLSR.Simulation
 
         /// <summary>
         /// The units of one paragraph. Chinese characters stand alone; Latin words, IDs, clock values and counters stay whole;
-        /// an amount keeps its unit ("2 EP", "3 人") and a letter its branch ("A 支线"); punctuation stays with its neighbour.
+        /// an amount keeps its unit ("2 LP", "3 人") and a letter its branch ("A 支线"); punctuation stays with its neighbour.
         /// </summary>
         public static List<Unit> Units(string text)
         {
@@ -250,7 +302,7 @@ namespace CLSR.Simulation
             return i;
         }
 
-        /// <summary>"2" before " EP" or " 人", "第" before " 2", "A" before " 支线": the space inside does not break.</summary>
+        /// <summary>"2" before " LP" or " 人", "第" before " 2", "A" before " 支线": the space inside does not break.</summary>
         private static bool KeepsNext(string text, int start, int end)
         {
             if (end >= text.Length - 1 || text[end] != ' ' || text[end + 1] == ' ' || end == start) return false;

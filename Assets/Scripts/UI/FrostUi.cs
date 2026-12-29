@@ -91,6 +91,8 @@ internal static partial class FrostUi
     }
 
     internal static Font EnglishFace => EnglishStrong;
+    /// <summary>The slab of the game's own name. The name is the same in every language, and so is its face.</summary>
+    internal static Font NameFace => EnglishSlab;
 
     /// <summary>A face for characters outside the game's own Latin fonts, whatever language is on screen.</summary>
     internal static Font WideFace(bool strong) => FaceOf(Languages.SimplifiedChinese, strong) ?? (strong ? EnglishStrong : EnglishSans);
@@ -246,6 +248,8 @@ internal static partial class FrostUi
     }
 
     internal static int FocusIndex => focus;
+    /// <summary>Changes whenever a screen forgets its focus: what was remembered before belongs to another screen.</summary>
+    internal static int FocusEpoch { get; private set; }
 
     private static bool focusMoved;
     private static Rect focusedRect;
@@ -275,6 +279,8 @@ internal static partial class FrostUi
         activate = -1;
         focusVisible = false;
         focusTextField = null;
+        FocusEpoch++;
+        heldField = heldText = null;
         GUIUtility.keyboardControl = 0;
         CloseBrowserField();
     }
@@ -290,7 +296,7 @@ internal static partial class FrostUi
 #if UNITY_EDITOR
         GameViewInput.AimPointer();
 #endif
-        if (Modal || Inert) return -2;
+        if (Modal || Inert || LanguagePicker.Open) return -2;
         int id = index++;
         Event input = Event.current;
         if (enabled && input.type == EventType.MouseDown && rect.Contains(input.mousePosition)) focus = id;
@@ -771,6 +777,11 @@ internal static partial class FrostUi
         float fieldHeight = Mathf.Max(minHeight * S, FieldText.CalcHeight(new GUIContent(value ?? ""), ContentWidth) + 8f);
         rect = GUILayoutUtility.GetRect(1f, fieldHeight, GUILayout.ExpandWidth(true));
         int id = Register(rect, true);
+        if (heldField == name && heldText != null) // written before the picker opened, down to the word that was being composed
+        {
+            value = heldText;
+            heldText = null;
+        }
         if (UsesBrowserField)
         {
             string typed = BrowserField(name, value ?? "", limit, rect, id);
@@ -783,8 +794,17 @@ internal static partial class FrostUi
             focusTextField = name;
             GUI.FocusControl(name);
         }
+        bool back = TakesFieldBack(name) && Event.current.type == EventType.Repaint;
+        if (back) GUI.FocusControl(name);
         GUI.SetNextControlName(name);
         string result = GUI.TextArea(rect, value ?? "", limit, FieldText);
+        if (back && GUI.GetNameOfFocusedControl() == name)
+        {
+            var editor = (TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), GUIUtility.keyboardControl);
+            editor.cursorIndex = editor.selectIndex = Mathf.Clamp(heldCaret, 0, result.Length);
+            focus = id;
+            heldField = null;
+        }
         if (Event.current.type == EventType.Repaint)
         {
             bool editing = GUI.GetNameOfFocusedControl() == name;

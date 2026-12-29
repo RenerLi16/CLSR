@@ -9,6 +9,17 @@ using UnityEngine;
 // drafting and opening a card never move a label. Public values only.
 public sealed partial class ReviewStudyFlow
 {
+    /// <summary>The site names players read on this map, for stable IDs. Translate only when text is drawn.</summary>
+    private SiteNames Names => scenario != null && scenario.Spec != null ? SiteNames.For(scenario.Spec.RulesetId) : SiteNames.Stable;
+    /// <summary>A1 and the like are the same in every language; the older maps name their sites in words.</summary>
+    private string Shown(string id) => Loc.Authored(Names.Site(id));
+
+    private string BadgeAt(Vector2 pointer)
+    {
+        foreach (var badge in siteBadges) if (badge.Value.Contains(pointer)) return badge.Key;
+        return null;
+    }
+
     private readonly Dictionary<string, Rect> siteBadges = new Dictionary<string, Rect>();
     private readonly Dictionary<string, Rect> branchLabels = new Dictionary<string, Rect>();
     private readonly Dictionary<string, Transform> signAnchors = new Dictionary<string, Transform>();
@@ -153,7 +164,7 @@ public sealed partial class ReviewStudyFlow
     /// <summary>Press a sign to open its branch and press it again to close it. Empty ground closes it on release (HandleMapPointer).</summary>
     private void HandleBranchPointer(Event input)
     {
-        if (helpOpen || input.type != EventType.MouseDown || input.button != 0) return;
+        if (helpOpen || input.type != EventType.MouseDown || input.button != 0 || OverReport(input.mousePosition)) return;
         foreach (var label in branchLabels)
         {
             if (!label.Value.Contains(input.mousePosition)) continue;
@@ -296,7 +307,7 @@ public sealed partial class ReviewStudyFlow
         return new Vector2(Mathf.Round(width + 20f * s), Mathf.Round(NameLine + (total != null || DesignerView.TruthVisible ? CountLine : 0f) + (progress != null ? SmallLine : 0f) + 9f * s));
     }
 
-    private static float NoteLine => Mathf.Round(FrostUi.HudStrong.fontSize * 1.3f);
+    private static float SeenLine => Mathf.Round(FrostUi.HudSmall.fontSize * 1.4f);
     private static float NameLine => FrostUi.HudBranch.fontSize * 1.32f;
     private static float CountLine => FrostUi.HudCount.fontSize * 1.32f;
     private static float SmallLine => FrostUi.HudSmall.fontSize * 1.36f;
@@ -307,7 +318,7 @@ public sealed partial class ReviewStudyFlow
         boardText.Clear().Append(Loc.Revision).Append('/').Append(Screen.width).Append('x').Append(Screen.height).Append(map).Append(interactive).Append(DesignerView.TruthVisible);
         foreach (PublicNode node in view.Nodes)
         {
-            boardText.Append(SiteText(node)).Append(HasScopeMark(node)).Append(NoteOn(node.Id).HasValue).Append(';'); // a note adds a line only on its owner's turn
+            boardText.Append(SiteText(node)).Append(HasScopeMark(node)).Append(SeenText(node)).Append(';'); // released counts add a line and may widen the badge
             if (node.BranchName != null) boardText.Append(SignText(node)).Append(';');
         }
         string key = boardText.ToString();
@@ -353,6 +364,7 @@ public sealed partial class ReviewStudyFlow
             blocked.Add(HudHelpRect);
         }
         else blocked.Add(ZoomControlsRect);
+        blocked.Add(LanguagePicker.Rect);
         foreach (PublicNode node in view.Nodes)
             if (scenario.TryGetSceneNode(node.Id, out RescueNode scene) && Project(camera, scene.transform.position, out Vector2 at)) sitePoints[node.Id] = at;
         foreach (Vector2 at in sitePoints.Values) discs.Add(Disc(at));
@@ -406,10 +418,12 @@ public sealed partial class ReviewStudyFlow
             foreach (PublicNode node in shown)
             {
                 Vector2 at = sitePoints[node.Id];
-                float height = line + (NoteOn(node.Id).HasValue ? NoteLine : 0f);
+                string seen = SeenText(node);
+                float height = line + (seen != null ? SeenLine : 0f);
                 // wide enough for the largest signed change, so a preview never resizes it
                 float width = FrostUi.Measure(node.IsReached ? Shown(node.Id) : Shown(node.Id) + "  +8" + LpUnit, FrostUi.HudSmall).x + 2f * pad.x + 3f * s + (node.IsReached ? 14f * s : 0f);
                 if (HasScopeMark(node)) width += 20f * s;
+                if (seen != null) width = Mathf.Max(width, FrostUi.Measure(seen, FrostUi.HudSmall).x + 2f * pad.x + 5f * s);
                 width = Mathf.Round(width);
                 scratchRects.Clear();
                 foreach (var other in siteBadges) if (other.Key != node.Id) scratchRects.Add(Grown(other.Value, 1.5f * s));
@@ -608,10 +622,15 @@ public sealed partial class ReviewStudyFlow
             if (accent.HasValue) FrostUi.Fill(new Rect(rect.x, rect.y, Mathf.Max(3f, 3f * s), rect.height), accent.Value);
             if (node.Id == selected) FrostUi.Border(rect, FrostUi.Amber, Mathf.Max(1.5f, 1.5f * s));
             FrostUi.Text(new Rect(rect.x + pad.x + 2f * s, rect.y + pad.y, rect.width, rect.height), text, FrostUi.HudSmall, strong || node.IsReached ? FrostUi.Enamel : FrostUi.Frost);
-            // the first line keeps its place; the owner's number, when there is one, stands under it
-            int? note = NoteOn(node.Id);
-            float middle = rect.y + (rect.height - (note.HasValue ? NoteLine : 0f)) * .5f;
-            if (note.HasValue) FrostUi.Text(new Rect(rect.x + pad.x + 2f * s, middle * 2f - rect.y - 2f * s, rect.width, NoteLine), note.ToString(), new GUIStyle(FrostUi.HudStrong) { alignment = TextAnchor.MiddleLeft, wordWrap = false }, FrostUi.NextBlue);
+            // the first line keeps its place; what players entered, when there is a number, stands under it in words
+            string seen = SeenText(node);
+            float middle = rect.y + (rect.height - (seen != null ? SeenLine : 0f)) * .5f;
+            if (seen != null)
+            {
+                var under = new Rect(rect.x + pad.x + 2f * s, middle * 2f - rect.y - 2f * s, rect.width - pad.x - 2f * s, SeenLine);
+                FrostUi.Text(under, seen, new GUIStyle(FrostUi.HudSmall) { alignment = TextAnchor.MiddleLeft, wordWrap = false }, FrostUi.NextBlue);
+                Anchor("seen:" + node.Id, under);
+            }
             if (HasScopeMark(node))
                 DrawScopeMark(new Vector2(rect.xMax - pad.x - (node.IsReached ? 21f : 8f) * s, middle), s);
             if (node.IsReached) // paid for: a tick in place of the price
@@ -619,15 +638,20 @@ public sealed partial class ReviewStudyFlow
             Anchor("label:" + node.Id, rect);
             Anchor("site:" + node.Id, Joined(rect, new Rect(at.x - SiteMark, at.y - SiteMark, 2f * SiteMark, 2f * SiteMark)));
         }
-        if (preview != null && siteBadges.ContainsKey(preview)) DrawPriceDetail(map, view.Get(preview), ToggleDelta(view, preview));
+        string pointed = preview ?? (interactive ? detailSite : null);
+        if (pointed != null && siteBadges.ContainsKey(pointed)) DrawSiteDetail(map, view.Get(pointed), preview != null ? ToggleDelta(view, preview) : (int?)null);
     }
 
-    /// <summary>What the badge alone cannot say about a pointed site: trail that has to be paid as well, or who was found there.</summary>
-    private void DrawPriceDetail(Rect map, PublicNode node, int change)
+    /// <summary>
+    /// What the badge alone cannot say about a pointed site: trail that has to be paid as well or who was found there
+    /// (while planning), and every count players entered, round by round.
+    /// </summary>
+    private void DrawSiteDetail(Rect map, PublicNode node, int? change)
     {
         int own = node.SiteCost ?? 0;
-        string text = node.IsReached ? (node.RescuedHere ?? 0) == 0 ? Loc.T("map.241", "No one found") : Loc.T("map.242", "{0} rescued", node.RescuedHere) :
-            !InDraft(node.Id) && change > own ? Loc.T("map.243", "Site {0} + trail {1}", Lp(own), Lp(change - own)) : null;
+        string text = !change.HasValue ? null : node.IsReached ? (node.RescuedHere ?? 0) == 0 ? Loc.T("map.241", "No one found") : Loc.T("map.242", "{0} rescued", node.RescuedHere) :
+            !InDraft(node.Id) && change > own ? Loc.T("map.243", "Site {0} + trail {1}", Lp(own), Lp(change.Value - own)) : null, reports = ReportDetail(node);
+        if (reports != null) text = text == null ? reports : text + "\n" + reports;
         if (text == null) return;
         float s = FrostUi.S, gap = 3f * s;
         Vector2 pad = BadgePad, size = FrostUi.Measure(text, FrostUi.HudSmall) + new Vector2(2f * pad.x, 2f * pad.y);
@@ -704,7 +728,7 @@ public sealed partial class ReviewStudyFlow
         // progress while it is still open, then simply how many different sites were looked at
         if (known) rows.Add((null, Loc.T("map.247", "Sites observed"), root.BranchVerified ? root.BranchSitesObserved.ToString() : observed));
         rows.Add((null, Loc.T("map.252", "Trail ends left"), outlook.LeavesLeft.ToString()));
-        if (!outlook.AllReached) rows.Add((null, Loc.T("map.253", "Average route"), outlook.AveragePrice.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + LpUnit));
+        if (!outlook.AllReached) rows.Add((null, Loc.T("map.253", "Average LP"), outlook.AveragePrice.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)));
 
         float nameWidth = 0f, valueWidth = 0f, row = FrostUi.HudText.fontSize * 1.5f, head = FrostUi.HudBranch.fontSize * 1.6f;
         foreach (var (_, name, value) in rows)

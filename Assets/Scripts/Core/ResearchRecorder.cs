@@ -57,7 +57,7 @@ namespace CLSR.Simulation
             lastMs = Math.Max(lastMs, (long)Math.Round(Math.Max(0, seconds) * 1000));
             var row = new ResearchRow();
             row.Set("schema_version", ResearchSchema.Version).Set("survey_version", info.SurveyVersion).Set("build_version", info.BuildVersion)
-                .Set("ruleset", info.Ruleset).Set("session_id", SessionId).Set("run_kind", info.RunKind).Set("session_mode", info.SessionMode)
+                .Set("ruleset", info.Ruleset).Set("observation_protocol", StudyProtocol.ObservationProtocol).Set("session_id", SessionId).Set("run_kind", info.RunKind).Set("session_mode", info.SessionMode)
                 .Set("condition", info.Condition).Set("condition_source", info.ConditionSource)
                 .Set("scenario_id", ScenarioId).Set("scenario_index", ScenarioIndex)
                 .Set("pacing_mode", StudyProtocol.PacingMode).Set("skip_timers", info.SkipTimers).Set("platform_class", info.PlatformClass)

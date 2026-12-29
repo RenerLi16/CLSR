@@ -22,6 +22,7 @@ public sealed partial class ReviewStudyFlow
     private GUIStyle tacticalLabel, tacticalSmall, tacticalTiny, tacticalHeading, tacticalValue,
         tacticalCentered, tacticalTimer, tacticalTooltip;
     private float tacticalStyleScale;
+    private int tacticalStyleLanguage = -1;
     private bool tacticalMenuOpen;
     private bool tacticalRoutesVisible = true;
     private bool tacticalNoticeInitialized;
@@ -108,8 +109,8 @@ public sealed partial class ReviewStudyFlow
     }
 
     private string TacticalPhaseName() => phase switch {
-        Phase.Practice => Loc.T("tactical.1517", "PRACTICE PLANNING ACTIVE"),
-        Phase.PracticeResult => Loc.T("tactical.1518", "PRACTICE SEARCH COMPLETE"),
+        Phase.Practice => Loc.T("tactical.1517", "TUTORIAL PLANNING ACTIVE"),
+        Phase.PracticeResult => Loc.T("tactical.1518", "TUTORIAL SEARCH COMPLETE"),
         Phase.Discuss => Loc.T("tactical.1519", "TEAM PLANNING ACTIVE"),
         Phase.Reconsider => Loc.T("tactical.1520", "RECONSIDERATION WINDOW ACTIVE"),
         Phase.FinalPlan => Loc.T("tactical.1521", "FINAL PLAN AUTHORIZATION"),
@@ -152,8 +153,9 @@ public sealed partial class ReviewStudyFlow
     private void EnsureTacticalStyles()
     {
         float s = TacticalScale;
-        if (tacticalLabel != null && Mathf.Approximately(tacticalStyleScale, s)) return;
+        if (tacticalLabel != null && Mathf.Approximately(tacticalStyleScale, s) && tacticalStyleLanguage == Loc.Revision) return;
         tacticalStyleScale = s;
+        tacticalStyleLanguage = Loc.Revision;
         int regular = Mathf.Clamp(Mathf.RoundToInt(12f * s), 10, 22);
         tacticalLabel = new GUIStyle(GUI.skin.label) {
             font = StudyFont, fontSize = regular, wordWrap = false,
@@ -194,7 +196,7 @@ public sealed partial class ReviewStudyFlow
         {
             int cost = IsLitePlanning ? PlanCost(draft) : 0;
             DrawTacticalMetric(panel, 47f, Loc.T("tactical.1529", "BALANCE"), $"{game.LogisticsRemaining}");
-            DrawTacticalMetric(panel, 67f, Loc.T("tactical.1531", "PLAN COST"), cost > game.LogisticsRemaining
+            DrawTacticalMetric(panel, 67f, Loc.T("tactical.1531", "PLAN LP"), cost > game.LogisticsRemaining
                 ? Loc.T("tactical.1532", "{0} (short {1})", cost, cost - game.LogisticsRemaining) : Loc.T("tactical.1533", "{0} · {1} teams", cost, draft.Count));
             DrawTacticalMetric(panel, 87f, Loc.T("tactical.1534", "ROUND"), $"{DisplayRound} / {game.TotalDays}");
             return;
@@ -247,7 +249,7 @@ public sealed partial class ReviewStudyFlow
     }
 
     private string TacticalStageLabel() => phase switch {
-        Phase.Practice => Loc.T("tactical.1542", "PRACTICE"),
+        Phase.Practice => Loc.T("tactical.1542", "TUTORIAL ROUND"),
         Phase.PracticeResult => Loc.T("tactical.1543", "RESULT"),
         Phase.Discuss => Loc.T("tactical.1544", "DISCUSS"),
         Phase.Reconsider => Loc.T("tactical.1545", "RECONSIDER"),
@@ -459,7 +461,7 @@ public sealed partial class ReviewStudyFlow
         if (TacticalButton(new Rect(bar.x, bar.y + 3 * cell, bar.width, cell), Loc.T("tactical.1558", "CLEAR"), Loc.T("tactical.1559", "Clear today's plan"),
             IsLitePlanning && draft.Count > 0))
         {
-            draft.Clear(); liteRouteSlots.Clear(); CloseLiteDraft(); error = null;
+            draft.Clear(); liteRouteSlots.Clear(); CloseLiteDraft(); Tell(null);
         }
     }
 
@@ -514,7 +516,7 @@ public sealed partial class ReviewStudyFlow
         }
 
         TacticalTextAt(new Rect(stats.x, stats.y, stats.width, 16f * s), Loc.T("dispatchUi.1568", "FIELD INTELLIGENCE"), tacticalHeading, TacticalMuted);
-        DrawTacticalInspectorMetric(stats, 20f, SharedRounds ? Loc.T("dispatchUi.1569", "SITE COST") : scenario.Spec.CumulativeCosts ? Loc.T("lite.1495", "Crossing cost") : Loc.T("dispatchUi.1570", "MINIMUM LP"),
+        DrawTacticalInspectorMetric(stats, 20f, SharedRounds ? Loc.T("dispatchUi.1569", "SITE LP") : scenario.Spec.CumulativeCosts ? Loc.T("lite.1495", "Crossing LP") : Loc.T("dispatchUi.1570", "MINIMUM LP"),
             Known(SharedRounds ? known?.SiteCost : known?.KnownDifficulty));
         DrawTacticalInspectorMetric(stats, 39f, Loc.T("dispatchUi.1571", "SURVIVORS HERE"), Known(known?.KnownRemainingHere));
         bool frontier = known != null && !known.KnownRemainingBeyond.HasValue && known.KnownBranchRemaining.HasValue;
@@ -569,7 +571,7 @@ public sealed partial class ReviewStudyFlow
         bool shared = SharedRounds;
         int budget = shared ? game.LogisticsRemaining : Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining);
         int used = shared ? PlanCost(draft) : draft.Sum(leg => leg.assignedGroups);
-        TacticalTextAt(line1, shared ? Loc.T("dispatchUi.1583", "PLAN  {0}/{1} PTS · {2} TEAMS", used, budget, draft.Count) + (used > budget ? Loc.T("dispatchUi.1584", " · SHORT {0}", used - budget) : "")
+        TacticalTextAt(line1, shared ? Loc.T("dispatchUi.1583", "PLAN  {0}/{1} LP · {2} TEAMS", used, budget, draft.Count) + (used > budget ? Loc.T("dispatchUi.1584", " · SHORT {0}", used - budget) : "")
                 : Loc.T("dispatchUi.1585", "PLAN  {0}/{1} LP · {2}/{3} TEAMS", used, budget, draft.Count, game.MaxExpeditionsPerDay),
             tacticalHeading, used > budget ? TacticalDanger : TacticalGold);
         string detail;
@@ -624,16 +626,16 @@ public sealed partial class ReviewStudyFlow
             // Destinations only: OK adds the selected site to the plan; there are no per-team points.
             if (TacticalButton(Cell(0), Loc.T("dispatchUi.1593", "OK"), Loc.T("dispatchUi.1594", "Add this destination to the plan"), IsLitePlanning && liteDestination != null &&
                 assignment == null)) { ToggleDestination(liteDestination.nodeId); CloseLiteDraft(); }
-            TacticalButton(Cell(1), "+", Loc.T("dispatchUi.1595", "No per-team points in this game"), false);
-            TacticalButton(Cell(2), "−", Loc.T("dispatchUi.1595", "No per-team points in this game"), false);
+            TacticalButton(Cell(1), "+", Loc.T("dispatchUi.1595", "No per-team LP in this game"), false);
+            TacticalButton(Cell(2), "−", Loc.T("dispatchUi.1595", "No per-team LP in this game"), false);
         }
         else
         {
             if (TacticalButton(Cell(0), Loc.T("dispatchUi.1593", "OK"), Loc.T("dispatchUi.1596", "Add or save this dispatch"), IsLitePlanning && liteDestination != null &&
                 max > 0 && liteDraftPoints >= 1 && liteDraftPoints <= max)) SaveLiteDraft(liteDestination.nodeId, assignment, max);
-            if (TacticalButton(Cell(1), "+", Loc.T("dispatchUi.1597", "Add one logistics point"), IsLitePlanning && liteDestination != null && liteDraftPoints < max))
+            if (TacticalButton(Cell(1), "+", Loc.T("dispatchUi.1597", "Add 1 LP"), IsLitePlanning && liteDestination != null && liteDraftPoints < max))
                 liteDraftPoints++;
-            if (TacticalButton(Cell(2), "−", Loc.T("dispatchUi.1598", "Remove one logistics point"), IsLitePlanning && liteDestination != null && liteDraftPoints > 1))
+            if (TacticalButton(Cell(2), "−", Loc.T("dispatchUi.1598", "Remove 1 LP"), IsLitePlanning && liteDestination != null && liteDraftPoints > 1))
                 liteDraftPoints--;
         }
         if (TacticalButton(Cell(3), Loc.T("dispatchUi.1599", "CTR"), Loc.T("dispatchUi.1600", "Center camera on selection"), selected != null && Camera.main != null))
@@ -647,7 +649,7 @@ public sealed partial class ReviewStudyFlow
         }
         if (TacticalButton(Cell(7), Loc.T("dispatchUi.1604", "CLR"), Loc.T("dispatchUi.1605", "Clear all dispatches"), IsLitePlanning && draft.Count > 0))
         {
-            draft.Clear(); liteRouteSlots.Clear(); CloseLiteDraft(); error = null;
+            draft.Clear(); liteRouteSlots.Clear(); CloseLiteDraft(); Tell(null);
         }
         string advance = IsLiteResult ? Loc.T("dispatchUi.1606", "NEXT") : Loc.T("dispatchUi.1607", "GO");
         if (TacticalButton(Cell(8), advance, IsLiteResult ? Loc.T("round.216", "Continue") : Loc.T("dispatchUi.1608", "Authorize the current plan"), ready, false, true))

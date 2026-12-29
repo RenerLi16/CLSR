@@ -90,9 +90,9 @@ static partial class Information
                     for (int slot = 0; slot < 3; slot++)
                     {
                         int i = day.Looks[slot];
-                        if (i < 0) { Check(game.SkipObservation(slot), "skip"); continue; }
+                        if (i < 0) continue; // a strategy without a look: the slot stays open and adds nothing. A player could not do that
                         string id = t.Ids[i];
-                        Check(game.BeginObservation(slot, id) == ObservationError.None && game.CompleteObservation(slot)
+                        Check(game.BeginObservation(slot, id) == ObservationError.None && game.CompleteObservation(slot) && game.SubmitReport(slot, day.Reported[slot] < 0 ? SightAnswer.Unsure : day.Reported[slot])
                             && game.RemainingHere(id) == y.Layout.Survivors[i], "private look");
                         Check(game.WasScoped(id) == ((seen & (1 << i)) != 0), "premature release");
                     }

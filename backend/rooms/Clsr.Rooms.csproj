@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    The room service for three-player online games. It compiles the game's own engine-independent rules
+    (Assets/Scripts/Core) and the scenario reader of the offline tools. No Unity, no Unity assemblies.
+    In a deployment bundle (deploy/make_bundle.py) the shared sources lie in shared/ beside this file.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>CLSR.Rooms</RootNamespace>
+    <AssemblyName>clsr-rooms</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <SharedRoot Condition="Exists('$(MSBuildProjectDirectory)/shared/Core')">$(MSBuildProjectDirectory)/shared</SharedRoot>
+    <CoreSource Condition="'$(SharedRoot)' != ''">$(SharedRoot)/Core</CoreSource>
+    <CoreSource Condition="'$(SharedRoot)' == ''">$(MSBuildProjectDirectory)/../../Assets/Scripts/Core</CoreSource>
+    <LoaderSource Condition="'$(SharedRoot)' != ''">$(SharedRoot)/ScenarioAssetLoader.cs</LoaderSource>
+    <LoaderSource Condition="'$(SharedRoot)' == ''">$(MSBuildProjectDirectory)/../../Tools/CLSR.Offline/ScenarioAssetLoader.cs</LoaderSource>
+    <ScenarioAsset Condition="'$(SharedRoot)' != ''">$(SharedRoot)/S3_CedarValley.asset</ScenarioAsset>
+    <ScenarioAsset Condition="'$(SharedRoot)' == ''">$(MSBuildProjectDirectory)/../../Assets/Scenario Data/S3_CedarValley.asset</ScenarioAsset>
+    <PublicBoards Condition="'$(SharedRoot)' != ''">$(SharedRoot)</PublicBoards>
+    <PublicBoards Condition="'$(SharedRoot)' == ''">$(MSBuildProjectDirectory)/../stage5/resources</PublicBoards>
+    <Chinese Condition="'$(SharedRoot)' != ''">$(SharedRoot)/zh-Hans.txt</Chinese>
+    <Chinese Condition="'$(SharedRoot)' == ''">$(MSBuildProjectDirectory)/../../Assets/Resources/CLSRText/zh-Hans.txt</Chinese>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;Rooms/*.cs;Storage/*.cs;Support/*.cs;Research/*.cs;Http/*.cs" />
+    <Compile Include="$(CoreSource)/*.cs" Link="Core/%(Filename)%(Extension)" />
+    <Compile Include="$(LoaderSource)" Link="Core/ScenarioAssetLoader.cs" />
+    <!-- Server-only data, inside the assembly: the map with its hidden values never lies beside a public file. -->
+    <EmbeddedResource Include="$(ScenarioAsset)" LogicalName="scenario.asset" />
+    <EmbeddedResource Include="$(PublicBoards)/board_*.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Chinese)" LogicalName="zh-Hans.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
+    <PackageReference Include="AWSSDK.SecurityToken" Version="4.1.100.1" />
+  </ItemGroup>
+</Project>

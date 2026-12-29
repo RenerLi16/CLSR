@@ -136,7 +136,7 @@ public class MapLabelStyler : MonoBehaviour
     {
         Text t = p.Texts[0];
         if (t == null) return;
-        string key = t.text + t.alignment;
+        string key = t.text + t.alignment + (t.font != null ? t.font.name : "");
         var tr = (RectTransform)t.transform;
         if (key == p.Last && p.Back.sizeDelta != Vector2.zero) return;
         p.Last = key;

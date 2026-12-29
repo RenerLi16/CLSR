@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 
 from ..openai_provider import DEFAULT_MODEL, ENDPOINT, MAX_REPLY, MODELS, NoRedirect, ProviderFailure
-from .choices import simulate
+from . import choices, insights
 from .prompt import provider_payload
 
 
@@ -52,7 +52,7 @@ class SimulationProvider:
         self.totals = UsageTotals()
 
     def choose(self, analysis):
-        return simulate(analysis), None
+        return (insights if analysis.request.reports else choices).simulate(analysis), None
 
 
 class OpenAIProvider:

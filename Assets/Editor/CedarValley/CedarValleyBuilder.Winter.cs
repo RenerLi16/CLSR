@@ -4,15 +4,14 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Winter art pass: shared winter materials, the mixed frosted forest (broadleaf + conifer +
+// Winter art pass: shared winter materials, the mixed forest (broadleaf + conifer +
 // understory) with long baked sun shadows, kit material remapping (snow on roofs), the
 // runtime atmosphere and quieter trail markings. Gameplay objects are never moved here.
 internal static partial class CedarValleyBuilder
 {
     private static CedarForestBiome biome;
     private static Material matTwigs, matBark;
-    private static MeshBuilder[] decFarWood, decFarCards, decMidWood, decMidCards, decCloseWood, decCloseCards;
-    private static MeshBuilder[] spraysTpl;
+    private static MeshBuilder[] shrubWood, shrubCards, shrubCloseCards; // by form; empty for trees
     private static float shadowK = 2.25f; // shadow length per metre of height (1 / tan(sun elevation))
 
     // ================================================================== materials
@@ -24,37 +23,12 @@ internal static partial class CedarValleyBuilder
         biome = CedarForestBiome.LoadOrCreate();
         shadowK = 1f / Mathf.Tan(biome.shadowSunElevation * Mathf.Deg2Rad);
 
-        matGround = WMat("Ground", "CLSR/Winter Ground");
-        matGround.SetTexture("_SnowTex", CedarTextures.FreshSnow); matGround.SetFloat("_SnowTile", 8f);
-        matGround.SetTexture("_SnowNrm", CedarWinterTextures.SnowNrm);
-        matGround.SetTexture("_PackedTex", CedarTextures.PackedSnow); matGround.SetFloat("_PackedTile", 4f);
-        matGround.SetTexture("_SoilTex", CedarWinterTextures.Soil); matGround.SetFloat("_SoilTile", 5f);
-        matGround.SetTexture("_RockTex", CedarWinterTextures.Rock); matGround.SetFloat("_RockTile", 7f);
-        matGround.SetTexture("_RockNrm", CedarWinterTextures.RockNrm);
-        matGround.SetTexture("_MacroTex", CedarTextures.Macro); matGround.SetFloat("_MacroTile", 180f);
-        matGround.SetColor("_RockTint", new Color(.96f, .96f, .97f));
-        matGround.SetColor("_SnowColor", new Color(.93f, .94f, .95f));
-        matGround.SetFloat("_NormalStrength", .6f);
-        matGround.SetColor("_ShadeSnow", new Color(.8f, .82f, .86f));
-
-        matIce = WMat("RiverIce", "CLSR/Winter River Ice");
-        matIce.SetTexture("_MainTex", CedarTextures.Ice);
-        matIce.SetTexture("_MacroTex", CedarTextures.Macro);
-        matIce.SetTexture("_SnowTex", CedarTextures.FreshSnow);
-        matIce.SetTexture("_SnowNrm", CedarWinterTextures.SnowNrm);
-        matIce.SetColor("_IceDeep", new Color(.5f, .56f, .6f));
-        matIce.SetColor("_IcePale", new Color(.78f, .81f, .84f));
-
-        matTrailbed = WMat("Trailbed", "CLSR/Winter Decal");
-        matTrailbed.SetTexture("_MainTex", CedarWinterTextures.TrailEarth); matTrailbed.SetFloat("_MainWorld", 0f);
-        matTrailbed.SetTexture("_NoiseTex", CedarTextures.Macro); matTrailbed.SetFloat("_NoiseTile", 7f);
-        matTrailbed.SetFloat("_EdgeBreak", 1.1f);
-        matTrailbed.SetColor("_Color", Color.white);
+        LandscapeMaterials();
 
         matTrampled = WMat("TrampledSnow", "CLSR/Winter Decal");
         matTrampled.SetTexture("_MainTex", CedarTextures.PackedSnow); matTrampled.SetFloat("_MainWorld", 1f); matTrampled.SetFloat("_MainTile", 4f);
         matTrampled.SetTexture("_NoiseTex", CedarTextures.Macro); matTrampled.SetFloat("_NoiseTile", 5f);
-        matTrampled.SetColor("_Color", new Color(0.95f, 0.93f, 0.9f, 0.9f));
+        matTrampled.SetColor("_Color", new Color(0.9f, 0.875f, 0.84f, 0.8f));
 
         Material Lit(string name, Texture tex, bool world, float tile, float autoSnow, float start)
         {
@@ -75,7 +49,7 @@ internal static partial class CedarValleyBuilder
         matShard.SetColor("_Color", new Color(.78f, .81f, .84f));
 
         matShadow = WMat("CastShadow", "CLSR/Winter Cast Shadow");
-        matShadow.SetTexture("_MainTex", CedarWinterTextures.ShadowAtlas); matShadow.SetFloat("_Strength", 1.4f);
+        matShadow.SetTexture("_MainTex", CedarWinterTextures.ShadowAtlas); matShadow.SetFloat("_Strength", 1.25f);
 
         matBark = Lit("Bark", CedarWinterTextures.Bark, false, 1f, 0f, .7f);
         matBark.SetTextureScale("_MainTex", new Vector2(.35f, 1.6f));
@@ -105,19 +79,15 @@ internal static partial class CedarValleyBuilder
 
     private static void PrepareBroadleafLod()
     {
+        // the broadleaf trees are templates like the conifers; only the shrubs are prepared here
         int n = CedarDeciduous.Forms.Length;
-        decFarWood = new MeshBuilder[n]; decFarCards = new MeshBuilder[n];
-        decMidWood = new MeshBuilder[n]; decMidCards = new MeshBuilder[n];
-        decCloseWood = new MeshBuilder[n]; decCloseCards = new MeshBuilder[n];
+        shrubWood = new MeshBuilder[n]; shrubCards = new MeshBuilder[n]; shrubCloseCards = new MeshBuilder[n];
         for (int v = 0; v < n; v++)
         {
-            CedarDeciduous.Build(v, 0, out decFarWood[v], out decFarCards[v]);
-            CedarDeciduous.Build(v, 1, out decMidWood[v], out decMidCards[v]);
-            CedarDeciduous.Build(v, 2, out decCloseWood[v], out decCloseCards[v]);
-            Info($"{CedarDeciduous.Forms[v].Name}: far {Tris(decFarWood[v]) + Tris(decFarCards[v])}, mid {Tris(decMidWood[v]) + Tris(decMidCards[v])}, +close {Tris(decCloseWood[v]) + Tris(decCloseCards[v])} tris");
+            if (!CedarDeciduous.Forms[v].Shrub) continue;
+            CedarDeciduous.Build(v, 1, out shrubWood[v], out shrubCards[v]);
+            CedarDeciduous.Build(v, 2, out _, out shrubCloseCards[v]);
         }
-        spraysTpl = new MeshBuilder[CedarConifers.Forms.Length];
-        for (int v = 0; v < spraysTpl.Length; v++) spraysTpl[v] = CedarConifers.BuildSprays(v);
     }
 
     // ================================================================== kit props
@@ -218,6 +188,7 @@ internal static partial class CedarValleyBuilder
         public Vector3 Pos;
         public float Yaw, Scale, Height, Crown, CrownBase;
         public Color Tint;
+        public int Snow;      // snow level, 0 nearly bare .. 3 laden (see TreeSnow)
     }
 
     private static float S01(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
@@ -230,13 +201,13 @@ internal static partial class CedarValleyBuilder
     {
         var p = new Vector2(t.x, t.z);
         float rd = model.RidgeDistance(p, out float crest);
-        float slope = model.Slope(Mathf.Clamp(Mathf.RoundToInt((p.x - CedarModel.X0) / CedarModel.Step), 0, model.NX - 1),
+        float slope = model.PlacementSlope(Mathf.Clamp(Mathf.RoundToInt((p.x - CedarModel.X0) / CedarModel.Step), 0, model.NX - 1),
                                   Mathf.Clamp(Mathf.RoundToInt((p.y - CedarModel.Z0) / CedarModel.Step), 0, model.NZ - 1));
         float density = model.Sample(model.Forest, p.x, p.y);
         float trail = model.Sample(model.TrailDist, p.x, p.y);
         float meadow = model.MeadowMask(p);
         float river = RiverEdge(p);
-        float elevation = model.Surface(p.x, p.y);
+        float elevation = model.PlacementSurface(p.x, p.y);
         float r1 = CedarNoise.Rand(ix, iy, 1201), r2 = CedarNoise.Rand(ix, iy, 1202), r3 = CedarNoise.Rand(ix, iy, 1203);
         float r4 = CedarNoise.Rand(ix, iy, 1205);
         float edge = Mathf.Max(Mathf.Clamp01((0.42f - density) / 0.25f), Mathf.Max(Mathf.Clamp01((8f - trail) / 4f), meadow));
@@ -320,7 +291,7 @@ internal static partial class CedarValleyBuilder
             // dense, continuous stands inside the woodland field; sparse transitional edges
             float establishment = Mathf.Clamp01(f * Mathf.Lerp(.9f, 2.6f, Mathf.SmoothStep(0f, 1f, f * 2.2f)));
             if (f < .016f || R(sample, 31, 903) > establishment) continue;
-            if (model.Sample(model.TrailDist, x, z) < 4.1f || model.SurfaceNormal(x, z).y < .83f) continue;
+            if (model.Sample(model.TrailDist, x, z) < 4.1f || model.PlacementNormal(x, z).y < .83f) continue;
             if (RiverEdge(p) < 5.5f) continue;
             var candidate = new Vector4(x, model.Surface(x, z), z, 0f);
             TreePick tree = ChooseTree(candidate, sample, 37);
@@ -363,7 +334,7 @@ internal static partial class CedarValleyBuilder
             var point = new Vector2(jx, jz);
             float edge = RiverEdge(point);
             float y = CedarMeshes.ApronSurface(model, jx, jz);
-            float up = model.SurfaceNormal(jx, jz).y;
+            float up = model.PlacementNormal(jx, jz).y;
             float d = model.WoodlandClimate(point, y, Mathf.Sqrt(Mathf.Max(0f, 1f - up * up)) / Mathf.Max(.1f, up), edge);
             if (R(a, b, 913) > d * d * .74f) continue;
             var key = new Vector2Int(Mathf.FloorToInt(jx / 128f), Mathf.FloorToInt(jz / 128f));
@@ -377,15 +348,15 @@ internal static partial class CedarValleyBuilder
                 int v = R(a, b, 919) < .4f ? 0 : R(a, b, 919) < .7f ? 2 : 1;
                 float h = CedarDeciduous.Forms[v].Height * Mathf.Lerp(.75f, 1.1f, R(a, b, 914));
                 Matrix4x4 m = Matrix4x4.TRS(new Vector3(jx, y - 0.2f, jz), rot, Vector3.one * (h / CedarDeciduous.Forms[v].Height));
-                batch.wood.Append(decFarWood[v], m);
-                batch.cards.Append(decFarCards[v], m);
+                AppendTree(batch.wood, batch.cards, broadleafTpl[v], TreeSet.Far, m, Outskirt(a, b), SnowLevel(point, 1, v, a, b));
             }
             else
             {
                 float h = Mathf.Lerp(7f, 12f, R(a, b, 914));
                 int variant = Mathf.Min(CedarConifers.Forms.Length - 1, (int)(R(a, b, 917) * CedarConifers.Forms.Length));
                 if (variant is 2 or 6) h *= .55f;
-                batch.con.Append(farTpl[variant], Matrix4x4.TRS(new Vector3(jx, y - 0.2f, jz), rot, Vector3.one * (h / CedarConifers.Forms[variant].Height)));
+                AppendTree(batch.con, batch.cards, coniferTpl[variant], TreeSet.Far,
+                    Matrix4x4.TRS(new Vector3(jx, y - 0.2f, jz), rot, Vector3.one * (h / CedarConifers.Forms[variant].Height)), Outskirt(a, b), SnowLevel(point, 0, variant, a, b));
             }
             fc++;
         }
@@ -401,7 +372,13 @@ internal static partial class CedarValleyBuilder
             if (cards.vertexCount > 0) MeshObject(n + " broadleaf crowns", outskirts, cards, matTwigs);
         }
         if (surroundMeshes.Count > 0) SaveForestMeshes("ForestSurroundTiers", surroundMeshes);
-        Info("forest: " + trees.Count + " trees (" + broad + " frosted broadleaf) in " + tierChunks.Count + " tiered chunks; surround " + fc + " trees in " + surround.Count + " batches");
+        Info("forest: " + trees.Count + " trees (" + broad + " broadleaf) in " + tierChunks.Count + " tiered chunks; surround " + fc + " trees in " + surround.Count + " batches");
+    }
+
+    private static Color Outskirt(int a, int b)
+    {
+        float g = Mathf.Lerp(.86f, 1f, R(a, b, 920)), w = R(a, b, 921);
+        return new Color(g * Mathf.Lerp(.92f, 1f, w), g, g * Mathf.Lerp(1f, .92f, w), 0f);
     }
 
     /// <summary>Long baked cast shadow of a tree crown and trunk along the low sun, plus a soft contact blob.</summary>
@@ -439,34 +416,21 @@ internal static partial class CedarValleyBuilder
         foreach (var (t, ix, iy) in placements)
         {
             TreePick tr = ChooseTree(t, ix, iy);
+            tr.Snow = SnowLevel(new Vector2(tr.Pos.x, tr.Pos.z), tr.Kind, tr.Variant, ix, iy);
             Matrix4x4 m = Matrix4x4.TRS(tr.Pos, Quaternion.Euler(0f, tr.Yaw, 0f), Vector3.one * tr.Scale);
             Vector2 p = new Vector2(tr.Pos.x, tr.Pos.z);
             float pathDistance = model.Sample(model.TrailDist, p.x, p.y);
             bool besideTrail = pathDistance <= 14f;
-            if (tr.Kind == 0)
-            {
-                conifers++;
-                AppendTinted(far, farTpl[tr.Variant], m, tr.Tint);
-                AppendTinted(mid, (besideTrail ? midTpl : fieldTpl)[tr.Variant], m, tr.Tint);
-                // needle sprays break the solid boughs into snowy foliage wherever mid zoom shows them
-                AppendTinted(besideTrail ? midCards : closeCards, spraysTpl[tr.Variant], m, tr.Tint);
-                if (besideTrail || R(ix, iy, 1299) < .29f)
-                    AppendTinted(close, closeTpl[tr.Variant], m, tr.Tint);
-            }
-            else
-            {
-                broadleaf++;
-                int v = tr.Variant;
-                AppendTinted(farWood, decFarWood[v], m, tr.Tint);
-                AppendTinted(farCards, decFarCards[v], m, tr.Tint);
-                AppendTinted(midWood, decMidWood[v], m, tr.Tint);
-                AppendTinted(midCards, decMidCards[v], m, tr.Tint);
-                if (besideTrail || R(ix, iy, 1299) < .6f)
-                {
-                    AppendTinted(closeWood, decCloseWood[v], m, tr.Tint);
-                    AppendTinted(closeCards, decCloseCards[v], m, tr.Tint);
-                }
-            }
+            // Interior trees draw a subset of their limbs at mid zoom; the close tier adds the rest of
+            // the same limbs. Side shoots and hanging sprays attach to limbs that are already there.
+            TreeTemplate[] parts = tr.Kind == 0 ? coniferTpl[tr.Variant] : broadleafTpl[tr.Variant];
+            void Part(MeshBuilder wood, MeshBuilder crowns, TreeSet set) => AppendTree(wood, crowns, parts, set, m, tr.Tint, tr.Snow);
+            if (tr.Kind == 0) conifers++; else broadleaf++;
+            Part(tr.Kind == 0 ? far : farWood, farCards, TreeSet.Far);
+            Part(tr.Kind == 0 ? mid : midWood, midCards, besideTrail ? TreeSet.Mid : TreeSet.Field);
+            if (!besideTrail || tr.Kind == 1) Part(tr.Kind == 0 ? close : closeWood, closeCards, TreeSet.CloseField);
+            if (besideTrail || R(ix, iy, 1299) < (tr.Kind == 0 ? .29f : .6f))
+                Part(tr.Kind == 0 ? close : closeWood, closeCards, TreeSet.CloseDetail);
             TreeShadow(shadows, contact, p, tr);
             minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x); minZ = Mathf.Min(minZ, p.y); maxZ = Mathf.Max(maxZ, p.y);
 
@@ -477,15 +441,15 @@ internal static partial class CedarValleyBuilder
             {
                 float a = R(ix, iy, 1361) * Mathf.PI * 2f;
                 Vector2 q = p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (tr.Crown * (1.0f + .7f * R(ix, iy, 1362)) + .8f);
-                if (model.Sample(model.TrailDist, q.x, q.y) > 2.6f && RiverEdge(q) > 1.5f && model.SurfaceNormal(q.x, q.y).y > .8f)
+                if (model.Sample(model.TrailDist, q.x, q.y) > 2.6f && RiverEdge(q) > 1.5f && model.PlacementNormal(q.x, q.y).y > .8f)
                 {
                     int sv = R(ix, iy, 1363) < .55f ? 6 : 7;
                     float s = Mathf.Lerp(.7f, 1.25f, R(ix, iy, 1364));
                     Matrix4x4 sm = Matrix4x4.TRS(new Vector3(q.x, model.Surface(q.x, q.y) - .05f, q.y), Quaternion.Euler(0f, R(ix, iy, 1365) * 360f, 0f), Vector3.one * s);
                     Color st = new Color(.95f + .08f * R(ix, iy, 1366), .95f, .93f, 0f);
-                    AppendTinted(midWood, decMidWood[sv], sm, st);
-                    AppendTinted(midCards, decMidCards[sv], sm, st);
-                    AppendTinted(closeCards, decCloseCards[sv], sm, st);
+                    AppendTinted(midWood, shrubWood[sv], sm, st);
+                    AppendTinted(midCards, shrubCards[sv], sm, st);
+                    AppendTinted(closeCards, shrubCloseCards[sv], sm, st);
                     CedarMeshes.Shadow(contact, model, q + shadowDir * CedarDeciduous.Forms[sv].Height * s * shadowK * .45f, shadowDir,
                         CedarDeciduous.Forms[sv].Height * s * shadowK * .5f, CedarDeciduous.CrownRadius(sv) * s, biome.shadowStrength * .7f, ShadowTint, 1);
                     shrubs++;
@@ -523,7 +487,7 @@ internal static partial class CedarValleyBuilder
                     if (model.Sample(model.TrailDist, q.x, q.y) < 2.2f) continue;
                     float sz = (0.35f + 0.3f * CedarNoise.Rand(ix, iy, 1330 + k)) * tr.Scale;
                     Vector3 ground = new(q.x, model.Surface(q.x, q.y) - .02f, q.y);
-                    if (r > .84f && model.SurfaceNormal(q.x, q.y).y > .90f)
+                    if (r > .84f && model.PlacementNormal(q.x, q.y).y > .90f)
                     {
                         Vector3 stem = ground + Vector3.up * .07f;
                         Clump(clutter, stem, sz * .69f, sz * .42f, a * Mathf.Rad2Deg, new Vector2(.40625f, .5f));

@@ -11,7 +11,7 @@ public sealed partial class StartMenuController : MonoBehaviour
 
     private bool launched;
     private bool focusPlaced;
-    private Texture2D shade;
+    private Texture2D shade, roomShade;
 
     private void Awake()
     {
@@ -32,6 +32,8 @@ public sealed partial class StartMenuController : MonoBehaviour
     private void OnDestroy()
     {
         if (shade != null) Destroy(shade);
+        if (roomShade != null) Destroy(roomShade);
+        CLSR.Online.RoomBrowser.CloseField();
     }
 
     /// <param name="researcher">Open the researcher's setup instead of the participant's start page.</param>
@@ -54,10 +56,10 @@ public sealed partial class StartMenuController : MonoBehaviour
 
     private void DrawMenu()
     {
-        GuardLanguageInput();
+        LanguagePicker.Guard();
+        GuardRoomInput();
         FrostUi.EnsureHud();
         FrostUi.BeginScreen();
-        FrostUi.Modal = LanguageOpen;
         if (!focusPlaced)
         {
             FrostUi.SetFocus(0, false); // Enter works at once; the focus ring appears with keyboard use
@@ -79,11 +81,11 @@ public sealed partial class StartMenuController : MonoBehaviour
             titleSize = title.CalcSize(name);
         }
         float tracking = Mathf.Round(5f * s);
-        float subHeight = subtitle.CalcSize(new GUIContent(Subtitle)).y;
+        float subHeight = subtitleHeight; // the tallest of all languages, so the name above it never moves
         float titleGap = 6f * s, buttonGap = 74f * s;
         float buttonWidth = Mathf.Min(maxWidth, Mathf.Max(220f, 320f * s)), buttonHeight = Mathf.Max(48f, 72f * s);
         float total = titleSize.y + titleGap + subHeight + buttonGap + buttonHeight;
-        float y = Mathf.Round((h - total) * .46f);
+        float y = Mathf.Round(RoomsOpen ? Mathf.Min((h - total) * .46f, h * .045f) : (h - total) * .46f);
         TitleRect = new Rect((w - titleSize.x) * .5f, y, titleSize.x, titleSize.y);
         Lettering(TitleRect, GameTitle, title, 0f, s);
         float subWidth = TrackedWidth(Subtitle, subtitle, tracking);
@@ -91,16 +93,20 @@ public sealed partial class StartMenuController : MonoBehaviour
         Lettering(SubtitleRect, Subtitle, subtitle, tracking, s);
 
         ButtonRect = new Rect(Mathf.Round((w - buttonWidth) * .5f), Mathf.Round(SubtitleRect.yMax + buttonGap), buttonWidth, buttonHeight);
-        if (FrostUi.SolidButton(ButtonRect, ButtonLabel, button, !launched)) StartGame();
+        if (RoomsOpen)
+        {
+            DrawRooms(SubtitleRect.yMax + 14f * s);
+            LanguagePicker.Draw();
+            FrostUi.EndScreen();
+            return;
+        }
+        if (FrostUi.SolidButton(ButtonRect, ButtonLabel, button, !launched)) PressStart();
         // for the person running the session: quiet, apart from the players' one button, and after it in keyboard order
         Vector2 link = FrostUi.Measure(ResearcherLabel, FrostUi.HudSmall) + new Vector2(24f, 14f) * Mathf.Max(.8f, s);
         ResearcherRect = new Rect(w - link.x - 14f, h - link.y - 14f, link.x, link.y);
         if (FrostUi.FlatButton(ResearcherRect, ResearcherLabel, !launched, out _)) StartGame(true);
-        DrawLanguageButton(s);
-        PlaceLanguagePanel(s);
-        if (LanguageOpen) DrawLanguagePanel();
+        LanguagePicker.Draw();
         FrostUi.EndScreen();
-        ReturnLanguageFocus();
     }
 
     // ------------------------------------------------------------------ pieces
@@ -111,7 +117,7 @@ public sealed partial class StartMenuController : MonoBehaviour
     public Rect SubtitleRect { get; private set; }
 
     private GUIStyle title, subtitle, button;
-    private float stylesFor = -1f;
+    private float stylesFor = -1f, subtitleHeight;
     private int stylesLanguage = -1;
     private Texture2D still;
     private bool stillLoaded;
@@ -126,8 +132,11 @@ public sealed partial class StartMenuController : MonoBehaviour
             font = font, fontSize = Mathf.RoundToInt(size), alignment = TextAnchor.MiddleCenter, wordWrap = false,
             clipping = TextClipping.Overflow, normal = { textColor = FrostUi.Enamel },
         };
-        title = Make(FrostUi.SlabFont, 104f * s);
+        title = Make(FrostUi.NameFace, 104f * s); // a name, not a word: the same letters, size and place in every language
         subtitle = Make(FrostUi.SansStrongFont, Mathf.Max(17f, 33f * s));
+        subtitleHeight = 0f;
+        foreach (Language language in Languages.All)
+            subtitleHeight = Mathf.Max(subtitleHeight, new GUIStyle(subtitle) { font = FrostUi.FaceOf(language, true) ?? FrostUi.EnglishFace }.CalcSize(new GUIContent("H")).y);
         button = Make(FrostUi.SansStrongFont, Mathf.Max(18f, 28f * s));
     }
 
@@ -145,10 +154,10 @@ public sealed partial class StartMenuController : MonoBehaviour
                 : new Rect((1f - window / image) * .5f, 0f, window / image, 1f);
             GUI.DrawTextureWithTexCoords(new Rect(0, 0, w, h), still, uv, false);
         }
-        EnsureShade();
+        Texture2D tone = RoomsOpen ? roomShade ??= Shade(.22f, .42f, .60f, .42f) : shade ??= Shade(.08f, .37f, .42f, .27f);
         Color previous = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, still != null ? 1f : .55f);
-        GUI.DrawTexture(new Rect(0, 0, w, h), shade);
+        GUI.DrawTexture(new Rect(0, 0, w, h), tone);
         GUI.color = previous;
     }
 
@@ -184,19 +193,24 @@ public sealed partial class StartMenuController : MonoBehaviour
         Draw(Vector2.zero, FrostUi.Enamel);
     }
 
-    private void EnsureShade()
+    /// <summary>
+    /// One tone across the whole screen: <paramref name="least"/> everywhere, up to <paramref name="more"/> on top of it around
+    /// the height <paramref name="at"/> (0 is the top), fading over <paramref name="spread"/>. The rooms have more small text and
+    /// further down than the start page, so theirs is deeper and wider. It has no edge anywhere.
+    /// </summary>
+    private static Texture2D Shade(float least, float more, float at, float spread)
     {
-        if (shade != null) return;
         const int n = 128;
-        shade = new Texture2D(1, n, TextureFormat.RGBA32, false)
+        var shade = new Texture2D(1, n, TextureFormat.RGBA32, false)
             { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
         for (int y = 0; y < n; y++)
         {
             float t = 1f - y / (n - 1f); // 0 at the top of the screen
-            float band = Mathf.Exp(-Mathf.Pow((t - .42f) / .27f, 2f));
+            float band = Mathf.Exp(-Mathf.Pow((t - at) / spread, 2f));
             float edge = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.72f, 1f, t)) * .16f;
-            shade.SetPixel(0, y, new Color(.035f, .070f, .115f, Mathf.Clamp01(.08f + .37f * band + edge)));
+            shade.SetPixel(0, y, new Color(.035f, .070f, .115f, Mathf.Clamp01(least + more * band + edge)));
         }
         shade.Apply(false, true);
+        return shade;
     }
 }

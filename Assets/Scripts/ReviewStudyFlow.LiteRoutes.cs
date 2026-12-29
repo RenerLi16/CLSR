@@ -22,7 +22,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
     private List<(string target, int slot)> LiteShownRoutes()
     {
         liteShownRoutes.Clear();
-        if (IsLitePlanning || IsHudPlanning || SharedRounds && (phase == Phase.Intervention || phase == Phase.WaitForSupport))
+        if (IsLitePlanning || IsHudPlanning || SharedRounds && (phase == Phase.Intervention || phase == Phase.WaitForSupport || phase == Phase.Waiting))
             foreach (var expedition in draft) liteShownRoutes.Add((expedition.targetNodeId, LiteSlot(expedition.targetNodeId)));
         else if (IsLiteResult && SharedRounds && game.LastOutcome is DayOutcome outcome)
             for (int i = 0; i < outcome.Expeditions.Count; i++) liteShownRoutes.Add((outcome.Expeditions[i].Target, i));
@@ -62,7 +62,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         var routes = LiteShownRoutes();
         strokeKeyText.Clear();
         foreach (var node in scenario.CurrentScenario.nodes)
-            if (scenario.Simulation.IsReached(node.nodeId)) strokeKeyText.Append(node.nodeId).Append(' ');
+            if (scenario.IsReached(node.nodeId)) strokeKeyText.Append(node.nodeId).Append(' ');
         foreach (var (target, slot) in routes) strokeKeyText.Append(target).Append('#').Append(slot).Append(' ');
         strokeKeyText.Append('|').Append(preview);
         string key = strokeKeyText.ToString();
@@ -86,7 +86,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         const int visitedLane = -1;
         liteRouteEdges.Clear();
         foreach (var node in scenario.CurrentScenario.nodes)
-            if (scenario.Simulation.IsReached(node.nodeId)) liteRouteEdges[node.nodeId] = new List<int> { visitedLane };
+            if (scenario.IsReached(node.nodeId)) liteRouteEdges[node.nodeId] = new List<int> { visitedLane };
         foreach (var (target, slot) in routes)
             foreach (var node in scenario.GetPathFromCamp(target))
             {
@@ -98,7 +98,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
         // completed trail, each stretch once
         foreach (var node in scenario.CurrentScenario.nodes)
         {
-            if (!scenario.Simulation.IsReached(node.nodeId)) continue;
+            if (!scenario.IsReached(node.nodeId)) continue;
             if (Trace(camera, new[] { node.nodeId }, visitedLane, size)) strokes.AddRoute(strokeOffset, FrostUiTheme.VisitedSite, width, edge, FrostUiTheme.Coal);
         }
         foreach (var (target, slot) in routes)
@@ -114,7 +114,7 @@ public sealed partial class ReviewStudyFlow : MonoBehaviour
                 if (target != preview) foreach (var node in scenario.GetPathFromCamp(target)) kept.Add(node.nodeId);
             foreach (var node in scenario.GetPathFromCamp(preview))
             {
-                if (scenario.Simulation.IsReached(node.nodeId) || kept.Contains(node.nodeId)) continue;
+                if (scenario.IsReached(node.nodeId) || kept.Contains(node.nodeId)) continue;
                 int lane = removing ? LiteSlot(preview) : int.MinValue;
                 if (!Trace(camera, new[] { node.nodeId }, lane, size)) continue;
                 if (removing) strokes.Add(strokeOffset, FrostUiTheme.Coal, width * .42f);

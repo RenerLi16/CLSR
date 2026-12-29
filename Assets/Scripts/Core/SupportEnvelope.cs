@@ -7,17 +7,19 @@ using System.Text;
 namespace CLSR.Simulation
 {
     /// <summary>
-    /// Writes the rescue-support-v3 request (backend/stage5/contract.py). It serializes the immutable
+    /// Writes the rescue-support-v5 request (backend/stage5/contract.py). It serializes the immutable
     /// <see cref="GameHistory"/> field by field; no scene, form, log or simulation object can reach it.
     /// The service recomputes every number and rejects a request that disagrees with itself.
     /// Site IDs are written as the labels players see (<see cref="SiteNames"/>), translated once here; the caller
     /// translates the labels of a reply back. The board's ruleset says which rules apply. The envelope version
-    /// describes the format only. A branch total that is not confirmed is null. The locale chooses the language of the
+    /// describes the format only. A branch total that is not confirmed is null. Released answers are listed by site and round
+    /// without a player: the numbers entered, [0] when somebody saw nobody, and unsure_count, how many could not tell. Every
+    /// completed look has one of the two. The locale chooses the language of the
     /// message that comes back and nothing else: the service keeps it out of the model's input.
     /// </summary>
     public static class SupportEnvelope
     {
-        public const string Version = "rescue-support-v3";
+        public const string Version = "rescue-support-v5";
 
         public static string Build(GameHistory game, string condition, string provider, string requestId, string locale = null)
         {
@@ -25,12 +27,11 @@ namespace CLSR.Simulation
             CurrentRound now = game.Current;
             SiteNames names = SiteNames.For(game.Ruleset);
             string Site(string id) => Text(names.Site(id));
-            InterventionNote last = condition == StudyProtocol.ConstructiveDissent ? game.LastQuestion : null;
             string json = Object(
                 ("version", Text(Version)), ("game", Text(game.Token)), ("request_id", Text(requestId)), ("lock_id", Text(now.LockId)),
                 ("round", Number(now.Round)), ("condition", Text(condition)), ("provider", Text(provider)),
                 ("pins", Object(("prompt_version", Text(game.PromptVersion)), ("model", Text(game.Model)))),
-                ("last_shown", last == null ? "null" : Object(("question_id", Text(last.QuestionId)), ("phrasing_id", Text(last.PhrasingId)))),
+                ("shown", Array(game.ShownInsights, Text)),
                 ("input", Object(("board", Board(game, Site)), ("history", Array(game.Completed, r => Completed(r, Site))), ("current", Current(now, Site)))));
             // Last, and only when given: a request without it is the earlier format, answered in English.
             return locale == null ? json : json.Substring(0, json.Length - 1) + ",\"locale\":" + Text(locale) + "}";
@@ -38,9 +39,9 @@ namespace CLSR.Simulation
 
         private static string Board(GameHistory game, Func<string, string> site) => Object(
             ("ruleset", Text(game.Ruleset)), ("rounds", Number(game.Grants.Count)), ("grants", Array(game.Grants, g => Number(g))),
-            ("carry_limit", Number(game.CarryLimit)),
+            ("carry_limit", Number(game.CarryLimit)), ("population", Number(game.Population)),
             ("sites", Array(game.Sites, s => Object(("id", site(s.Id)), ("parent", site(s.Parent)), ("cost", Number(s.Cost))))),
-            ("branches", Array(game.Branches, b => Object(("root", site(b.Root)), ("name", Text(b.Name)), ("estimate", Number(b.Estimate))))));
+            ("branches", Array(game.Branches, b => Object(("root", site(b.Root)), ("name", Text(b.Name))))));
 
         private static string Completed(CompletedRound round, Func<string, string> site) => Object(
             ("round", Number(round.Round)), ("opening_lp", Number(round.OpeningLp)), ("grant", Number(round.Grant)),
@@ -63,7 +64,7 @@ namespace CLSR.Simulation
         private static string Proposals(IEnumerable<SupportProposal> proposals, Func<string, string> site)
         {
             List<string> anonymous = proposals.Select(p => Object(
-                ("targets", Array(p.Targets, site)), ("reason", Text(p.Reason)), ("branch", site(p.Branch)))).ToList();
+                ("targets", Array(p.Targets, site)), ("reason", Text(p.Reason)))).ToList();
             anonymous.Sort(StringComparer.Ordinal);
             return "[" + string.Join(",", anonymous) + "]";
         }
@@ -73,12 +74,14 @@ namespace CLSR.Simulation
             ("branches", Array(state.Branches, b => Object(
                 ("root", site(b.Root)), ("total", Number(b.Total)), ("confirmed", b.Confirmed ? "true" : "false"),
                 ("observed", Number(b.Observed)), ("rescued", Number(b.Rescued)), ("remaining", Number(b.Remaining))))),
-            ("quotes", Array(state.Quotes, q => Object(("id", site(q.Key)), ("alone", Number(q.Value))))));
+            ("quotes", Array(state.Quotes, q => Object(("id", site(q.Key)), ("alone", Number(q.Value))))),
+            ("reports", Array(state.Reports, r => Object(("id", site(r.Site)), ("round", Number(r.Round)), ("values", Array(r.Values, v => Number(v))), ("unsure_count", Number(r.Unsure))))));
 
         private static string Released(PublicRelease release, Func<string, string> site) => Object(
+            ("sites", Array(release.Sites, s => Object(("id", site(s.Site)), ("values", Array(s.Values, v => Number(v))), ("unsure_count", Number(s.Unsure))))),
             ("progress", Array(release.Progress, b => Object(("root", site(b.Root)), ("observed", Number(b.Observed))))),
             ("confirmed", Array(release.Confirmed, c => Object(
-                ("root", site(c.Root)), ("estimate_before", Number(c.EstimateBefore)), ("total", Number(c.Total))))));
+                ("root", site(c.Root)), ("total", Number(c.Total))))));
 
         private static string Plan(LockedPlan plan, Func<string, string> site) => Object(("targets", Array(plan.Targets, site)), ("cost", Number(plan.Cost)));
 

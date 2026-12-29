@@ -38,12 +38,63 @@ namespace CLSR.Simulation
         public string About { get; }
     }
 
-    /// <summary>The fixed header and event list of cedar_research_v1 (CEDAR_RESEARCH_CSV.md). A change needs a new version.</summary>
+    /// <summary>One versioned research file format: its columns in order and the events it accepts.</summary>
+    public sealed class ResearchTable
+    {
+        private readonly Dictionary<string, int> index = new Dictionary<string, int>();
+
+        public ResearchTable(string version, IReadOnlyList<ResearchColumn> columns, IReadOnlyDictionary<string, string> events)
+        {
+            Version = version;
+            Columns = columns;
+            Events = events;
+            var names = new List<string>();
+            foreach (ResearchColumn column in columns)
+            {
+                index.Add(column.Name, names.Count);
+                names.Add(column.Name);
+            }
+            Header = names;
+        }
+
+        public string Version { get; }
+        public IReadOnlyList<ResearchColumn> Columns { get; }
+        public IReadOnlyDictionary<string, string> Events { get; }
+        public IReadOnlyList<string> Header { get; }
+        public int IndexOf(string column) => index.TryGetValue(column ?? "", out int i) ? i : -1;
+
+        public string Dictionary(string title, string source)
+        {
+            var md = new StringBuilder("# ").Append(title).Append("\n\n");
+            md.Append("Generated from `").Append(source).Append("`. Schema `").Append(Version).Append("`, ")
+                .Append(Columns.Count).Append(" columns. A blank cell means missing or not applicable. Zero, `false` and `[]` are real values.\n\n");
+            string group = null;
+            foreach (ResearchColumn column in Columns)
+            {
+                if (column.Group != group)
+                {
+                    group = column.Group;
+                    md.Append("\n## ").Append(group).Append("\n\n| Column | Type | Meaning |\n| --- | --- | --- |\n");
+                }
+                md.Append("| `").Append(column.Name).Append("` | ").Append(column.Type.ToString().ToLowerInvariant()).Append(" | ").Append(column.About).Append(" |\n");
+            }
+            md.Append("\n## Events\n\n| `event_type` | What the row records |\n| --- | --- |\n");
+            foreach (KeyValuePair<string, string> entry in Events)
+                md.Append("| `").Append(entry.Key).Append("` | ").Append(entry.Value).Append(" |\n");
+            return md.ToString();
+        }
+    }
+
+    /// <summary>
+    /// The fixed header and event list of cedar_research_v2 (CEDAR_RESEARCH_CSV.md). A change needs a new version. The
+    /// earlier v1 files stay readable through <see cref="TableV1"/>. They were recorded with private notes and with
+    /// proposals before the release: a report column that v1 does not have was never asked, not skipped.
+    /// </summary>
     public static class ResearchSchema
     {
-        public const string Version = "cedar_research_v1";
+        public const string Version = "cedar_research_v2", EarlierVersion = "cedar_research_v1";
 
-        public static readonly IReadOnlyList<ResearchColumn> Columns = Build();
+        public static readonly IReadOnlyList<ResearchColumn> Columns = Build(true);
         public static readonly IReadOnlyList<string> Header = Names();
         private static readonly Dictionary<string, int> index = Index();
 
@@ -61,7 +112,7 @@ namespace CLSR.Simulation
             ["app_pause"] = "The window lost focus.",
             ["app_resume"] = "The window got focus back; pause_ms is the length of the interval.",
             ["public_state"] = "Snapshot of everything public. status: round_open, after_release or after_result.",
-            ["observations_released"] = "The round's private sightings were released together as branch progress.",
+            ["observations_released"] = "The round's sightings and answers were released together, once, after the third observation and before the first private proposal. The after_release public_state before it holds the reports by site.",
             ["branch_update"] = "A branch's public total or observation progress changed.",
             ["branch_verified"] = "A branch total was confirmed for the first time.",
             ["branch_card"] = "A branch sign was opened, switched or closed. action: pin, switch, close.",
@@ -76,7 +127,8 @@ namespace CLSR.Simulation
             ["look_settled"] = "The view reached full magnification and the ten seconds began.",
             ["look_focus"] = "One finished focus gesture (a drag, or a burst of wheel notches).",
             ["look_finish"] = "The look ended after its time: focus summary and people rendered in this view.",
-            ["look_skip"] = "The look was given up. status: skipped (chosen) or no_target (nothing in range).",
+            ["look_report"] = "The count prompt after a completed look was answered: report_status and, when submitted, reported_count exactly as entered.",
+            ["look_skip"] = "There was no look. status: no_target when nothing was in range, settled by the rules. Up to shared_reports_v1 also skipped: the player gave the look up.",
             ["look_interrupted"] = "The look ended before its time.",
             ["plan_edit"] = "One real change to a draft. action: add, remove, undo_add, undo_remove.",
             ["plan_reject"] = "A change or lock that was refused; the plan before and after is identical.",
@@ -96,7 +148,32 @@ namespace CLSR.Simulation
             ["session_complete"] = "The terminal row. session_status: completed, stopped, withdrawn or interrupted.",
         };
 
-        private static List<ResearchColumn> Build()
+        /// <summary>The single-device format as a table. Online rooms have their own (cedar_research_online_v2).</summary>
+        public static readonly ResearchTable Table = new ResearchTable(Version, Columns, Events);
+        /// <summary>The earlier format, for reading old files. Nothing writes it any more, and the two are never mixed in one file.</summary>
+        public static readonly ResearchTable TableV1 = new ResearchTable(EarlierVersion, Build(false), WithoutReports());
+
+        /// <summary>The table a file belongs to by its header, or null.</summary>
+        public static ResearchTable TableOf(IReadOnlyList<string> header)
+        {
+            foreach (ResearchTable table in new[] { Table, TableV1 })
+            {
+                bool same = header.Count == table.Header.Count;
+                for (int i = 0; same && i < header.Count; i++) same = header[i] == table.Header[i];
+                if (same) return table;
+            }
+            return null;
+        }
+
+        private static Dictionary<string, string> WithoutReports()
+        {
+            var events = new Dictionary<string, string>();
+            foreach (KeyValuePair<string, string> entry in Events) if (entry.Key != "look_report") events.Add(entry.Key, entry.Value);
+            events["observations_released"] = "The round's private sightings were released together as branch progress, after the third private proposal.";
+            return events;
+        }
+
+        private static List<ResearchColumn> Build(bool reports)
         {
             var list = new List<ResearchColumn>();
             string group = "";
@@ -106,10 +183,11 @@ namespace CLSR.Simulation
                 dec = ResearchType.Number, flag = ResearchType.Flag, json = ResearchType.Json;
 
             Group("Session");
-            Col("schema_version", code, "Always cedar_research_v1.");
+            Col("schema_version", code, "Always " + (reports ? Version : EarlierVersion) + ".");
             Col("survey_version", code, "cedar_short_v4 or cedar_short_v4_extended: every offered question requires an answer. Earlier sessions have cedar_short_v3 or cedar_short_v2 (also _extended), where questions were optional. v2 has no proposal_reason answer telescope_observation.");
             Col("build_version", text, "Application version of the build.");
-            Col("ruleset", code, "Rules and map of the scored run. cedar_four_round_v3 has no public branch number before confirmation. Earlier sessions have cedar_four_round_v2, with public estimates.");
+            Col("ruleset", code, "Rules and map of the scored run. cedar_four_round_v3 has no public branch number before confirmation. Earlier sessions have cedar_four_round_v2, with public estimates." + (reports ? " cedar_four_round_v5 is the default of new sessions: the same map with its own prices and placements, and the information rules of v3. cedar_four_round_v4_dev, with two other prices, and cedar_four_round_v5_dev, with the prices and placements of v5, are for development runs only." : ""));
+            if (reports) Col("observation_protocol", code, "shared_reports_v2: every player with a site in range looks, and answers a completed look with a count or Unsure. Everything is released before the first private proposal. shared_reports_v1: the same order, but a look and a count could both be skipped. Compare sessions of the two with care.");
             Col("session_id", id, "Random opaque ID, new for every session. Not derived from a person, device or address.");
             Col("run_kind", code, "demonstration, automated, pilot or study, as set before the run.");
             Col("session_mode", code, "in_person, remote or unknown, as set before the run. Never inferred.");
@@ -165,8 +243,8 @@ namespace CLSR.Simulation
             Col("skip_reason", code, "Why a question was not shown: neutral_condition or message_unavailable. Sessions up to cedar_short_v3 also have participant_skip.");
 
             Group("Knowledge");
-            Col("site_id", id, "Stable site ID. In cedar_four_round_v3 players saw N1–N4 as A1–A4, W1–W4 as B1–B4, R1–R5 as C1–C5 and C1–C3 as D1–D3.");
-            Col("branch_id", id, "Stable ID of the branch's first site. Shown names in cedar_four_round_v3: N1 Alpine Ridge, W1 Birch Woods, R1 Creek Road, C1 Drift Pass.");
+            Col("site_id", id, "Stable site ID. On every Cedar four-round board since v3 players saw N1–N4 as A1–A4, W1–W4 as B1–B4, R1–R5 as C1–C5 and C1–C3 as D1–D3.");
+            Col("branch_id", id, "Stable ID of the branch's first site. Shown names since cedar_four_round_v3: N1 Alpine Ridge, W1 Birch Woods, R1 Creek Road, C1 Drift Pass.");
             Col("local_cost", num, "The site's own public cost.");
             Col("route_cost", num, "Price of reaching the site alone from the committed map.");
             Col("branch_estimate", num, "Public branch total now. In cedar_four_round_v3 the confirmed total, blank while unknown. In cedar_four_round_v2 also the estimate.");
@@ -178,7 +256,7 @@ namespace CLSR.Simulation
             Col("distinct_sightings", num, "Distinct sites observed by the team so far.");
             Col("duplicate_look", flag, "Another completed look had already covered this site.");
             Col("public_state_id", id, "The public snapshot in force.");
-            Col("public_state_json", json, "The snapshot itself, on public_state rows only.");
+            Col("public_state_json", json, "The snapshot itself, on public_state rows only." + (reports ? " Under shared_reports_v2 each entry of a site's reports has values and unsure_count, the players who answered Unsure in that round. Entries without unsure_count are from shared_reports_v1, where empty values mean that nobody entered a number." : ""));
 
             Group("Telescope");
             Col("look_id", id, "One player's look in one round.");
@@ -193,6 +271,11 @@ namespace CLSR.Simulation
             Col("active_look_ms", num, "Viewing time with window focus.");
             Col("focus_input", code, "drag or wheel.");
             Col("figures_rendered", num, "People drawn in this private view. Not a player's reported count, and blank when nothing was seen.");
+            if (reports)
+            {
+                Col("report_status", code, "submitted, unsure or no_opportunity, and under shared_reports_v1 report_skipped in place of unsure. Set on look_report, look_skip and look_interrupted rows. unsure: the player looked and could not give a reliable number. report_skipped: the player gave no number, for a reason that was not asked; it is not an unsure. no_opportunity: no look was completed, so no count was asked; status says no_target or interrupted. A blank elsewhere means that the row is not about a report.");
+                Col("reported_count", num, "0–4, exactly as the player entered it, right or wrong. 0 is a real answer: the player saw nobody. Blank unless report_status is submitted.");
+            }
 
             Group("Plan");
             Col("plan_id", id, "One draft: a player's proposal, or the team's plan for the round.");
@@ -226,7 +309,8 @@ namespace CLSR.Simulation
             Col("message_text", text, "Exact text displayed. It names sites by the labels players saw.");
             Col("provider", text, "Provider name returned with the message.");
             Col("model", text, "Model name, when supplied.");
-            Col("prompt_version", text, "Prompt version, when supplied.");
+            Col("prompt_version", text, "Prompt version, when supplied." + (reports ? " It names the board, the rules text, the roles, the schema, the catalog and the planner." : ""));
+            if (reports) Col("insight_id", code, "Which verified comparison the message was about, when supplied.");
             Col("failure_code", code, "Short sanitized reason when no message could be shown.");
 
             Group("Results");
@@ -269,25 +353,6 @@ namespace CLSR.Simulation
         }
 
         /// <summary>The data dictionary shipped with the tools, generated so it cannot drift from the code.</summary>
-        public static string Dictionary()
-        {
-            var md = new StringBuilder("# Research CSV data dictionary\n\n");
-            md.Append("Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `").Append(Version).Append("`, ")
-                .Append(Columns.Count).Append(" columns. A blank cell means missing or not applicable. Zero, `false` and `[]` are real values.\n\n");
-            string group = null;
-            foreach (ResearchColumn column in Columns)
-            {
-                if (column.Group != group)
-                {
-                    group = column.Group;
-                    md.Append("\n## ").Append(group).Append("\n\n| Column | Type | Meaning |\n| --- | --- | --- |\n");
-                }
-                md.Append("| `").Append(column.Name).Append("` | ").Append(column.Type.ToString().ToLowerInvariant()).Append(" | ").Append(column.About).Append(" |\n");
-            }
-            md.Append("\n## Events\n\n| `event_type` | What the row records |\n| --- | --- |\n");
-            foreach (KeyValuePair<string, string> entry in Events)
-                md.Append("| `").Append(entry.Key).Append("` | ").Append(entry.Value).Append(" |\n");
-            return md.ToString();
-        }
+        public static string Dictionary() => Table.Dictionary("Research CSV data dictionary", "Assets/Scripts/Core/ResearchSchema.cs");
     }
 }

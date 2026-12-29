@@ -12,7 +12,7 @@ import re
 from collections import namedtuple
 from pathlib import Path
 
-from .versions import LOCALES, PROFILES, SOURCE_LOCALE
+from .versions import ANSWER_PROFILES, LOCALES, PROFILES, REPORT_PROFILES, SOURCE_LOCALE
 
 
 RESOURCES = Path(__file__).resolve().parent / "resources"
@@ -62,6 +62,10 @@ class English:
         wording = next(w for w in self._text(profile, "questions", question_id)["phrasings"] if w["id"] == phrasing_id)
         return self._fill(wording["text"], {"plan_sites": self.names(*targets) if targets else ""})
 
+    def advice(self, unit, targets, cost, reason, limit):
+        opening = f"I recommend {self.names(*targets)} for {cost} {unit}." if targets else "I recommend sending no one this round."
+        return " ".join((opening, reason, limit))
+
     def recommendation(self, profile, targets, cost, reason_id, reason, limit_id, limit):
         opening = (f"I recommend {self.names(*targets)} for {cost} {profile.points}." if targets
                    else "I recommend sending no one this round.")
@@ -107,6 +111,11 @@ class Translated(English):
     def question(self, profile, question_id, phrasing_id, targets):
         template = self._data["catalogs"][profile.catalog]["questions"][f"{question_id}.{phrasing_id}"]
         return self._fill(template, {"plan_sites": self.names(*targets) if targets else ""})
+
+    def advice(self, unit, targets, cost, reason, limit):
+        direct = self._data["direct"]
+        opening = direct["open"].format(targets=self.names(*targets), cost=cost, unit=unit) if targets else direct["none"]
+        return self._data["joint"].join((opening, reason, limit))
 
     def recommendation(self, profile, targets, cost, reason_id, reason, limit_id, limit):
         direct, texts = self._data["direct"], self._data["catalogs"][profile.catalog]
@@ -159,13 +168,73 @@ def words(locale, ruleset):
     return Translated(data)
 
 
+class ReportWords:
+    """The words of the v4 and v5 messages in one language: the same three pieces, filled from the same typed values."""
+
+    def __init__(self, language, reasons, questions, limits):
+        self._language, self._reasons, self._questions, self._limits = language, reasons, questions, limits
+
+    def message(self, request, insight, picked):
+        language, board = self._language, request.board
+        values = {}
+        for slot in picked["values"]:
+            name, sites = slot["name"], slot["sites"]
+            values[name] = (slot["number"] if slot["number"] >= 0 else
+                            language.branch(board.name[sites[0]]) if name == "branch" else language.names(*sites))
+        if picked["limit_id"] is None:
+            wording = picked.get("phrasing_id")
+            return self._questions[insight.id if wording is None else f"{insight.id}.{wording}"].format(**values)
+        return language.advice(request.profile.points, picked["targets"], picked["cost"],
+                               self._reasons[insight.id].format(**values), self._limits[picked["limit_id"]].format(**values))
+
+
+def _whole(catalogs, name):
+    """A catalog together with the one it extends."""
+    own = catalogs[name]
+    earlier = _whole(catalogs, own["extends"]) if "extends" in own else {}
+    return {part: {**earlier.get(part, {}), **own[part]} for part in ("reasons", "questions", "limits")}
+
+
+@functools.lru_cache(maxsize=None)
+def report_words(locale, catalog):
+    """The checked words of one language and one catalog, v4 or v5."""
+    from .insights import question_texts, texts
+    insights, limits = texts(catalog)["insights"], texts(catalog)["limits"]
+    english = {"reasons": {name: entry["reason"] for name, entry in insights.items()},
+               "questions": question_texts(insights), "limits": limits}
+    if locale == SOURCE_LOCALE:
+        return ReportWords(ENGLISH, **english)
+    name = f"display_{locale.replace('-', '_')}.json"
+    data = json.loads((RESOURCES / name).read_text(encoding="utf-8"))
+    shown = _whole(data["catalogs"], catalog)
+    # A catalog may open a recommendation in words of its own. The earlier ones keep the sentence that their games compare.
+    data["direct"] = {**data["direct"], **data["catalogs"][catalog].get("direct", {})}
+    _check(name, data["arg"], ARGUMENTS)
+    unit = DIRECT_SLOTS["open"] if "{unit}" in data["direct"]["open"] else DIRECT_SLOTS["open"] - {"unit"}
+    _check(name, data["direct"], {**DIRECT_SLOTS, "open": unit})
+    for part, texts_of in english.items():
+        _check(name, shown[part], {key: set(SLOT.findall(text)) for key, text in texts_of.items()})
+    for key, text in shown["questions"].items():
+        if not text.endswith(data["question_mark"]) or text.count(data["question_mark"]) != 1 or \
+                (data["next_round"] in text) != ("next round" in english["questions"][key]):
+            raise RuntimeError(f"{name}: the question {key} is not usable")
+    return ReportWords(Translated(data), **shown)
+
+
 def can_name(locale, ruleset, branches):
     """Whether a language has a name for each of these branches."""
-    return locale == SOURCE_LOCALE or set(branches) <= words(locale, ruleset)._data["branches"].keys()
+    if locale == SOURCE_LOCALE:
+        return True
+    known = report_words(locale, REPORT_PROFILES[ruleset].catalog)._language if ruleset in REPORT_PROFILES and ruleset not in PROFILES else words(locale, ruleset)
+    return set(branches) <= known._data["branches"].keys()
 
 
-def check_all(rulesets):
+def check_all(rulesets, report_rulesets, answer_rulesets):
     """Loads every language once, so a damaged or missing file stops the start and not a game."""
     for locale in LOCALES:
         for ruleset in rulesets:
             words(locale, ruleset)
+        for ruleset in report_rulesets:
+            report_words(locale, REPORT_PROFILES[ruleset].catalog)
+        for ruleset in answer_rulesets:
+            report_words(locale, ANSWER_PROFILES[ruleset].catalog)

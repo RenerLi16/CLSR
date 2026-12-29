@@ -76,13 +76,17 @@ public static class CLSRModeVerification
         PlayDriver("CLSR.ResearchRun");
     }
 
-    /// <summary>The scored V3 path from the start menu, with real clicks, in all three conditions (Logs/CedarRefinement/11/study-path).</summary>
+    /// <summary>The scored path of the release board from the start menu, with real clicks, in all three conditions (Logs/CedarRefinement/18/study-path).</summary>
+    [MenuItem("Tools/CLSR Modes/Run Release Study Path Check")]
+    public static void RunReleasePathCheck() => PlayDriver("CLSR.StudyPath", CedarBalance.Release);
+
+    /// <summary>The same for the earlier V3 game (Logs/CedarRefinement/11/study-path). The Editor goes back to its own board afterwards.</summary>
     [MenuItem("Tools/CLSR Modes/Run V3 Study Path Check")]
-    public static void RunStudyPathCheck() => PlayDriver("CLSR.StudyPath");
+    public static void RunStudyPathCheck() => PlayDriver("CLSR.StudyPath", CedarBalance.Ruleset);
 
     /// <summary>The web build's support route in Play Mode against a stand-in on this computer: every outcome and lifecycle case (Logs/Cedar13/hosted-support).</summary>
     [MenuItem("Tools/CLSR Modes/Run Hosted Support Check (offline)")]
-    public static void RunHostedCheck() => PlayDriver("CLSR.HostedSupport");
+    public static void RunHostedCheck() => PlayDriver("CLSR.HostedSupport", CedarBalance.Ruleset); // its plans and prices are those of V3
 
     /// <summary>Every participant screen at three sizes with the text drawn on it, and the single-heading checks (Logs/CedarRefinement/08/TAG/tour).</summary>
     [MenuItem("Tools/CLSR Modes/Run UI Cleanup Check")]
@@ -96,10 +100,18 @@ public static class CLSRModeVerification
         EditorUtility.RevealInFinder(ReviewStudyFlow.ResearchFolder);
     }
 
-    private static void PlayDriver(string flag)
+    private const string BoardBefore = "CLSR.CheckBoard.Before";
+
+    /// <param name="board">The board whose prices the driver expects, for this one run. Null: the one that is chosen now.</param>
+    private static void PlayDriver(string flag, string board = null)
     {
         if (EditorApplication.isPlaying) return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        if (board != null)
+        {
+            if (SessionState.GetString(BoardBefore, "*") == "*") SessionState.SetString(BoardBefore, SessionState.GetString(DevelopmentBoard.EditorKey, ""));
+            SessionState.SetString(DevelopmentBoard.EditorKey, board);
+        }
         SessionState.SetBool(flag, true);
         EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MenuScenePath);
         EditorApplication.playModeStateChanged -= Restore;
@@ -142,5 +154,9 @@ public static class CLSRModeVerification
     {
         if (change != PlayModeStateChange.EnteredEditMode) return;
         EditorSceneManager.playModeStartScene = null;
+        string board = SessionState.GetString(BoardBefore, "*");
+        if (board == "*") return;
+        SessionState.EraseString(BoardBefore);
+        SessionState.SetString(DevelopmentBoard.EditorKey, board);
     }
 }

@@ -23,6 +23,14 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _LandMasks:
+        m_Texture: {fileID: 2800000, guid: d4057fc1a097540cebe12ff7738189f1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LandSlope:
+        m_Texture: {fileID: 2800000, guid: c60f5e547b7e544488ba54d70cd78ccc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MacroTex:
         m_Texture: {fileID: 2800000, guid: fbcd64f38fead4e45bae16b3d8e82845, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -54,17 +62,20 @@ Material:
     m_Ints: []
     m_Floats:
     - _AOStrength: 0.55
-    - _MacroStrength: 0.08
+    - _MacroStrength: 0.1
     - _MacroTile: 180
-    - _NormalStrength: 0.6
+    - _NormalStrength: 0.4
     - _PackedTile: 4
+    - _PathHalfWidth: 1.4
     - _RockTile: 7
     - _SnowTile: 8
     - _SoilTile: 5
     m_Colors:
-    - _RockTint: {r: 0.96, g: 0.96, b: 0.97, a: 1}
-    - _ScourColor: {r: 0.9, g: 0.91, b: 0.93, a: 1}
-    - _ShadeSnow: {r: 0.8, g: 0.82, b: 0.86, a: 1}
-    - _SnowColor: {r: 0.93, g: 0.94, b: 0.95, a: 1}
+    - _LandRect: {r: -228, g: -150, b: 0.0021929825, a: 0.0020833334}
+    - _PathColor: {r: 0.86, g: 0.835, b: 0.795, a: 1}
+    - _RockTint: {r: 0.9, g: 0.895, b: 0.89, a: 1}
+    - _ScourColor: {r: 0.93, g: 0.935, b: 0.94, a: 1}
+    - _ShadeSnow: {r: 0.86, g: 0.885, b: 0.92, a: 1}
+    - _SnowColor: {r: 0.985, g: 0.97, b: 0.945, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

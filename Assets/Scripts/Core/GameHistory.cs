@@ -60,15 +60,21 @@ namespace CLSR.Simulation
         public int Total { get; }
     }
 
-    /// <summary>What became public when a round's discussion opened. Unlisted branches did not change.</summary>
+    /// <summary>What became public when a round's observations were released, before any private proposal. Unlisted branches did not change.</summary>
     public sealed class PublicRelease
     {
-        internal PublicRelease(IReadOnlyList<BranchFacts> progress, IReadOnlyList<ConfirmedTotal> confirmed)
+        internal PublicRelease(IReadOnlyList<SiteReport> sites, IReadOnlyList<BranchFacts> progress, IReadOnlyList<ConfirmedTotal> confirmed)
         {
+            Sites = sites;
             Progress = progress;
             Confirmed = confirmed;
         }
 
+        /// <summary>
+        /// Each site observed this round, in map order, with the numbers entered for it, rising, and how many players were
+        /// unsure. Copied when the round was released, so a later result cannot change it.
+        /// </summary>
+        public IReadOnlyList<SiteReport> Sites { get; }
         public IReadOnlyList<BranchFacts> Progress { get; }
         public IReadOnlyList<ConfirmedTotal> Confirmed { get; }
     }
@@ -172,6 +178,7 @@ namespace CLSR.Simulation
             Branches = GameHistory.Roots(view).Select(n => new BranchFacts(n)).ToList();
             Quotes = view.Nodes.Where(n => !n.IsReached)
                 .Select(n => new KeyValuePair<string, int>(n.Id, view.StandalonePrice(n.Id))).ToList();
+            Reports = view.Nodes.SelectMany(n => n.Reports.Select(report => new SiteReport(n.Id, report))).ToList();
         }
 
         public int Score { get; }
@@ -180,6 +187,25 @@ namespace CLSR.Simulation
         public IReadOnlyList<BranchFacts> Branches { get; }
         /// <summary>Each unreached site with the price of reaching it alone.</summary>
         public IReadOnlyList<KeyValuePair<string, int>> Quotes { get; }
+        /// <summary>Every released observation in map order, then by round, with the answers for it.</summary>
+        public IReadOnlyList<SiteReport> Reports { get; }
+    }
+
+    /// <summary>One site's released answers of one round, copied by value. Who gave them is not known here.</summary>
+    public sealed class SiteReport
+    {
+        internal SiteReport(string site, RoundReport report)
+        {
+            Site = site;
+            Round = report.Round;
+            Values = report.Values.ToArray();
+            Unsure = report.Unsure;
+        }
+
+        public string Site { get; }
+        public int Round { get; }
+        public IReadOnlyList<int> Values { get; }
+        public int Unsure { get; }
     }
 
     /// <summary>The round being played, from the release of its observations to its result.</summary>
@@ -196,12 +222,13 @@ namespace CLSR.Simulation
         public string LockId { get; internal set; }
     }
 
-    /// <summary>What one pause really did. Stays on this computer: IDs and codes, never the text.</summary>
+    /// <summary>What one pause really did. IDs and codes, never the text.</summary>
     public sealed class InterventionNote
     {
         public int Round;
         public string Source, Status, Failure;
-        public string QuestionId, PhrasingId, PlanId, ReasonId, LimitId;
+        /// <summary>The comparison that the message was about.</summary>
+        public string InsightId;
     }
 
     /// <summary>
@@ -230,14 +257,16 @@ namespace CLSR.Simulation
             new Dictionary<string, (int?, int, bool)>();
         private string broken;
 
-        public GameHistory(string ruleset, PublicView opening)
+        /// <param name="token">Only when a stored game is rebuilt: the routing name it already has.</param>
+        public GameHistory(string ruleset, PublicView opening, string token = null)
         {
             if (opening == null) throw new ArgumentNullException(nameof(opening));
-            Token = NewToken();
+            Token = token ?? NewToken();
             Ruleset = ruleset ?? "";
             Grants = opening.RoundGrants.ToList();
             CarryLimit = opening.CarryLimit ?? -1;
             Sites = opening.Nodes.Select(n => new Site { Id = n.Id, Parent = n.ParentId, Cost = n.SiteCost ?? 0 }).ToList();
+            Population = opening.Population;
             Branches = Roots(opening).Select(n => new Branch { Root = n.Id, Name = n.BranchName ?? n.Id, Estimate = n.InitialBranchReport }).ToList();
             foreach (Branch branch in Branches) known[branch.Root] = (branch.Estimate, 0, false);
         }
@@ -248,6 +277,8 @@ namespace CLSR.Simulation
         public IReadOnlyList<int> Grants { get; }
         public int CarryLimit { get; }
         public IReadOnlyList<Site> Sites { get; }
+        /// <summary>The published number of people on the whole map, as the score line shows it.</summary>
+        public int Population { get; }
         public IReadOnlyList<Branch> Branches { get; }
         public IReadOnlyList<CompletedRound> Completed => completed;
         public CurrentRound Current { get; private set; }
@@ -285,7 +316,7 @@ namespace CLSR.Simulation
 
         private bool Usable => !Closed && broken == null;
 
-        /// <summary>The round's private looks were released and discussion begins.</summary>
+        /// <summary>The round's private looks and counts were released together. The private proposals follow.</summary>
         public bool Release(PublicView view)
         {
             if (!Usable) return false;
@@ -301,12 +332,17 @@ namespace CLSR.Simulation
                 else if (now.Total != before.total) return Break("estimate_changed");
                 known[root.Id] = (now.Total, now.Observed, now.Confirmed);
             }
-            Current = new CurrentRound(view.Day, view.Pool, Grants[view.Day - 1], new PublicRelease(progress, confirmed));
+            var sites = new List<SiteReport>();
+            foreach (PublicNode node in view.Nodes)
+                foreach (RoundReport report in node.Reports)
+                    if (report.Round == view.Day) sites.Add(new SiteReport(node.Id, report));
+            Current = new CurrentRound(view.Day, view.Pool, Grants[view.Day - 1], new PublicRelease(sites, progress, confirmed));
             return true;
         }
 
         /// <summary>The team's provisional plan, before any message. Accepted once per round.</summary>
-        public bool LockProvisional(PublicView view, IEnumerable<string> targets, IEnumerable<SupportProposal> proposals)
+        /// <param name="lockId">Only when the caller already stored the name of this lock.</param>
+        public bool LockProvisional(PublicView view, IEnumerable<string> targets, IEnumerable<SupportProposal> proposals, string lockId = null)
         {
             if (!Usable) return false;
             if (Current == null || Current.Round != view.Day || Current.Provisional != null) return Break("provisional_out_of_order");
@@ -314,7 +350,7 @@ namespace CLSR.Simulation
             Current.Proposals = (proposals ?? Array.Empty<SupportProposal>())
                 .Select(p => new SupportProposal(Order(view, p.Targets), p.Reason, p.Branch)).ToList();
             Current.State = new DecisionState(view);
-            Current.LockId = NewToken();
+            Current.LockId = lockId ?? NewToken();
             Current.Provisional = new LockedPlan(plan, view.Quote(plan).Total);
             return true;
         }
@@ -350,20 +386,15 @@ namespace CLSR.Simulation
             if (!Closed) notes.Add(new InterventionNote { Round = round, Source = source, Status = status, Failure = failure });
         }
 
-        /// <summary>Adds the catalog IDs to the message just noted.</summary>
-        public void NoteSelection(string question, string phrasing, string plan, string reason, string limit)
+        /// <summary>Adds the comparison to the message just noted.</summary>
+        public void NoteSelection(string insight)
         {
-            if (Closed || notes.Count == 0) return;
-            InterventionNote note = notes[notes.Count - 1];
-            note.QuestionId = question;
-            note.PhrasingId = phrasing;
-            note.PlanId = plan;
-            note.ReasonId = reason;
-            note.LimitId = limit;
+            if (!Closed && notes.Count > 0) notes[notes.Count - 1].InsightId = insight;
         }
 
-        /// <summary>The last question players really saw, or null.</summary>
-        public InterventionNote LastQuestion => notes.LastOrDefault(n => n.Status == "shown" && !string.IsNullOrEmpty(n.QuestionId));
+        /// <summary>The comparison of each message that players of this game have really been shown, oldest first, repeats included.</summary>
+        public IReadOnlyList<string> ShownInsights =>
+            notes.Where(n => n.Status == "shown" && !string.IsNullOrEmpty(n.InsightId)).Select(n => n.InsightId).ToList();
 
         /// <summary>True when a reply's versions are the ones this game already uses, or the first ones.</summary>
         public bool Accepts(string promptVersion, string model) =>

@@ -11,7 +11,7 @@ from pathlib import Path
 from ..support import DISSENT, fields, require
 from .display import ENGLISH, Slot, words
 from .facts import affordable_plans, describe_plan, shortlist
-from .versions import CARRY_LIMIT, PROFILES
+from .versions import CARRY_LIMIT, LOCALES, PROFILES
 
 
 RESOURCES = Path(__file__).resolve().parent / "resources"
@@ -255,6 +255,10 @@ def resolve(output, analysis):
     if analysis.request.names_locale:
         picked.update(locale=locale, display_message=say(words(locale, profile.ruleset)))
         require(0 < len(picked["display_message"]) <= MAX_MESSAGE)
+    if analysis.request.every_locale:
+        # One selection, said once in each language. A language that cannot say it refuses the whole reply.
+        picked["displays"] = {code: say(words(code, profile.ruleset)) for code in LOCALES}
+        require(all(0 < len(text) <= MAX_MESSAGE for text in picked["displays"].values()))
     return picked
 
 

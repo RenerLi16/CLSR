@@ -84,6 +84,18 @@ public static class GameModes
         SceneManager.LoadScene(CedarScene);
     }
 
+    /// <summary>
+    /// Three players on three devices. The room is full and its practice has begun; the condition, the recording and every
+    /// rule of the run were decided by the service. There is no setup screen on this path.
+    /// </summary>
+    internal static void StartOnline(CLSR.Online.OnlineSession room)
+    {
+        Current = GameMode.FullGame;
+        ResearcherSetup = false;
+        RunNumber++;
+        SceneManager.LoadScene(ReviewStudyFlow.OpenOnline(room));
+    }
+
     /// <summary>Ends the run, clears every mode's static state and shows the start menu.</summary>
     public static void ReturnToMenu()
     {

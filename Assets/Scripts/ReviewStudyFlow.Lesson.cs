@@ -32,7 +32,8 @@ public sealed partial class ReviewStudyFlow
     private Lesson lessonNow;
     private float lessonSince;
 
-    private string rangeHint;
+    /// <summary>The site that was pointed out in answer to the question, when it was not the right one.</summary>
+    private string rangeMissed;
     private bool rangeAnswered;
 
     // ------------------------------------------------------------------ the question about the imagined rescue
@@ -40,11 +41,18 @@ public sealed partial class ReviewStudyFlow
     private void PickRange(string id)
     {
         if (id == RangeExample.Answer) { rangeAnswered = true; return; }
+        rangeMissed = id;
+        ShowGuideHint();
+    }
+
+    private string RangeHint => rangeMissed == null ? null : RangeAnswer(rangeMissed);
+
+    private string RangeAnswer(string id)
+    {
         string from = Shown(RangeExample.Reached), range = Loc.T("lesson.range", "{0} steps", Spelled(RangeExample.MaxSteps));
-        rangeHint = id == RangeExample.Reached ? Loc.T("lesson.161", "The expedition would **already have reached {0}**. Which new site is **{1} farther** along the trail?", from, range) :
+        return id == RangeExample.Reached ? Loc.T("lesson.161", "The expedition would **already have reached {0}**. Which new site is **{1} farther** along the trail?", from, range) :
             HudView.PathFromCamp(id).Any(node => node.Id == RangeExample.Reached) ? Loc.T("lesson.beyond", "You can **already see {0}** from Camp. Which site is **{1} from {2}** but {3} steps from Camp?", Shown(id), range, from, Spelled(RangeExample.Steps(HudView, RangeExample.Answer))) :
             Loc.T("lesson.163", "{0} is on the **other branch**. Follow the trail from {1} and **count {2}**.", Shown(id), from, range);
-        ShowGuideHint();
     }
 
     // ------------------------------------------------------------------ geometry
@@ -157,7 +165,7 @@ public sealed partial class ReviewStudyFlow
                 break;
             case Lesson.Plan:
                 foreach (string id in view.Quote(DraftTargets).NewSites) Badge(id);
-                if (PracticeRun.Destinations.All(InDraft)) Tag("A", "Paid once", Loc.T("lesson.164", "Paid once"), FrostUi.Amber);
+                if (PracticeRun.Destinations.All(InDraft)) Tag("A", "Paid once", Loc.T("lesson.164", "Counted once"), FrostUi.Amber);
                 break;
             case Lesson.Sites:
                 List<string> members = BranchMembers(view, ShownGuide.Branch);

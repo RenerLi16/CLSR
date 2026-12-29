@@ -115,7 +115,7 @@ public sealed partial class ReviewStudyFlow
             case Phase.Initial:
             case Phase.PreOutcome:
             case Phase.PostOutcome:
-                FrostUi.Label(InPractice ? Loc.T("hud.177", "Practice") : FrostUi.PlayerName(player + 1), SharedRounds ? FrostUi.QuietTitle : FrostUi.Heading);
+                FrostUi.Label(InPractice ? Loc.T("hud.177", "Tutorial Round") : FrostUi.PlayerName(player + 1), SharedRounds ? FrostUi.QuietTitle : FrostUi.Heading);
                 if (phase != Phase.PreOutcome) break;
                 GUILayout.Space(2f * FrostUi.S);
                 FrostUi.Label(LockedPlanText, FrostUi.Body); // the map no longer shows the plan these ratings are about
@@ -133,7 +133,7 @@ public sealed partial class ReviewStudyFlow
             FrostUi.Label(Loc.T("panel.264", "Day {0} of {1}   ·   Scenario pool {2} LP", game.CurrentDay, game.TotalDays, game.LogisticsRemaining), FrostUi.BodyStrong);
     }
 
-    /// <summary>"B1, D1 · 3 EP" in the order the plan list shows them, or "No dispatch".</summary>
+    /// <summary>"B1, D1 · 3 LP" in the order the plan list shows them, or "No dispatch".</summary>
     private string LockedPlanText => finalPlan == null || finalPlan.Count == 0 ? Loc.T("panel.265", "No dispatch") :
         SharedRounds ? Loc.Joined(finalShown.Select(Shown)) + " · " + Lp(PlanCost(finalPlan)) : Describe(finalPlan);
 
@@ -148,8 +148,8 @@ public sealed partial class ReviewStudyFlow
                 break;
             case Phase.Observe:
                 Heading(Loc.T("panel.266", "1. Observe the map"));
-                Label(Loc.T("panel.267", "Spend from a shared scenario pool; unused logistics points carry forward. A storage camp pays once, the next day. Reaching a junction reveals a separate survivor total for each next branch, but not its exact locations or difficulty. ") +
-                    (scenario.Spec.CumulativeCosts ? Loc.T("panel.268", "Each site deducts its DIFF from the points that team still carries.") : Loc.T("panel.269", "DIFF is the minimum points to pass.")));
+                Label(Loc.T("panel.267", "Spend from a shared scenario pool; unused LP carry forward. A storage camp supplies LP once, the next day. Reaching a junction reveals a separate survivor total for each next branch, but not its exact locations or difficulty. ") +
+                    (scenario.Spec.CumulativeCosts ? Loc.T("panel.268", "Each site deducts its DIFF from the LP that team still carries.") : Loc.T("panel.269", "DIFF is the minimum LP to pass.")));
                 FrostUi.Section(Loc.T("panel.270", "Latest dispatch"));
                 Label(Summary());
                 FrostUi.Section(Loc.T("panel.271", "Branch reports"));
@@ -205,7 +205,7 @@ public sealed partial class ReviewStudyFlow
         switch (phase)
         {
             case Phase.Setup:
-                if (FrostUi.Button(Loc.T("panel.276", "Start practice"), FrostUi.Kind.Primary)) StartPracticeSession(LocalBackendAvailable, ChooseSupport());
+                if (FrostUi.Button(Loc.T("panel.276", "Start tutorial"), FrostUi.Kind.Primary)) StartPracticeSession(LocalBackendAvailable, ChooseSupport());
                 if (FrostUi.Button(Loc.T("panel.277", "Back to main menu"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) GameModes.ReturnToMenu();
                 break;
             case Phase.Observe:
@@ -225,12 +225,12 @@ public sealed partial class ReviewStudyFlow
                 break;
             case Phase.PreOutcome:
                 if (InPractice) break; // a preview: the guide's Next moves on
-                if (FrostUi.Button(Loc.T("panel.281", "Submit ratings"), FrostUi.Kind.Primary) && FormSettled) FinishPreOutcome();
+                if (FrostUi.Button(Loc.T("panel.281", "Submit ratings"), FrostUi.Kind.Primary, OnlineBlock == null) && FormSettled) FinishPreOutcome();
                 break;
             case Phase.PostOutcome:
                 // the last evaluation continues on a second page; both belong to one private turn
                 if (!OnLastFormPage) { if (FrostUi.Button(Loc.T("panel.282", "Continue to written questions"), FrostUi.Kind.Primary) && FormSettled) TurnFormPage(1); }
-                else if (FrostUi.Button(Loc.T("panel.283", "Submit answers"), FrostUi.Kind.Primary) && FormSettled) FinishPostOutcome();
+                else if (FrostUi.Button(Loc.T("panel.283", "Submit answers"), FrostUi.Kind.Primary, OnlineBlock == null) && FormSettled) FinishPostOutcome();
                 if (formPage == 1 && FrostUi.Button(Loc.T("panel.284", "Back to ratings"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight)) TurnFormPage(0);
                 break;
             case Phase.BranchReport:
@@ -254,13 +254,17 @@ public sealed partial class ReviewStudyFlow
         if (!GameModes.ResearcherSetup)
         {
             // players: what happens next and whether anything is kept; the condition is assigned at random, unseen
-            FrostUi.BodyText(Loc.T("setup.287", "You’ll first practice one round on your own. Then three players share this screen for four rounds."));
+            FrostUi.BodyText(Loc.T("setup.287", "You’ll first complete the tutorial round on your own. Then three players share this screen for four rounds."));
             GUILayout.Space(FrostUi.Gap);
             FrostUi.Status(ShowsHostedNotice ? HostedNotice : Loc.T("setup.288", "This session isn’t recorded. Please use made-up answers."), FrostUi.Tone.Info);
             DrawFixtureMark();
             return;
         }
         float s = FrostUi.S, gap = Mathf.Round(5f * s), row = FrostUi.ControlHeight;
+        if (DevelopmentBoard.Active)
+            FrostUi.Status(DevelopmentBoard.Ruleset == CLSR.Simulation.CedarBalance.Candidate
+                ? Loc.T("setup.candidate", "DEVELOPMENT MAP. A2 requires 3 LP and A4 requires 1 LP. This is not the study map.")
+                : Loc.T("setup.developmentMap", "DEVELOPMENT MAP: {0}. This is not the study map.", DevelopmentBoard.Ruleset), FrostUi.Tone.Warning);
         Question(Loc.T("setup.289", "Study condition"));
         for (int i = 0; i < Conditions.Length; i += 2)
         {
@@ -392,7 +396,7 @@ public sealed partial class ReviewStudyFlow
         int used = draft.Sum(item => item.assignedGroups);
         int todayMax = Mathf.Min(game.DailyDeploymentCap, game.LogisticsRemaining);
         FrostUi.Status(Loc.T("hud.plan", "Plan: {plan}", Describe(draft)), FrostUi.Tone.Action);
-        FrostUi.SecondaryText(Loc.T("setup.305", "{0}/{1} points today; {2}/{3} expeditions.", used, todayMax, draft.Count, game.MaxExpeditionsPerDay));
+        FrostUi.SecondaryText(Loc.T("setup.305", "{0}/{1} LP today; {2}/{3} expeditions.", used, todayMax, draft.Count, game.MaxExpeditionsPerDay));
         var selection = NodeSelectionManager.Instance;
         string id = selection?.SelectedNode?.nodeId;
         FrostUi.BodyText(Loc.T("setup.destination", "Destination: {0}", id != null ? Shown(id) : Loc.T("setup.307", "Click a node on the map, or choose from the list")), id != null);
@@ -415,17 +419,17 @@ public sealed partial class ReviewStudyFlow
             var trip = draft.Find(item => item.targetNodeId == id);
             Rect row = GUILayoutUtility.GetRect(1f, FrostUi.ControlHeight, GUILayout.ExpandWidth(true));
             float half = (row.width - FrostUi.Gap) * .5f;
-            if (FrostUi.ButtonAt(new Rect(row.x, row.y, half, row.height), Loc.T("setup.310", "- Point"), FrostUi.Kind.Secondary, trip != null) &&
+            if (FrostUi.ButtonAt(new Rect(row.x, row.y, half, row.height), Loc.T("setup.310", "- 1 LP"), FrostUi.Kind.Secondary, trip != null) &&
                 trip != null && --trip.assignedGroups == 0) draft.Remove(trip);
-            if (FrostUi.ButtonAt(new Rect(row.x + half + FrostUi.Gap, row.y, half, row.height), Loc.T("setup.311", "+ Point")))
+            if (FrostUi.ButtonAt(new Rect(row.x + half + FrostUi.Gap, row.y, half, row.height), Loc.T("setup.311", "+ 1 LP")))
             {
                 if (used >= todayMax)
-                    error = Loc.T("setup.312", "No further points can be assigned today.");
+                    Tell(() => Loc.T("setup.312", "No further LP can be assigned today."));
                 else if (trip == null && draft.Count >= game.MaxExpeditionsPerDay)
-                    error = Loc.T("setup.313", "Expedition limit reached.");
+                    Tell(() => Loc.T("setup.313", "Expedition limit reached."));
                 else
                 {
-                    error = null;
+                    Tell(null);
                     if (trip == null)
                         draft.Add(new ExpeditionAssignment { targetNodeId = id, assignedGroups = 1 });
                     else trip.assignedGroups++;
@@ -436,7 +440,7 @@ public sealed partial class ReviewStudyFlow
         if (FrostUi.Button(Loc.T("setup.314", "Clear plan / send no expeditions"), FrostUi.Kind.Quiet, minHeight: FrostUi.SmallControlHeight))
         {
             draft.Clear();
-            error = null;
+            Tell(null);
         }
     }
 }

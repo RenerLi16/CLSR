@@ -1,16 +1,17 @@
 # Research CSV data dictionary
 
-Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `cedar_research_v1`, 127 columns. A blank cell means missing or not applicable. Zero, `false` and `[]` are real values.
+Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `cedar_research_v2`, 131 columns. A blank cell means missing or not applicable. Zero, `false` and `[]` are real values.
 
 
 ## Session
 
 | Column | Type | Meaning |
 | --- | --- | --- |
-| `schema_version` | code | Always cedar_research_v1. |
+| `schema_version` | code | Always cedar_research_v2. |
 | `survey_version` | code | cedar_short_v4 or cedar_short_v4_extended: every offered question requires an answer. Earlier sessions have cedar_short_v3 or cedar_short_v2 (also _extended), where questions were optional. v2 has no proposal_reason answer telescope_observation. |
 | `build_version` | text | Application version of the build. |
-| `ruleset` | code | Rules and map of the scored run. cedar_four_round_v3 has no public branch number before confirmation. Earlier sessions have cedar_four_round_v2, with public estimates. |
+| `ruleset` | code | Rules and map of the scored run. cedar_four_round_v3 has no public branch number before confirmation. Earlier sessions have cedar_four_round_v2, with public estimates. cedar_four_round_v5 is the default of new sessions: the same map with its own prices and placements, and the information rules of v3. cedar_four_round_v4_dev, with two other prices, and cedar_four_round_v5_dev, with the prices and placements of v5, are for development runs only. |
+| `observation_protocol` | code | shared_reports_v2: every player with a site in range looks, and answers a completed look with a count or Unsure. Everything is released before the first private proposal. shared_reports_v1: the same order, but a look and a count could both be skipped. Compare sessions of the two with care. |
 | `session_id` | id | Random opaque ID, new for every session. Not derived from a person, device or address. |
 | `run_kind` | code | demonstration, automated, pilot or study, as set before the run. |
 | `session_mode` | code | in_person, remote or unknown, as set before the run. Never inferred. |
@@ -78,8 +79,8 @@ Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `cedar_research_v
 
 | Column | Type | Meaning |
 | --- | --- | --- |
-| `site_id` | id | Stable site ID. In cedar_four_round_v3 players saw N1–N4 as A1–A4, W1–W4 as B1–B4, R1–R5 as C1–C5 and C1–C3 as D1–D3. |
-| `branch_id` | id | Stable ID of the branch's first site. Shown names in cedar_four_round_v3: N1 Alpine Ridge, W1 Birch Woods, R1 Creek Road, C1 Drift Pass. |
+| `site_id` | id | Stable site ID. On every Cedar four-round board since v3 players saw N1–N4 as A1–A4, W1–W4 as B1–B4, R1–R5 as C1–C5 and C1–C3 as D1–D3. |
+| `branch_id` | id | Stable ID of the branch's first site. Shown names since cedar_four_round_v3: N1 Alpine Ridge, W1 Birch Woods, R1 Creek Road, C1 Drift Pass. |
 | `local_cost` | integer | The site's own public cost. |
 | `route_cost` | integer | Price of reaching the site alone from the committed map. |
 | `branch_estimate` | integer | Public branch total now. In cedar_four_round_v3 the confirmed total, blank while unknown. In cedar_four_round_v2 also the estimate. |
@@ -91,7 +92,7 @@ Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `cedar_research_v
 | `distinct_sightings` | integer | Distinct sites observed by the team so far. |
 | `duplicate_look` | flag | Another completed look had already covered this site. |
 | `public_state_id` | id | The public snapshot in force. |
-| `public_state_json` | json | The snapshot itself, on public_state rows only. |
+| `public_state_json` | json | The snapshot itself, on public_state rows only. Under shared_reports_v2 each entry of a site's reports has values and unsure_count, the players who answered Unsure in that round. Entries without unsure_count are from shared_reports_v1, where empty values mean that nobody entered a number. |
 
 ## Telescope
 
@@ -109,6 +110,8 @@ Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `cedar_research_v
 | `active_look_ms` | integer | Viewing time with window focus. |
 | `focus_input` | code | drag or wheel. |
 | `figures_rendered` | integer | People drawn in this private view. Not a player's reported count, and blank when nothing was seen. |
+| `report_status` | code | submitted, unsure or no_opportunity, and under shared_reports_v1 report_skipped in place of unsure. Set on look_report, look_skip and look_interrupted rows. unsure: the player looked and could not give a reliable number. report_skipped: the player gave no number, for a reason that was not asked; it is not an unsure. no_opportunity: no look was completed, so no count was asked; status says no_target or interrupted. A blank elsewhere means that the row is not about a report. |
+| `reported_count` | integer | 0–4, exactly as the player entered it, right or wrong. 0 is a real answer: the player saw nobody. Blank unless report_status is submitted. |
 
 ## Plan
 
@@ -148,7 +151,8 @@ Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `cedar_research_v
 | `message_text` | text | Exact text displayed. It names sites by the labels players saw. |
 | `provider` | text | Provider name returned with the message. |
 | `model` | text | Model name, when supplied. |
-| `prompt_version` | text | Prompt version, when supplied. |
+| `prompt_version` | text | Prompt version, when supplied. It names the board, the rules text, the roles, the schema, the catalog and the planner. |
+| `insight_id` | code | Which verified comparison the message was about, when supplied. |
 | `failure_code` | code | Short sanitized reason when no message could be shown. |
 
 ## Results
@@ -193,7 +197,7 @@ Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `cedar_research_v
 | `app_pause` | The window lost focus. |
 | `app_resume` | The window got focus back; pause_ms is the length of the interval. |
 | `public_state` | Snapshot of everything public. status: round_open, after_release or after_result. |
-| `observations_released` | The round's private sightings were released together as branch progress. |
+| `observations_released` | The round's sightings and answers were released together, once, after the third observation and before the first private proposal. The after_release public_state before it holds the reports by site. |
 | `branch_update` | A branch's public total or observation progress changed. |
 | `branch_verified` | A branch total was confirmed for the first time. |
 | `branch_card` | A branch sign was opened, switched or closed. action: pin, switch, close. |
@@ -208,7 +212,8 @@ Generated from `Assets/Scripts/Core/ResearchSchema.cs`. Schema `cedar_research_v
 | `look_settled` | The view reached full magnification and the ten seconds began. |
 | `look_focus` | One finished focus gesture (a drag, or a burst of wheel notches). |
 | `look_finish` | The look ended after its time: focus summary and people rendered in this view. |
-| `look_skip` | The look was given up. status: skipped (chosen) or no_target (nothing in range). |
+| `look_report` | The count prompt after a completed look was answered: report_status and, when submitted, reported_count exactly as entered. |
+| `look_skip` | There was no look. status: no_target when nothing was in range, settled by the rules. Up to shared_reports_v1 also skipped: the player gave the look up. |
 | `look_interrupted` | The look ended before its time. |
 | `plan_edit` | One real change to a draft. action: add, remove, undo_add, undo_remove. |
 | `plan_reject` | A change or lock that was refused; the plan before and after is identical. |

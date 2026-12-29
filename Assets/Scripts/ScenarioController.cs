@@ -40,7 +40,8 @@ public class ScenarioController : MonoBehaviour
     /// <summary>The authored map holds the scored V3 run (four rounds, no estimate before confirmation).</summary>
     public bool HasObservationRun => (sourceScenario != null ? sourceScenario : scenario)?.observationRun?.IsAuthored == true;
     /// <summary>Why the scored run could not start, for the screen; null when nothing is wrong.</summary>
-    public string LoadProblem { get; private set; }
+    public string LoadProblem => loadProblem?.Invoke();
+    private System.Func<string> loadProblem;
     /// <summary>The authored map defines a six-round study run.</summary>
     public bool HasSixRoundRun => (sourceScenario != null ? sourceScenario : scenario)?.sixRoundRun is SixRoundRun run &&
         run.enabled && run.roundGrants != null && run.roundGrants.Count > 0;
@@ -217,15 +218,20 @@ public class ScenarioController : MonoBehaviour
     }
 
     /// <summary>
-    /// The scored run of this map: V3 wherever a four-round run is authored. Damaged or missing V3 data stops
-    /// the scene with a reason on screen; it never falls back to the archived V2 numbers. Maps with only the
+    /// The scored run of this map: the board of this game, built on the authored V3 run wherever a four-round run is
+    /// authored. Damaged or missing data stops the scene with a reason on screen; it never falls back to another board
+    /// or to the archived V2 numbers. Maps with only the
     /// archived six-round run keep that one.
     /// </summary>
-    public bool UseStandardRunRules()
+    /// <param name="board">The board pinned for this game. Null: the authored source board, V3, which is not the default of new games (<see cref="DevelopmentBoard.Ruleset"/>).</param>
+    public bool UseStandardRunRules(string board = null)
     {
         if (UsesFourRoundRules) return true; // the editor preview has already applied its preset
         if (HasObservationRun || HasFourRoundRun)
-            return UseFourRoundRules((sourceScenario != null ? sourceScenario : scenario).observationRun ?? new CedarBalance());
+        {
+            CedarBalance authored = (sourceScenario != null ? sourceScenario : scenario).observationRun ?? new CedarBalance();
+            return UseFourRoundRules(board == null ? authored : authored.As(board));
+        }
         return UseSixRoundRules();
     }
 
@@ -240,25 +246,33 @@ public class ScenarioController : MonoBehaviour
 
     internal bool UseFourRoundRules(CedarBalance balance)
     {
-        if (UsesFourRoundRules) return balance == null || Spec.RulesetId == CedarBalance.Ruleset;
+        if (UsesFourRoundRules) return balance == null || Spec.RulesetId == balance.rulesetId;
         if (!IsReady || UsesSixRoundRules) return false;
-        var errors = new List<string>();
-        ScenarioSpec revised = balance == null ? ToFourRoundSpec(sourceScenario, errors)
-            : balance.Build(ToSpec(sourceScenario), errors);
         var lookout = TelescopeLookout.Find();
-        if (revised != null && revised.TelescopeVerification)
+        ScenarioSpec Check(List<string> errors)
         {
+            ScenarioSpec checkedSpec = balance == null ? ToFourRoundSpec(sourceScenario, errors)
+                : balance.Build(ToSpec(sourceScenario), errors);
+            if (checkedSpec == null || !checkedSpec.TelescopeVerification) return checkedSpec;
             if (lookout == null) errors.Add(Loc.T("warning.1620", "The four-round run needs the telescope lookout in this scene."));
             else
-                foreach (NodeSpec node in revised.Nodes)
+                foreach (NodeSpec node in checkedSpec.Nodes)
                     if (node.Id != ScenarioSpec.CampId && lookout.Site(node.Id) == null)
                         errors.Add(Loc.T("warning.marker", "Missing telescope marker for site {0}.", node.Id));
+            return checkedSpec;
         }
+        var errors = new List<string>();
+        ScenarioSpec revised = Check(errors);
         if (revised == null || errors.Count > 0)
         {
             foreach (string error in errors) Debug.LogError("Four-round run: " + error);
             Debug.LogError("Four-round run validation failed. Gameplay initialization stopped.");
-            LoadProblem = Loc.T("warning.1624", "The map data for this game did not load. ") + string.Join(" ", errors);
+            loadProblem = LanguageSettings.InEveryLanguage(() =>
+            {
+                var found = new List<string>();
+                Check(found);
+                return Loc.T("warning.1624", "The map data for this game did not load. ") + string.Join(" ", found);
+            });
             IsReady = false;
             return false;
         }
@@ -282,10 +296,10 @@ public class ScenarioController : MonoBehaviour
         var errors = new List<string>();
         ScenarioSpec practice = PracticeRun.Build(ToSpec(sourceScenario), errors);
         var lookout = TelescopeLookout.Find();
-        if (lookout == null) errors.Add(Loc.T("warning.1625", "Practice needs the telescope lookout in this scene."));
+        if (lookout == null) errors.Add(Loc.T("warning.1625", "The tutorial needs the telescope lookout in this scene."));
         else
             foreach (string site in PracticeRun.Looks)
-                if (lookout.Site(site) == null) errors.Add(Loc.T("warning.practiceMarker", "Missing practice telescope marker for site {0}.", site));
+                if (lookout.Site(site) == null) errors.Add(Loc.T("warning.practiceMarker", "Missing tutorial telescope marker for site {0}.", site));
         if (practice == null || errors.Count > 0)
         {
             foreach (string error in errors) Debug.LogError("Practice round: " + error);
@@ -422,21 +436,56 @@ public class ScenarioController : MonoBehaviour
         return authored == null ? null : scenario.branches.Find(b => b.rootNodeId == authored.rootNodeId);
     }
 
+    /// <summary>
+    /// The public board of a three-device game, as the room service sent it. While it is set, every question about the state
+    /// of the map is answered from it and the local simulation of the scored map stays unused.
+    /// </summary>
+    private PublicView online;
+
+    internal void ShowOnline(PublicView view)
+    {
+        online = view;
+        foreach (PublicNode node in view.Nodes)
+        {
+            if (!node.IsReached || !sceneNodes.TryGetValue(node.Id, out RescueNode sceneNode)) continue;
+            if (!sceneNode.reached) sceneNode.RevealEncounter(true);
+            if (!sceneNode.survivorsRescued) sceneNode.MarkSurvivorsRescued();
+        }
+    }
+
     /// <summary>The player-visible state. Everything participant-facing should read this.</summary>
-    public PublicView View() => Simulation.View(PublicCacheIds);
+    public PublicView View() => online ?? Simulation.View(PublicCacheIds);
+
+    /// <summary>An expedition has reached this site. Camp counts as reached.</summary>
+    public bool IsReached(string nodeId) => online == null ? Simulation.IsReached(nodeId) : nodeId == ScenarioSpec.CampId ? Simulation.IsReached(nodeId) : online.Get(nodeId)?.IsReached == true;
+
+    public int? FrontierSiteCost(string nodeId) => online == null ? Simulation.FrontierSiteCost(nodeId) : null;
+
+    /// <summary>Why the telescope cannot look at a site now, by the round's committed public map.</summary>
+    public ObservationError CheckObservable(string nodeId) => online == null ? Simulation.CheckObservable(nodeId) : CLSR.Online.OnlineBoard.CheckObservable(online, nodeId);
+
+    public bool AnyObservable
+    {
+        get
+        {
+            if (online == null) return Simulation.ObservableSites().Count > 0;
+            foreach (PublicNode node in online.Nodes) if (CheckObservable(node.Id) == ObservationError.None) return true;
+            return false;
+        }
+    }
 
     public PublicNode GetPublicNode(string nodeId) => View().Get(nodeId);
 
-    public bool IsDifficultyKnown(string nodeId) => Simulation.IsExplored(nodeId);
+    public bool IsDifficultyKnown(string nodeId) => online == null ? Simulation.IsExplored(nodeId) : online.Get(nodeId)?.IsReached == true;
 
-    public bool AreSurvivorCountsKnown(string nodeId) => Simulation.IsReached(nodeId);
+    public bool AreSurvivorCountsKnown(string nodeId) => IsReached(nodeId);
 
     public bool TryGetDiscoveredBranchCount(string nodeId, out int remaining)
     {
         PublicNode node = GetPublicNode(nodeId);
         remaining = node?.KnownBranchRemaining ?? 0;
         // Keep the original meaning: a count discovered by passing the parent junction.
-        return node != null && node.KnownBranchRemaining.HasValue && Simulation.IsReached(node.ParentId);
+        return node != null && node.KnownBranchRemaining.HasValue && IsReached(node.ParentId);
     }
 
     // ----- Ground truth: designer view, scoring and legacy prototype only -----

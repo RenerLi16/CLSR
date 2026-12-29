@@ -39,7 +39,7 @@ public sealed class ResearchRunDriver : MonoBehaviour
     }
     [Serializable] private sealed class StepTime { public string phase; public int slot; public float seconds; }
     [Serializable] private sealed class Edit { public int round, slot; public string phase, site; public bool added; }
-    [Serializable] private sealed class Look { public int round, slot; public string site; public bool skipped; public int wheel; }
+    [Serializable] private sealed class Look { public int round, slot; public string site; public bool lost; public int wheel; public int count = -1; public bool unsure; }
     [Serializable] private sealed class PlanMade { public int round, slot; public string stage; public string[] targets; public int cost; }
     [Serializable] private sealed class Reply { public int round, slot; public string form, question, status, code, text; }
     [Serializable] private sealed class Round { public int round, opening, spent, rescued, total; public string message; public bool ai_shown; }
@@ -323,6 +323,7 @@ public sealed class ResearchRunDriver : MonoBehaviour
             string step = Flow.DevGuideStep, phase = Flow.DevPhase;
             Check(phase != "Handoff" && !Flow.DevSurveyOpen, "  practice step " + step + ": one learner, no form", true);
             if (phase == "TelescopeView") yield return Frames(5);
+            else if (step.StartsWith("count-")) { yield return Settled(); yield return GameViewInput.Click(Anchor("report:0").center); }
             else if (step == "branch" || step == "branch-B" || step == "result") { yield return Settled(); yield return GameViewInput.Click(Anchor(step == "branch-B" ? "branch:B" : "branch:A").center); }
             else if (step == "range-ask") { yield return Settled(); yield return GameViewInput.Click(Anchor("marker:G").center); }
             else if ((step.StartsWith("choose-") || step.StartsWith("look-")) && Flow.DevSelectedSite == null) { yield return Settled(); yield return GameViewInput.Click(Anchor("marker:" + step.Substring(step.Length - 1)).center); }
@@ -359,9 +360,16 @@ public sealed class ResearchRunDriver : MonoBehaviour
             yield return Ready();
             Check(Flow.DevPhase == "TelescopeSelect" && Flow.DevPlayer == p, $"  round {round} player {p + 1} at the telescope");
             string site = script.Looks[p];
-            var seen = new Look { round = round, slot = p + 1, site = site ?? "", skipped = site == null };
+            var seen = new Look { round = round, slot = p + 1, site = site ?? Flow.DevLegalTargets[0], lost = site == null };
             play.looks.Add(seen);
-            if (site == null) { Flow.DevSkipSighting(); yield return Frames(2); }
+            if (site == null) // begun and cut short: nobody can pass a look
+            {
+                yield return GameViewInput.Click(Anchor("marker:" + seen.site).center);
+                yield return Action();
+                yield return Frames(3);
+                Flow.DevInterruptLook();
+                yield return Frames(2);
+            }
             else
             {
                 yield return GameViewInput.Click(Anchor("marker:" + site).center);
@@ -374,10 +382,19 @@ public sealed class ResearchRunDriver : MonoBehaviour
                 yield return GameViewInput.Wheel(new Vector2(Screen.width * .5f, Screen.height * .5f), -1f);
                 seen.wheel = 3; // three separate gestures
                 yield return Shot("look-" + site);
-                yield return Until(() => Flow.DevPhase == "Initial", 20f);
+                yield return Until(() => Flow.DevPhase == "TelescopeReport", 20f);
+                yield return Settled();
+                // invented answers: some right, some wrong, some unsure
+                seen.unsure = (round + p) % 4 == 3;
+                if (!seen.unsure) seen.count = (round * 2 + p) % 5;
+                yield return GameViewInput.Click(Anchor(seen.unsure ? "report:unsure" : "report:" + seen.count).center);
             }
             yield return Frames(3);
-            Check(Flow.DevPhase == "Initial" && Flow.DevActionLabel == (round == 4 ? "Propose no dispatch" : "Propose saving points"), "  empty proposal reads \"" + Flow.DevActionLabel + "\"");
+        }
+        for (int p = 0; p < 3; p++)
+        {
+            yield return Ready();
+            Check(Flow.DevPhase == "Initial" && Flow.DevActionLabel == (round == 4 ? "Propose no dispatch" : "Propose saving LP"), "  empty proposal reads \"" + Flow.DevActionLabel + "\"");
             foreach (string target in script.Private[p]) yield return Marker(target);
             yield return Form("proposal", script.SkipForms);
             Note("private");

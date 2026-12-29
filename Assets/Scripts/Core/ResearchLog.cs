@@ -12,8 +12,8 @@ namespace CLSR.Simulation
         public const int ScenariosPerSession = 1;
         /// <summary>Rounds in the scored Cedar Valley run (one grant and one joint plan each).</summary>
         public const int ScoredRounds = 4;
-        /// <summary>Ruleset of the standard scored run, recorded in research logs (archived runs used six_round_shared_path).</summary>
-        public const string StandardRuleset = CedarBalance.Ruleset;
+        /// <summary>Ruleset of new scored runs, recorded in research logs. Earlier runs used cedar_four_round_v3, and archived ones six_round_shared_path.</summary>
+        public const string StandardRuleset = CedarBalance.Release;
         /// <summary>The earlier four-round run with public estimates. Its fixture and records stay readable.</summary>
         public const string EstimateRuleset = "cedar_four_round_v2";
         public const int InitialDiscussionSeconds = 60;
@@ -25,10 +25,18 @@ namespace CLSR.Simulation
         /// </summary>
         public const string PacingMode = "advisory_timers_v1";
         /// <summary>
-        /// One guided, unscored practice round before the scored run. v2 teaches unknown branch totals and
-        /// private notes; v1 taught public estimates.
+        /// One guided, unscored practice round before the scored run. v4 teaches that every look is answered with a number or
+        /// Unsure; in v3 both could be skipped. v2 taught private notes and v1 public estimates.
         /// </summary>
-        public const string PracticeMode = "guided_round_v2";
+        public const string PracticeMode = "guided_round_v4";
+        /// <summary>
+        /// How observations reach the team. shared_reports_v2: while a site is in range each player must look, and must answer
+        /// a completed look with a number or Unsure. Everything is released together before the first private proposal.
+        /// shared_reports_v1 is the same with both steps optional: a look and a number could be skipped, for reasons that
+        /// were never recorded, so a skipped number is not an Unsure. Records without this value come from the earlier
+        /// order: private notes, and a release after the third proposal.
+        /// </summary>
+        public const string ObservationProtocol = "shared_reports_v2";
         public const string NoAi = "no_ai";
         public const string DirectRecommendation = "direct_recommendation";
         public const string ConstructiveDissent = "constructive_dissent";

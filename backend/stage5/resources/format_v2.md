@@ -1,0 +1,1 @@
+Return one JSON object with the single field insight_id. Its value must be the insight_id of an entry in insights. The team sees reviewed wording for that ID, not your text. What the insights are about:

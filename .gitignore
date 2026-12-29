@@ -141,6 +141,13 @@ crashlytics-build.properties
 /backend/README.md
 /backend/stage5/README.md
 /backend/stage5/deploy/README.md
+/backend/rooms/docs/
+/backend/rooms/README.md
+/backend/rooms/bin/
+/backend/rooms/obj/
+# These project files are written by hand, unlike the ones Unity generates.
+!/backend/rooms/Clsr.Rooms.csproj
+!/Tools/CLSR.Offline/CLSR.Offline.csproj
 
 # Local credentials, session data and exports
 .env

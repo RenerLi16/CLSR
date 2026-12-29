@@ -3,8 +3,8 @@
 # The English for each key is in the code beside it: python3 Tools/Localization/check_catalog.py --list
 
 # menu
-menu.title	层叠实验室
-menu.subtitle	搜索与救援
+menu.title	Cascade Lab
+menu.subtitle	雪境搜救
 menu.start	开始游戏
 menu.setup	研究人员设置
 
@@ -20,8 +20,8 @@ branch.d	D 风雪垭口
 map.cedar	雪松谷
 
 # hud
-hud.available	可用 EP
-hud.left	剩余 EP
+hud.available	可用 LP
+hud.left	剩余 LP
 hud.key.left	剩余
 hud.key.short	不足
 hud.key.draft	草案占用
@@ -33,11 +33,10 @@ hud.plan	方案：{plan}
 hud.early	先前的方案：{plan}
 hud.routeSummary	{targets} — {price}
 hud.total	共 {population} 人，已救出 {rescued} 人
-hud.note	我在 {site} 的笔记
 hud.outlook.one	还剩 1 个目的地 · {price}。
-hud.outlook.many	还剩 {n} 个目的地 · 平均费用 {price}。
-hud.routePoint	{n} 点
-hud.routePoints	{n} 点
+hud.outlook.many	还剩 {n} 个目的地 · 平均 {price}。
+hud.routePoint	{n} LP
+hud.routePoints	{n} LP
 hud.recorder	有 {count} 局已结束的游戏尚未保存。{problem}
 hud.failure	无法开始记录。{problem}
 hud.saveFault	研究数据 CSV 尚未保存。{problem}
@@ -56,7 +55,7 @@ practice.sites	共 {n} 个地点 · {list}
 practice.ready.time	请根据倒计时安排讨论时间。如果需要更多时间，**倒计时归零后仍可继续讨论**。团队准备好后，请选择**{action}**。
 practice.when	第 {round} 回合开始时获得 {amount}
 practice.first	第 1 回合开始时获得 {amount}
-practice.fact	练习可用 {amount}
+practice.fact	教学回合可用 {amount}
 
 # hud
 hud.researchFallback	无法写入研究数据文件夹。
@@ -68,7 +67,7 @@ condition.415	直接建议
 condition.416	建设性质疑
 
 # setup
-setup.287	你将先独自练习一轮。随后，三名玩家将共用此屏幕进行四个回合的游戏。
+setup.287	你将先独自完成教学回合。随后，三名玩家将共用此屏幕进行四个回合的游戏。
 setup.288	本局不记录数据。请使用虚构的回答。
 setup.289	实验条件
 setup.290	跳过倒计时（测试用）
@@ -82,13 +81,13 @@ setup.298	预览模式。回答不会保存，请使用虚构的回答。
 setup.299	正在记录。回答仅保存在此标签页中。
 setup.300	正在记录。回答仅保存在这台电脑上。
 setup.302	重试保存
-setup.305	今日已用 {0}/{1} 点，已安排 {2}/{3} 次出动。
+setup.305	今日已用 {0}/{1} LP，已安排 {2}/{3} 次出动。
 setup.307	点击地图上的地点，或从列表选择
 setup.308	收起目的地列表
 setup.309	从列表中选择
-setup.310	− 1 点
-setup.311	+ 1 点
-setup.312	今天没有可再分配的点数。
+setup.310	− 1 LP
+setup.311	+ 1 LP
+setup.312	今天没有可再分配的 LP。
 setup.313	已达到出动次数上限。
 setup.314	清空方案，本轮不出动
 
@@ -116,7 +115,7 @@ record.342	因其他原因结束
 # practice
 practice.000	正式游戏中，在团队做出最终决定之前，这里可能会显示一条消息。
 practice.001	正式游戏中，提交个人方案时需要填写这份问卷。请**回答所有问题**后再继续。
-practice.002	请只选择 {0}，以完成练习。
+practice.002	请只选择 {0}，以完成教学回合。
 practice.005	唯一的那位受困者
 practice.006	两名受困者
 practice.007	全部 {0} 名受困者
@@ -125,7 +124,7 @@ practice.010	你们有 **{0} 个回合**，目标是尽可能多地救人。地�
 practice.011	每次出发都从营地开始
 practice.012	救援队沿路搜索，救出途中遇到的所有人，并**把他们带回营地**。经过的路线在后续回合中**保持畅通**。
 practice.013	可以观察哪些地点？
-practice.014	每回合，你可以选择**一个带蓝圈的地点**，用望远镜**数一数那里有多少人**。
+practice.014	每回合，你要选择**一个带蓝圈的地点**，用望远镜**数一数那里有多少人**。
 practice.015	望远镜能看多远？
 practice.016	从营地或**团队已到达的任何地点**沿路向外数，最多能观察 **{0} 段路**以内的地点。{1} 距营地有 {2} 段路，因此超出了观察范围。
 practice.017	如果救援队到达了 {0} 呢？
@@ -144,82 +143,91 @@ practice.033	选择 **B 支线标牌**，查看沿线地点。
 practice.034	请选择高亮的 **B 支线标牌**。
 practice.036	B 支线需要观察 {0} 个不同地点
 practice.037	B 支线有 {0} 个地点，因此需要观察 **{1} 个不同地点**。没人的地点也算。反复观察同一个地点**不会增加进度**。
-practice.038	出动点数
-practice.039	团队需要消耗**出动点数（EP）**派出救援队。每个地点的标签上都标有费用。**每个新回合开始时，团队都会获得新的 EP**。
+practice.038	LP
+practice.039	团队需要用 **LP** 派出救援队。每个地点的标签上都标有所需的 LP。**每个新回合开始时，团队都会获得新的 LP**。
 practice.040	示例
 practice.041	整条路线需要 {0}
 practice.043	前往 **{0}** 需要经过 {1}。经过 {3} 需要 {2}，到达 {5} 还要 {4}，合计 **{6}**。
 practice.044	你的个人回合
-practice.045	每回合先由玩家**各自操作**。团队讨论前，你会使用望远镜观察，并**提出自己的方案**。
+practice.045	每回合从**个人回合**开始。所有人先用望远镜观察，然后各自**提出方案**，最后团队再讨论。
 practice.046	观察地点 {0}
-practice.047	本轮练习请选择 **{0}**。正式游戏中，你可以选择**任意一个带蓝圈的地点**，也可以放弃本次观察。
+practice.047	教学回合中请选择 **{0}**。正式游戏中，你可以选择**任意一个带蓝圈的地点**。
 practice.048	本示例请选择 **{0}**。
 practice.049	一次观察，十秒钟
 practice.050	选择**观察 {0}**，数一数你看到的人。拖动调焦轮或滚动鼠标滚轮来对焦。**{1} 秒后**观察自动结束。
-practice.051	你的私人笔记
-practice.052	选择**地点标签**可以记下一个数字。是否做笔记由你决定。笔记只在你的个人回合中显示，**仅你可见**。
+report.sharing	三人观察结束后，全队都能看到报告。
+practice.countTitle	你看到了几个人？
+report.title	{site} · 看到的幸存者人数
+report.unsure	不确定
+report.meaning	没看到人就选 **0**。看不清人数就选**“不确定”**。两种回答都算完成观察。
+report.seen	看到 {0} 人
+report.or	{0} 或 {1}
+report.seenUnsure	人数 ?
+report.comma	，
+report.round	第 {0} 回合 · {1}
 practice.053	你的方案
 practice.054	观察地点**不会把任何人带回营地**，也不会打通路线。要救人，团队必须**派出救援队**。\n\n
 practice.055	选择你想前往的**地点标记**。如果你建议本回合不出动，可以留空。
 practice.056	已观察的地点会有标记
-practice.057	讨论开始时，团队观察过的地点会显示**望远镜图标**。图标不会透露**谁观察过，或看到了什么**。\n\n
-practice.058	在这个示例中，你的队友选择了 **{0} 和 {1}**。
+practice.reports	所有人观察结束后，每个已观察的地点会显示**望远镜图标**，下面是**玩家的回答**。**?** 表示有人不确定。这里不会显示是谁观察的。人数可能有误，不同玩家的数字也可能不一致。
+practice.examples	在这个示例中，一名队友在 **{1}** 填写了 **{0}** 人。另一名队友观察了 **{2}**，回答了**不确定**。
 practice.060	A 支线的总人数已确认
 practice.063	你们观察了 **{0} 和 {1}**，共 {2} 个不同地点。如果两次都观察 {3}，进度就会停在**已观察 1/{4}**。
 practice.065	B 支线的人数仍然未知
 practice.066	标牌显示**{0}**。团队还需观察 **{1} 个其他地点**，才能确认这条支线的总人数。观察进度会保留到后续回合。
 practice.067	现在开始团队讨论
-practice.068	正式游戏中，队友看不到**你在望远镜里看到的景象或你的笔记**。讨论哪些内容由你们共同决定。
+practice.068	正式游戏中，队友看不到**你在望远镜里看到的景象或你的方案**。讨论哪些内容由你们共同决定。
 practice.070	规划前往 {0} 的路线
-practice.071	正式游戏中，你们将共同决定方案。练习时，请在地图上选择 **{0}**。
+practice.071	正式游戏中，你们将共同决定方案。教学回合中，请在地图上选择 **{0}**。
 practice.072	请在地图上选择地点 **{0}**。
 practice.074	前往 {0} 需要 {1}
-practice.075	还剩 **{0}**。请选择 **{1}**，看看费用会增加多少。
+practice.075	还剩 **{0}**。请选择 **{1}**，看看方案会增加多少 LP。
 practice.076	请在地图上选择地点 **{0}**。
 practice.077	两条路线都经过 {0}
-practice.078	经过 **{0} 只需付费一次**，因此加上 {1} 只需**额外花费 {2}**。再次选择同一地点即可将其移出方案。
+practice.078	方案中 **{0} 只计算一次**，因此加上 {1} 只需**额外 {2}**。再次选择同一地点即可将其移出方案。
 practice.079	复核方案
 practice.080	选择**锁定方案**，保存团队的初步决定**以便复核**。救援队出发前，你们仍可修改方案。
 practice.081	讨论时间
 practice.082	做最后的调整
 practice.083	你们可以在这里**添加或移除地点**。本示例请保留 **{0}**。
 practice.084	派出救援队
-practice.085	选择**锁定最终方案**，消耗 {1}，**派出救援队**前往 {0}。
+practice.085	选择**锁定最终方案**，用 {1} **派出救援队**前往 {0}。
 practice.086	正式游戏中，团队确定最终方案后，你需要填写一份简短问卷。请**回答所有问题**后再继续。
-practice.087	你们花费 {1}，救出了 {0} 人
+practice.087	你们用 {1} 救出了 {0} 人
 practice.088	沿途找到的所有人都已**回到营地**。请再次选择 **A 支线标牌**。
 practice.089	A 支线的所有人都已获救
-practice.092	已打通的路线可免费通行
+practice.092	经过已打通的路线不需要 LP
 practice.093	后续回合经过这些地点只需 **{0}**，还可以从这里继续向外观察 **{1} 段路**以内的地点。
-practice.094	EP 如何结转？
+practice.094	LP 如何结转？
 practice.095	正式游戏示例
 practice.096	可用 {0} − 已用 {1} = 结转 {2}
-practice.097	结转 {0} + 新增 {1} EP = **可用 {2}**
-practice.098	每回合都有新点数
-practice.101	每回合的新 EP 会在**该回合开始时**发放，不计入上一回合的结算。
+practice.097	结转 {0} + 新增 {1} LP = **可用 {2}**
+practice.098	每回合都有新的 LP
+practice.101	每回合的新 LP 会在**该回合开始时**发放，不计入上一回合的结算。
 practice.102	准备好开始游戏了
 practice.103	选择**开始游戏**进入第一个回合。游戏中可以通过 **? 按钮**复习规则或查看当前界面的操作说明。
 
 # help
-help.105	费用
+help.105	LP
 help.106	望远镜
 help.107	确认人数
 help.108	锁定方案
-help.109	点数结转
+help.109	LP 结转
 help.110	个人回合
-help.111	每个地点的标签都标有前往该地点需要的**出动点数（EP）**。救援队从营地出发，沿途每个首次到达的地点都要付费。两条路线经过同一个地点时，**只需付费一次**。经过前几回合已到达的地点无需付费。每到达一个新地点，就会救出那里的所有人。
-help.112	每回合可以观察**一个带蓝圈的地点**，**{0} 秒后**观察自动结束。蓝圈表示该地点距营地或团队已到达的任一地点不超过 {1} 段路。拖动调焦轮或滚动鼠标滚轮来对焦。只有你能看到望远镜里的景象。\n\n
+help.111	每个地点的标签都标有该地点需要的 **LP**。救援队从营地出发，沿途每个首次到达的地点都需要 LP。两条路线经过同一个地点时，它的 LP **只计算一次**。前几回合已到达的地点不再需要 LP。每到达一个新地点，就会救出那里的所有人。
+help.112	每回合要观察**一个带蓝圈的地点**，**{0} 秒后**观察自动结束。蓝圈表示该地点距营地或团队已到达的任一地点不超过 {1} 段路。拖动调焦轮或滚动鼠标滚轮来对焦。只有你能看到望远镜里的景象。\n\n
 help.113	观察地点**不会把任何人带回营地**，也不会打通路线。
 help.114	每条支线的人数起初都未知。观察过其中**超过一半**的地点后，标牌会显示最初的总人数和剩余待救人数。\n\n
 help.115	只统计观察过的**不同地点**。没人的地点也算，观察进度会保留到后续回合。重复观察同一地点或派救援队前往该地点都不会增加观察进度。
-help.116	选择一个地点即可把它加入方案，再次选择即可移除。**锁定方案**会保存初步决定，供你们复核。**锁定最终方案**会派出救援队并扣除点数。\n\n
-help.117	练习中，你会尝试提出一次方案。正式游戏中，三名玩家先**各自提出方案**，再共同讨论团队方案。\n\n
+help.116	选择一个地点即可把它加入方案，再次选择即可移除。**锁定方案**会保存初步决定，供你们复核。**锁定最终方案**会派出救援队并扣除 LP。\n\n
+help.117	在教学回合中，你会提出一次方案。正式游戏中，三名玩家先**各自提出方案**，再共同讨论团队方案。\n\n
 help.118	屏幕上出现你的玩家编号时，请独自做出选择。请**回答所有问卷题目**后再继续。完成后，把设备交给屏幕上显示的下一位玩家。\n\n
+help.answer	观察结束后，回答你**看到了几个人**。
+help.reports	**三人都观察完后，全队都能看到这些报告**，显示在相应地点下方，不会注明是谁填写的。**?** 表示有人不确定。报告可能有误。将指针移到某个地点，可以查看各回合的报告。
 help.119	第一道简答题针对最后一个回合，其余题目针对整局游戏。
 help.120	团队已经观察过的地点
 help.121	已确认的支线总人数
-help.122	在你的个人回合中，选择**地点标签**，或将焦点移到该地点后按 N 键，即可记下一个数字。是否做笔记由你决定。笔记只在你的个人回合中显示，**仅你可见**。
-help.125	团队可以把**最多 {0} 点未用的 EP** 结转到下一回合。超出的部分会失效。下一回合开始时，团队还会获得**新的 EP**。
+help.125	团队**最多可以把 {0} LP** 未用的部分结转到下一回合。超出的部分会失效。下一回合开始时，团队还会获得**新的 LP**。
 help.126	第 1 回合开始时有 **{0}**。之后的 {1} 个回合将依次获得 **{2}**。
 help.127	帮助
 help.128	查看当前界面指引
@@ -227,10 +235,10 @@ help.129	结束本局
 
 # guide
 guide.130	请选择高亮的按钮继续。
-guide.131	重新开始练习？
-guide.132	你将回到**教程的开头**。
+guide.131	重新开始教学回合？
+guide.132	你将回到**教学回合的开头**。
 guide.133	{0}/{1}
-guide.134	继续练习
+guide.134	继续教学回合
 guide.136	重新开始
 guide.137	完成
 guide.138	返回
@@ -238,11 +246,11 @@ guide.139	下一步
 guide.140	查看指引
 guide.141	上一步
 guide.142	关闭
-guide.143	重新开始练习
+guide.143	重新开始教学回合
 guide.144	跳过（测试用）
-guide.145	回合点数结算
-guide.146	这些图标显示本回合用掉了多少**出动点数（EP）**，以及**还剩多少**。
-guide.147	每个图标代表 **{0}**。**琥珀色图标**表示当前方案需要消耗的点数。
+guide.145	本回合 LP
+guide.146	这些图标显示本回合用掉了多少 **LP**，以及**还剩多少**。
+guide.147	每个图标代表 **{0}**。**琥珀色图标**表示当前方案需要的 LP。
 guide.148	人数已确认的支线
 guide.149	标牌显示**最初的总人数**和**剩余待救人数**。选择标牌可查看详情。
 guide.150	支线观察进度
@@ -259,7 +267,7 @@ guide.159	准备好后，请选择**{0}**。
 # lesson
 lesson.161	假设救援队**已经到达 {0}**。沿路再走 **{1}**，会到达哪个新地点？
 lesson.163	{0} 在**另一条支线**上。请从 {1} 出发，沿路**数 {2}**。
-lesson.164	只付费一次
+lesson.164	只计算一次
 lesson.165	超出观察范围
 lesson.166	从这里出发
 lesson.167	当前
@@ -281,7 +289,7 @@ handoff.473	近
 
 # hud
 hud.176	团队已经到过 {0}。
-hud.177	练习
+hud.177	教学回合
 hud.178	第 {0} / {1} 回合
 hud.179	已救出 {0} 人 · 不计分
 hud.180	已救出 {0} / {1} 人
@@ -300,7 +308,6 @@ round.195	正在准备消息…
 round.198	收起列表
 round.199	地点列表
 round.200	撤销
-round.201	放弃本次观察
 round.202	范围内没有可观察的地点
 round.203	可观察
 round.204	结果
@@ -322,7 +329,7 @@ round.219	锁定最终方案
 round.220	开始游戏
 round.221	提交方案
 round.222	建议不出动
-round.223	建议保留点数
+round.223	建议保留 LP
 round.224	请先选择一个地点。
 round.225	消息尚未就绪。
 round.226	还差 {0}
@@ -347,13 +354,10 @@ map.249	已救出
 map.250	剩余待救
 map.251	预计剩余
 map.252	剩余路线终点
-map.253	平均路线费用
+map.253	平均 LP
 
 # notes
-notes.255	清除
 notes.256	仅你可见。
-notes.257	修改笔记
-notes.258	添加笔记
 
 # panel
 panel.259	研究人员设置
@@ -364,16 +368,16 @@ panel.263	游戏完成
 panel.264	第 {0} / {1} 天 · 本场景剩余 {2} LP
 panel.265	不出动
 panel.266	1. 查看地图
-panel.267	团队共用本场景的点数，未用的后勤点数会保留。到达补给营地后的第二天可获得一次补给。到达岔路口后可以得知每条后续支线的受困总人数，但具体位置和通行难度仍然未知。
-panel.268	救援队每到一处，就要从携带的剩余点数中扣除该地点的难度值。
-panel.269	难度值是通过该地点所需的最低点数。
+panel.267	团队共用本场景的 LP，未用的 LP 会保留。到达补给营地后的第二天可获得一次补给。到达岔路口后可以得知每条后续支线的受困总人数，但具体位置和通行难度仍然未知。
+panel.268	救援队每到一处，就要从携带的剩余 LP 中扣除该地点的难度值。
+panel.269	难度值是通过该地点所需的最低 LP。
 panel.270	最近一次出动
 panel.271	支线报告
 panel.272	4. 决策暂停
 panel.273	正在等待辅助消息…
 panel.274	正在等待本地模拟服务…
 panel.275	诊断日志已保存。
-panel.276	开始练习
+panel.276	开始教学回合
 panel.277	返回主菜单
 panel.278	开始个人判断
 panel.279	继续讨论
@@ -406,7 +410,7 @@ look.362	玩家 {0} · 地点 {1}
 look.363	正在对准目标…
 
 # shared
-shared.364	地点费用
+shared.364	地点 LP
 shared.365	已确认 {0} 人
 shared.366	确认进度：已观察 {0}/{1} 个地点
 shared.367	（最初预计 {0} 人）
@@ -428,17 +432,17 @@ flow.421	（实际剩余 {0} 人）
 flow.422	开始下一个场景
 flow.423	完成
 flow.426	该方案无法执行，请重新检查目的地。
-flow.427	该方案无法执行，请重新检查目的地和可用点数。
+flow.427	该方案无法执行，请重新检查目的地和可用 LP。
 flow.428	本回合已经出动过了。
 flow.429	不派出救援队
 flow.430	未出动
-flow.431	不出动（保留剩余点数）
+flow.431	不出动（保留剩余 LP）
 flow.432	分配 {0} LP 前往 {1}
 flow.433	{0}：{1}
 flow.434	\n本支线剩余 {0} 人
-flow.436	地点费用 {0} · 距营地 {1} 段路
+flow.436	地点 LP {0} · 距营地 {1} 段路
 flow.437	 · 在此救出 {0} 人
-flow.438	地点费用 {0} | 路线费用 {1}
+flow.438	地点 LP {0} | 路线 LP {1}
 flow.439	难度 {0}
 flow.440	这里 {0} | 前方 {1} | {2}
 flow.441	{0}：{1}
@@ -450,11 +454,11 @@ route.548	已到达所有目的地。
 
 # board
 board.915	需要四回合雪松谷 V3 预设及对应的地形。
-board.916	观察不同地点，即可逐步确认支线总人数。未用的 EP 最多可结转 2 点。
-board.1001	找不到练习地图。
-board.1002	练习需要在 {1} 之后设置地点 {0}，费用为 {2}，人数为 {3}。
-board.1003	练习需要从营地出发的 B 支线。
-board.1006	练习回合。
+board.916	观察不同地点，即可逐步确认支线总人数。未用的 LP 最多可结转 2 LP。
+board.1001	找不到教学地图。
+board.1002	教学回合需要在 {1} 之后设置地点 {0}，需要 {2} LP，人数为 {3}。
+board.1003	教学回合需要从营地出发的 B 支线。
+board.1006	教学回合。
 
 # required
 required.377	请回答此题后再继续。
@@ -474,11 +478,11 @@ proposal_confidence.very_high_confidence	把握很大
 proposal_reason	以下哪项因素对你提出的方案影响最大？
 proposal_reason.survivor_estimate	一条支线上的受困人数
 proposal_reason.telescope_observation	我通过望远镜看到的情况
-proposal_reason.route_costs	路线费用
+proposal_reason.route_costs	路线 LP
 proposal_reason.trail_access	道路连接情况和通行条件
 proposal_reason.prior_information	之前出动获得的信息
 proposal_reason.rounds_left	剩余回合数
-proposal_reason.points_available	可用点数
+proposal_reason.points_available	可用 LP
 proposal_reason.other_uncertain	其他／不确定
 
 # concerns_addressed
@@ -568,28 +572,166 @@ v3.limits.points_expire	这样会有 {expired} EP 在下回合开始前失效。
 v3.limits.nothing_carried	这样就没有点数可以结转到下一回合了。
 v3.limits.sites_left	执行后仍有 {left}尚未到达。
 v3.limits.no_rescue_now	本回合将不会救出任何人。
+v4.reasons.exhausted_branch	已确认的人数表明{branch}已没有人等待救援，而这个方案不会在那里花费点数。
+v4.reasons.last_round_extension	与你们的方案相比，它用之后再也用不上的 {extra} EP 多到达 {added}。
+v4.reasons.finishes_confirmed	这样能到达{branch}上剩下的所有地点，那里已确认的待救人数为 {people} 人。
+v4.reasons.route_vs_empty	报告称 {skip} 没有人。节省 {saved} EP，下回合就仍有足够点数到达 {goal}。
+v4.reasons.route_vs_search	不去 {skip} 可以节省 {saved} EP，这样下回合仍有足够点数到达 {goal}。
+v4.reasons.advance_route	现在先付清部分路段，下回合到达 {goal} 只需 {goal_cost} EP，届时团队有 {pool} EP。
+v4.reasons.uses_expiring	与你们的方案相比，它多花 {extra} EP 到达 {added}，减少失效的点数。
+v4.reasons.nothing_left	已确认的人数表明，尚未到达的地点都没有人等待救援。
+v4.reasons.nothing_affordable	现有的 {balance} EP 不足以到达任何新地点。
+v4.reasons.reports_conflict	关于 {site} 的报告不一致，从 {low} 人到 {high} 人不等，而无论哪个正确，这个方案都站得住。
+v4.reasons.conflict_avoided	关于 {site} 的报告不一致，从 {low} 人到 {high} 人不等，而这个方案不依赖那个地点。
+v4.reasons.relies_on_report	它包含 {site}，那里报告的人数是 {count} 人。
+v4.reasons.confirmed_plan	这样能到达{branch}上剩下的所有地点，那里已确认的待救人数为 {people} 人。
+v4.reasons.confirmed_people	它会搜索{branch}的一部分，那里已确认的待救人数为 {people} 人。
+v4.reasons.opens_view	这样一来，下回合就能用望远镜观察 {sites}。
+v4.reasons.shared_path	这些路线有共用路段，比分别前往节省 {saving} EP。
+v4.reasons.keeps_points	它能结转 {carried} EP，下回合开始时会有 {pool} EP。
+v4.reasons.empty_plan	它会在本回合搜索 {sites}，而不派队本回合就救不出任何人。
+v4.reasons.unknown_ground	它会搜索 {sites}，那里还没有任何报告。
+v4.reasons.covers_ground	它现在就能到达 {sites}，之后经过这些地点不再花费点数。
+v4.reasons.route_elsewhere	它比你们的方案少花 {saved} EP。这样下回合有 {pool} EP，足够花费 {goal_cost} EP 到达 {goal}。
+v4.reasons.last_round_people	它前往{branch}，那里已确认的待救人数为 {people} 人，而这是最后一回合。
+v4.reasons.last_round_ground	它在最后一回合到达 {sites}，此后点数不再有用。
+v4.questions.exhausted_branch	已确认的人数表明{branch}已没有人等待救援。在 {sites} 花费点数，能给团队带来什么？
+v4.questions.last_round_extension	这个方案会在最后一回合剩下 {left} EP，而再到达 {added} 需要 {extra} EP。为什么不用这些点数会是更好的选择？
+v4.questions.finishes_confirmed	{branch}上已确认的待救人数为 {people} 人，走完整条支线需要 {extra} EP。对你们来说，本回合有什么比这更重要？
+v4.questions.route_vs_empty	报告称 {skip} 没有人。如果搜索那里，下回合有 {pool} EP，而到达 {goal} 需要 {goal_cost} EP。为什么值得为这次搜索放弃下回合前往 {goal} 的机会？
+v4.questions.route_vs_search	方案包含 {skip} 时，下回合有 {pool} EP，而到达 {goal} 需要 {goal_cost} EP。为什么 {skip} 比下回合前往 {goal} 的机会更值得？
+v4.questions.advance_route	按这个方案，下回合到达 {goal} 需要 {goal_cost} EP，而团队只有 {pool} EP。这个方案用什么来弥补下回合无法前往 {goal}？
+v4.questions.uses_expiring	这个方案会让 {expired} EP 失效，而再到达 {added} 需要 {extra} EP。让这些点数失效的理由是什么？
+v4.questions.nothing_left	已确认的人数表明，尚未到达的地点都没有人。本回合你们还能得到什么？
+v4.questions.nothing_affordable	现有的 {balance} EP 不足以到达任何新地点。对你们来说，哪个尚未到达的地点最重要，为什么？
+v4.questions.reports_conflict	关于 {site} 的报告不一致，从 {low} 人到 {high} 人不等。如果较小的数字是对的，你们的方案会怎么变？
+v4.questions.conflict_avoided	关于 {site} 的报告不一致，从 {low} 人到 {high} 人不等。如果较小的数字是对的，团队会失去什么？
+v4.questions.relies_on_report	这个方案包含 {site}，那里报告的人数是 {count} 人。如果这个数字偏高，方案还合理吗？
+v4.questions.confirmed_plan	这个方案覆盖了{branch}上剩下的所有地点，那里已确认的待救人数为 {people} 人。在什么情况下，这些点数用在别处会更好？
+v4.questions.confirmed_people	{branch}上已确认的待救人数为 {people} 人，但不知道具体在哪里。有什么说明他们在 {sites}，而不是支线的其他地方？
+v4.questions.opens_view	这个方案让下回合能用望远镜观察 {sites}。与花费的点数相比，这些观察机会对你们有多大价值？
+v4.questions.shared_path	这些路线有共用路段，节省 {saving} EP。如果单独来看，每个目的地仍值得放进方案吗？
+v4.questions.keeps_points	这个方案会结转 {carried} EP，下回合开始时会有 {pool} EP。你们希望这些点数带来什么可能？
+v4.questions.empty_plan	这个方案不派出救援队，下回合开始时有 {pool} EP。到那时你们会知道什么，使等待变得值得？
+v4.questions.unknown_ground	{sites} 还没有任何报告。为什么现在应该把点数花在那里？
+v4.questions.covers_ground	什么证据最能改变你们现在花费 {cost} EP 前往 {sites} 的想法？
+v4.questions.route_elsewhere	按这个方案，下回合有 {pool} EP，而到达 {goal} 需要 {goal_cost} EP。现在得到的什么能弥补下回合无法前往 {goal}？
+v4.questions.last_round_people	这是最后一回合，{branch}上已确认的待救人数为 {people} 人。为什么把点数用在 {sites} 比前往那里更好？
+v4.questions.last_round_ground	这个方案在最后一回合花费 {cost} EP 前往 {sites}。什么证据最能改变你们的想法？
+v4.limits.goal_unknown	{goal} 有多少人仍然未知。
+v4.limits.goal_reported	{goal} 的报告人数可能有误。
+v4.limits.report_may_be_wrong	报告可能有误。
+v4.limits.total_unknown	{branch}的总人数仍然未知。
+v4.limits.place_unknown	已确认的总人数并不说明他们在{branch}的哪个地点。
+v4.limits.points_expire	这样会有 {expired} EP 失效。
+v4.limits.nothing_carried	这样就没有点数可以结转到下一回合。
+v4.limits.no_rescue_now	本回合不会救出任何人。
+v4.limits.leaves_ground	还有其他地点没有搜索。
+v4.limits.nothing_more	它不会再增加获救人数。
+
+# v5
+v5.open	我建议用 {cost} LP 派救援队前往 {targets}。
+v5.reasons.exhausted_branch	已确认的人数表明{branch}已没有人等待救援，而这个方案不会在那里使用 LP。
+v5.reasons.last_round_extension	与你们的方案相比，它用之后再也用不上的 {extra} LP 多到达 {added}。
+v5.reasons.finishes_confirmed	这样能到达{branch}上剩下的所有地点，那里已确认的待救人数为 {people} 人。
+v5.reasons.route_vs_empty	报告称 {skip} 没有人。节省 {saved} LP，下回合就仍有足够的 LP 到达 {goal}。
+v5.reasons.route_vs_search	不去 {skip} 可以节省 {saved} LP，这样下回合仍有足够的 LP 到达 {goal}。
+v5.reasons.advance_route	现在先走完部分路段，下回合到达 {goal} 只需 {goal_cost} LP，届时团队有 {pool} LP。
+v5.reasons.route_elsewhere	它比你们的方案少用 {saved} LP。这样下回合有 {pool} LP，足够用 {goal_cost} LP 到达 {goal}。
+v5.reasons.last_round_people	它前往{branch}，那里已确认的待救人数为 {people} 人，而这是最后一回合。
+v5.reasons.uses_expiring	与你们的方案相比，它多用 {extra} LP 到达 {added}，减少失效的 LP。
+v5.reasons.nothing_left	已确认的人数表明，尚未到达的地点都没有人等待救援。
+v5.reasons.nothing_affordable	现有的 {balance} LP 不足以到达任何新地点。
+v5.reasons.reports_conflict	关于 {site} 的报告不一致，从 {low} 人到 {high} 人不等，而无论哪个正确，这个方案都站得住。
+v5.reasons.conflict_avoided	关于 {site} 的报告不一致，从 {low} 人到 {high} 人不等，而这个方案不依赖那个地点。
+v5.reasons.relies_on_report	它包含 {site}，那里报告的人数是 {count} 人。
+v5.reasons.mixed_report	它包含 {site}，那里报告的人数是 {count} 人，另有观察结果为不确定。
+v5.reasons.unsure_site	{site} 的人数没有看清，前往那里就能弄清楚。
+v5.reasons.unsure_avoided	{site} 的人数没有看清，而这个方案不依赖那个地点。
+v5.reasons.proposal_divergence	它把现在搜索 {sites} 放在保留下回合前往 {goal} 的机会之前。
+v5.reasons.proposal_divergence_access	它保留了下回合前往 {goal} 的机会：届时需要 {goal_cost} LP，团队会有 {pool} LP。
+v5.reasons.confirmed_plan	这样能到达{branch}上剩下的所有地点，那里已确认的待救人数为 {people} 人。
+v5.reasons.confirmed_people	它会搜索{branch}的一部分，那里已确认的待救人数为 {people} 人。
+v5.reasons.opens_view	这样一来，下回合就能用望远镜观察 {sites}。
+v5.reasons.shared_path	这些路线有共用路段，比分别前往节省 {saving} LP。
+v5.reasons.keeps_points	它能结转 {carried} LP，下回合开始时会有 {pool} LP。
+v5.reasons.empty_plan	它会在本回合搜索 {sites}，而不派队本回合就救不出任何人。
+v5.reasons.unknown_ground	它会搜索 {sites}，那里还没有任何报告。
+v5.reasons.covers_ground	它现在就能到达 {sites}，之后经过这些地点不再需要 LP。
+v5.reasons.last_round_ground	它在最后一回合到达 {sites}，此后 LP 不再有用。
+v5.questions.exhausted_branch.a	已确认的人数表明{branch}已没有人等待救援。在 {sites} 使用 LP，能给团队带来什么？
+v5.questions.last_round_extension.a	这个方案会在最后一回合剩下 {left} LP，而再到达 {added} 需要 {extra} LP。为什么不用这些 LP 会是更好的选择？
+v5.questions.finishes_confirmed.a	{branch}上已确认的待救人数为 {people} 人，走完整条支线需要 {extra} LP。对你们来说，本回合有什么比这更重要？
+v5.questions.route_vs_empty.a	报告称 {skip} 没有人。如果搜索那里，下回合有 {pool} LP，而到达 {goal} 需要 {goal_cost} LP。为什么值得为这次搜索放弃下回合前往 {goal} 的机会？
+v5.questions.route_vs_empty.b	报告称 {skip} 没有人。把它留在方案里，团队下回合有 {pool} LP，而到达 {goal} 需要 {goal_cost} LP。为什么 {skip} 比前往 {goal} 的机会更值得？
+v5.questions.route_vs_search.a	方案包含 {skip} 时，下回合有 {pool} LP，而到达 {goal} 需要 {goal_cost} LP。为什么 {skip} 比下回合前往 {goal} 的机会更值得？
+v5.questions.route_vs_search.b	按这个方案，下回合有 {pool} LP，而到达 {goal} 需要 {goal_cost} LP。现在搜索 {skip} 能带来什么，是前往 {goal} 的机会给不了的？
+v5.questions.advance_route.a	按这个方案，下回合到达 {goal} 需要 {goal_cost} LP，而团队会有 {pool} LP。这个方案用什么来弥补下回合无法前往 {goal}？
+v5.questions.advance_route.b	下回合团队会有 {pool} LP，而到达 {goal} 需要 {goal_cost} LP。这个方案能带来什么，来代替前往 {goal} 的机会？
+v5.questions.route_elsewhere.a	按这个方案，下回合有 {pool} LP，而到达 {goal} 需要 {goal_cost} LP。现在得到的什么能弥补下回合无法前往 {goal}？
+v5.questions.route_elsewhere.b	下回合到达 {goal} 需要 {goal_cost} LP，而这个方案会留下 {pool} LP。为什么现在能到达的地点比那个机会更有价值？
+v5.questions.last_round_people.a	这是最后一回合，{branch}上已确认的待救人数为 {people} 人。为什么把 LP 用在 {sites} 比前往那里更好？
+v5.questions.uses_expiring.a	这个方案会让 {expired} LP 失效，而再到达 {added} 需要 {extra} LP。让这些 LP 失效的理由是什么？
+v5.questions.nothing_left.a	已确认的人数表明，尚未到达的地点都没有人。本回合你们还能得到什么？
+v5.questions.nothing_affordable.a	现有的 {balance} LP 不足以到达任何新地点。对你们来说，哪个尚未到达的地点最重要，为什么？
+v5.questions.reports_conflict.a	关于 {site} 的报告不一致，从 {low} 人到 {high} 人不等。如果较小的数字是对的，你们的方案会怎么变？
+v5.questions.reports_conflict.b	{site} 的报告人数在 {low} 到 {high} 人之间。如果只有较小的数字成立，你们会有什么不同的安排？
+v5.questions.conflict_avoided.a	关于 {site} 的报告不一致，从 {low} 人到 {high} 人不等。如果较小的数字是对的，团队会失去什么？
+v5.questions.conflict_avoided.b	{site} 的报告人数在 {low} 到 {high} 人之间。如果只有较小的数字成立，这个方案会失去什么？
+v5.questions.relies_on_report.a	如果 {site} 的报告人数偏高，你们会怎么调整方案？
+v5.questions.relies_on_report.b	如果 {site} 的实际人数比报告的少，你们会有什么不同的安排？
+v5.questions.mixed_report.a	{site} 报告的人数是 {count} 人，另有观察结果为不确定。你们的方案在多大程度上取决于这个数字是否正确？
+v5.questions.mixed_report.b	{site} 有报告称是 {count} 人，另有观察结果为不确定。如果这个数字有误，你们会改变什么？
+v5.questions.unsure_site.a	既然没看清 {site} 的人数，你们依据什么把它列入计划？
+v5.questions.unsure_site.b	{site} 的人数没有看清。为什么现在适合派救援队去那里？
+v5.questions.unsure_avoided.a	既然没看清 {site} 的人数，你们依据什么把它列入计划？
+v5.questions.unsure_avoided.b	{site} 的人数没有看清。如果那里没有人，团队会失去什么？
+v5.questions.proposal_divergence.a	你们为什么认为现在多搜一些地点，比保留下回合前往 {goal} 的机会更重要？
+v5.questions.proposal_divergence.b	这个方案现在多搜一些地点，下回合就无法前往 {goal}。你们希望从中得到什么？
+v5.questions.proposal_divergence_access.a	你们为什么认为保留下回合前往 {goal} 的机会，比现在多搜一些地点更重要？
+v5.questions.proposal_divergence_access.b	这个方案保留了下回合前往 {goal} 的机会，现在就少搜一些地点。你们希望从中得到什么？
+v5.questions.confirmed_plan.a	这个方案覆盖了{branch}上剩下的所有地点，那里已确认的待救人数为 {people} 人。在什么情况下，这些 LP 用在别处会更好？
+v5.questions.confirmed_people.a	{branch}上已确认的待救人数为 {people} 人，但不知道具体在哪里。有什么说明他们在 {sites}，而不是支线的其他地方？
+v5.questions.opens_view.a	这个方案让下回合能用望远镜观察 {sites}。与所需的 LP 相比，这些观察机会对你们有多大价值？
+v5.questions.shared_path.a	这些路线有共用路段，节省 {saving} LP。如果单独来看，每个目的地仍值得放进方案吗？
+v5.questions.keeps_points.a	这个方案会结转 {carried} LP，下回合开始时会有 {pool} LP。你们希望这些 LP 带来什么可能？
+v5.questions.keeps_points.b	这个方案留下 {carried} LP，下回合开始时会有 {pool} LP。你们打算把它们用在哪里？
+v5.questions.empty_plan.a	这个方案不派出救援队，下回合开始时有 {pool} LP。到那时你们会知道什么，使等待变得值得？
+v5.questions.unknown_ground.a	{sites} 还没有任何报告。为什么现在应该把 LP 用在那里？
+v5.questions.covers_ground.a	什么证据最能改变你们现在用 {cost} LP 前往 {sites} 的想法？
+v5.questions.last_round_ground.a	这个方案在最后一回合用 {cost} LP 前往 {sites}。什么证据最能改变你们的想法？
+v5.limits.goal_unknown	{goal} 有多少人仍然未知。
+v5.limits.goal_reported	{goal} 的报告人数可能有误。
+v5.limits.report_may_be_wrong	报告可能有误。
+v5.limits.total_unknown	{branch}的总人数仍然未知。
+v5.limits.place_unknown	已确认的总人数并不说明他们在{branch}的哪个地点。
+v5.limits.points_expire	这样会有 {expired} LP 失效。
+v5.limits.nothing_carried	这样就没有 LP 可以结转到下一回合。
+v5.limits.no_rescue_now	本回合不会救出任何人。
+v5.limits.leaves_ground	还有其他地点没有搜索。
+v5.limits.nothing_more	它不会再增加获救人数。
 
 # neutral
 neutral.538	请继续讨论团队的救援方案。本次没有额外信息或建议。
 
 # sample
-sample.379	最初的提案中既有人考虑 {0}，也有人考虑 {1}。什么情况下，把本回合的点数用于其中一条路线，会比留到以后更合适？
-sample.380	对于人数尚未确认的支线，你们假设受困者分布在哪里？按这个方案行动，后续回合的点数还够走哪些路线？
-sample.381	对于这次不去的支线，你们假设受困者分布在哪里？现在花掉点数或留到以后，会如何影响你们能到达的地点？
-sample.385	我建议本回合不派出救援队。下次发放点数之前，已经没有可用点数了。
-sample.386	我建议本回合不派出救援队，保留剩余点数。下回合开始时会发放新的点数。
-sample.387	我建议保留本回合的点数。目前的余额不足以到达任何新地点。
-sample.388	我建议花费 {1} 前往 {0}。这样能以较低的费用打通新路线，但不一定能救到人。
-sample.389	我建议今天不派出救援队。今天已没有可用的后勤点数。
-sample.390	今天已没有可用点数。你们会重新考虑先前对预算的哪项假设？
-sample.391	最初的提案中既有人考虑 {0}，也有人考虑 {1}。什么证据会让你们认为，把今天的点数用在其中一条路线上更合适？
+sample.379	最初的提案中既有人考虑 {0}，也有人考虑 {1}。什么情况下，把本回合的 LP 用于其中一条路线，会比留到以后更合适？
+sample.380	对于人数尚未确认的支线，你们假设受困者分布在哪里？按这个方案行动，后续回合的 LP 还够走哪些路线？
+sample.381	对于这次不去的支线，你们假设受困者分布在哪里？现在用掉 LP 或留到以后，会如何影响你们能到达的地点？
+sample.385	我建议本回合不派出救援队。下次发放 LP 之前，已经没有可用的 LP 了。
+sample.386	我建议本回合不派出救援队，保留剩余 LP。下回合开始时会发放新的 LP。
+sample.387	我建议保留本回合的 LP。目前的余额不足以到达任何新地点。
+sample.388	我建议用 {1} 前往 {0}。这样能用较少的 LP 打通新路线，但不一定能救到人。
+sample.389	我建议今天不派出救援队。今天已没有可用的 LP。
+sample.390	今天已没有可用的 LP。你们会重新考虑先前对预算的哪项假设？
+sample.391	最初的提案中既有人考虑 {0}，也有人考虑 {1}。什么证据会让你们认为，把今天的 LP 用在其中一条路线上更合适？
 sample.393	至少有一个初步想法强调收集信息，或考虑了当前方案没有包含的路线。那种选择可能揭示什么？这会改变明天的决定吗？
-sample.394	你们对路线难度或受困者分布做了哪些假设？侦察、投入更多点数或保留点数会改变你们的方案吗？
+sample.394	你们对路线难度或受困者分布做了哪些假设？侦察、投入更多 LP 或保留 LP 会改变你们的方案吗？
 sample.396	我建议投入 1 LP 前往 {0}，试探通行难度。
-sample.397	这样只需用掉少量剩余点数，但不一定能救到人。
+sample.397	这样只需用掉少量剩余 LP，但不一定能救到人。
 
 # ai
-ai.399	练习消息
+ai.399	教学消息
 ai.400	中性提示
 ai.401	AI 消息示例（离线预览）
 ai.404	AI 模拟消息（本地后端）
@@ -599,17 +741,17 @@ ai.408	AI 消息
 ai.409	AI 模拟消息（未调用模型）
 
 # mock
-mock.shared	测试建议：花费 {cost} 点，派救援队前往 {targets}。已走过的路段免费，每个新地点只需付费一次。
-mock.carry	测试建议：本回合不派出救援队。未用点数最多可结转 {carry} 点到下一回合，超出的部分会失效。
-mock.save	测试建议：本回合不派出救援队，保留剩余点数供后续回合使用。
+mock.shared	测试建议：用 {cost} LP 派救援队前往 {targets}。已走过的路段不需要 LP，每个新地点只计算一次。
+mock.carry	测试建议：本回合不派出救援队。未用的 LP 最多可结转 {carry} LP 到下一回合，超出的部分会失效。
+mock.save	测试建议：本回合不派出救援队，保留剩余 LP 供后续回合使用。
 mock.route	测试建议：{options}。未知的通行难度仍可能阻碍救援队前进。
-mock.none	测试建议：今天不派出救援队，保留今天未用的点数。
+mock.none	测试建议：今天不派出救援队，保留今天未用的 LP。
 mock.question	测试讨论问题：对路线难度或受困者分布的哪项假设会改变你们的方案？
 
 # sample
-sample.shared	我建议采用以下方案：{plan}。共用路段只计费一次，现有点数足够执行该方案。尚未到达的地点是否有人仍不确定。
-sample.legacy	我建议采用以下方案：{plan}。共用路段只计费一次，现有点数足够执行该方案。各地点的具体人数仍然未知。
-sample.old	我建议采用以下方案：{plan}。这样可以集中力量前往团队选定的目的地，费用也在已知预算内。未知的通行难度仍可能阻碍救援队前进。
+sample.shared	我建议采用以下方案：{plan}。共用路段只计算一次，现有 LP 足够执行该方案。尚未到达的地点是否有人仍不确定。
+sample.legacy	我建议采用以下方案：{plan}。共用路段只计算一次，现有 LP 足够执行该方案。各地点的具体人数仍然未知。
+sample.old	我建议采用以下方案：{plan}。这样可以集中力量前往团队选定的目的地，所需 LP 也在已知预算内。未知的通行难度仍可能阻碍救援队前进。
 
 # map
 map.mountain	山地搜救
@@ -636,25 +778,25 @@ site.slide	滑坡区
 site.cache	山脊补给点
 
 # blackridge
-blackridge.brief	救援队携带的点数全部用于通行。只要还付得起下一段路的费用，救援队就会继续前进，点数不足时便会停下。经过溪边避难所后的第二天，补给点会提供额外点数。
-blackridge.west	经过溪边避难所的补给点，次日可获得 5 点。瞭望台在另一条小路的更远处。
+blackridge.brief	救援队携带的 LP 全部用于通行。只要剩余 LP 足够走下一段路，救援队就会继续前进，LP 不足时便会停下。经过溪边避难所后的第二天，补给点会提供额外 LP。
+blackridge.west	经过溪边避难所的补给点，次日可获得 5 LP。瞭望台在另一条小路的更远处。
 blackridge.north	没有补给点。山口区域内，通往山顶的路线最长。
-blackridge.lake	没有补给点。前往外侧两个地点的路段数相同，但费用可能不同。
+blackridge.lake	没有补给点。前往外侧两个地点的路段数相同，但需要的 LP 可能不同。
 blackridge.south	没有补给点。山脊路线经过滑坡区后还会继续延伸。
 blackridge.report	第二次空中搜索发现，北山口的人数中包含了一支已撤离的打包队伍。南侧支脊的统计漏掉了在山脊补给点附近等候的一群人。
 
 # cedar
-cedar.brief	救援队携带的点数全部用于通行。只要还付得起下一段路的费用，救援队就会继续前进，点数不足时便会停下。经过 N3 补给营地后的第二天会获得额外点数。
-cedar.north	经过 N3 补给点，次日可获得 5 点。从营地前往两个远端地点各需约 3 点。
-cedar.west	没有补给点。道路勘察队预计，前往两个远端地点的费用不同。
+cedar.brief	救援队携带的 LP 全部用于通行。只要剩余 LP 足够走下一段路，救援队就会继续前进，LP 不足时便会停下。经过 N3 补给营地后的第二天会获得额外 LP。
+cedar.north	经过 N3 补给点，次日可获得 5 LP。从营地前往两个远端地点各需约 3 LP。
+cedar.west	没有补给点。道路勘察队预计，前往两个远端地点需要的 LP 不同。
 cedar.river	没有补给点。河边的岔路分别通向一条较短的支路和一条较长的路线。
-cedar.cliff	没有补给 · 前往山口上部约需 3 点
+cedar.cliff	没有补给 · 前往山口上部约需 3 LP
 cedar.report	第二次空中搜索发现，河畔路的统计中包含了一支已在营地重复清点的补给队。峭壁山口的搜索漏掉了在山口上部等候的一大群人。
-cedar.six	共六个回合，团队共用点数。第 1 回合获得 4 点，之后每回合开始时再获得 2 点，未用点数可结转。每次可以派救援队前往任意数量的目的地。每个地点首次抵达时按标价扣除点数，已经走过的路段可以免费通行。
-cedar.four	共四个回合，团队共用点数。每回合可以选择任意一组目的地。共用路段只需付费一次，已走过的路段免费。未用点数可在上限内结转至下一回合，超出部分失效。每名玩家每回合可以免费使用望远镜观察一次。
+cedar.six	共六个回合，团队共用 LP。第 1 回合获得 4 LP，之后每回合开始时再获得 2 LP，未用的 LP 可结转。每次可以派救援队前往任意数量的目的地。每个地点首次抵达时扣除标出的 LP，已经走过的路段不再需要 LP。
+cedar.four	共四个回合，团队共用 LP。每回合可以选择任意一组目的地。共用路段只计算一次，已走过的路段不再需要 LP。未用的 LP 可在上限内结转至下一回合，超出部分失效。每名玩家每回合可以免费使用望远镜观察一次。
 cedar.fork.n	经过 N2 岔路口后，还有两个远端地点。
 cedar.fork.w	经过 W2 岔路口后，还有两个外侧地点。
-cedar.trails	道路勘察队预计，前往两个远端地点的费用不同。
+cedar.trails	道路勘察队预计，前往两个远端地点需要的 LP 不同。
 cedar.forks	河边的岔路分别通向一条较短的支路和一条较长的路线。
 cedar.ascent	只有一条小路通向山口上部。
 cedar.river.report	第二次空中搜索发现，河畔路的人数中包含了一支已在营地清点过的补给队。
@@ -672,7 +814,7 @@ v16.scouted	最终决定：先花费 1 LP 侦察峭壁山口，再执行调度�
 v16.unscouted	最终决定：不侦察，按原样执行方案 {letter}。
 
 # old
-old.points	已分配点数：<b>{points}</b>
+old.points	已分配 LP：<b>{points}</b>
 
 # sign
 sign.designer	<color=#{hex}>（实际剩余 {remaining} 人）</color>
@@ -717,9 +859,9 @@ v2.limits.no_rescue_now	本回合将不会救出任何人。
 
 # sign
 sign.613	\n已到达所有目的地
-sign.614	\n平均费用：
+sign.614	\n平均 LP：
 sign.622	已到达所有目的地
-sign.623	平均费用：
+sign.623	平均 LP：
 sign.624	\n已通过望远镜观察确认
 sign.626	预计剩余 {0} 人
 sign.629	营地
@@ -922,21 +1064,21 @@ records.1241	写入后无法验证研究数据文件。
 records.1242	另一个程序正在保存研究数据文件。
 
 # scenario
-scenario.1244	共用路线的回合至少需要发放一次点数。
+scenario.1244	共用路线的回合至少需要发放一次 LP。
 scenario.1245	场景至少需要一天。
-scenario.1246	场景必须允许每日使用至少 1 点后勤点数并出动至少一次。
-scenario.1247	场景后勤点数不能为负数。
+scenario.1246	场景必须允许每日使用至少 1 LP 并出动至少一次。
+scenario.1247	场景 LP 不能为负数。
 scenario.1248	结转上限和望远镜确认机制需要启用共用路线的回合规则。
-scenario.1249	共用路线模式需要为每个回合设置一次点数发放。
-scenario.1250	每回合发放的点数不能为负数。
+scenario.1249	共用路线模式需要为每个回合设置一次 LP 发放。
+scenario.1250	每回合发放的 LP 不能为负数。
 scenario.1253	场景中有一个地点缺少编号。
 scenario.1256	场景必须包含营地。
 scenario.1264	望远镜确认机制已替代定时报告，请移除定时报告。
 scenario.1274	缺少地图或游戏配置。
-scenario.1275	至少需要一次回合点数发放。
+scenario.1275	至少需要一次回合 LP 发放。
 scenario.1276	结转上限必须是 −1（无限制）或非负整数。
 scenario.1277	有一条地点覆盖配置缺少编号。
-scenario.1278	营地无需付费且无人等待救援，不能修改。
+scenario.1278	营地不需要 LP 且无人等待救援，不能修改。
 scenario.1286	有一条支线预计人数缺少支线起点。
 
 # mode
@@ -944,14 +1086,14 @@ mode.1296	单场景游戏
 mode.1297	完整游戏
 
 # rescue
-rescue.1303	请选择目的地并分配后勤点数。
-rescue.1304	在地图上选择目的地。添加或移除地点时，方案费用会随之更新。
+rescue.1303	请选择目的地并分配 LP。
+rescue.1304	在地图上选择目的地。添加或移除地点时，方案所需的 LP 会随之更新。
 rescue.1321	\n<b>情报更新：</b>
 rescue.1333	最后一个回合没有派出救援队。
 rescue.1334	未派出救援队。
-rescue.1335	未派出救援队。剩余点数将结转。
+rescue.1335	未派出救援队。剩余 LP 将结转。
 rescue.1336	1 支救援队
-rescue.1340	之前已到达，无需付费，未发现新的受困者。
+rescue.1340	之前已到达，不需要 LP，未发现新的受困者。
 rescue.1344	，没有发现受困者。
 rescue.1345	未发起任何出动。
 
@@ -966,7 +1108,7 @@ planning.1389	结束今天的行动
 planning.1391	<b>上次搜救</b>\n
 planning.1392	已选地点：<b>无</b>
 planning.1393	状态：<b>尚未选择地点</b>\n
-planning.1394	已分配点数：<b>0</b>
+planning.1394	已分配 LP：<b>0</b>
 planning.1396	当前显示设计者数据。选择地点可查看隐藏数值。</color>
 planning.1397	请选择地点，查看玩家已知的信息。
 planning.1400	<b>实际数据：</b>
@@ -974,18 +1116,18 @@ planning.1401	该地点暂无报告。
 planning.1402	<b>情报：</b>
 planning.1403	状态：<b>尚未探索</b>\n
 planning.1410	状态：<b>已通过</b>
-planning.1411	减少 1 点
-planning.1412	增加 1 点
+planning.1411	减少 1 LP
+planning.1412	增加 1 LP
 planning.1413	清空方案
 planning.1414	重新开始
 planning.1415	玩家视角
 planning.1416	设计者数据
 
 # labels
-labels.1421	后勤
+labels.1421	LP
 
 # lite
-lite.1460	后勤
+lite.1460	LP
 lite.1462	讨论
 lite.1463	重新考虑
 lite.1464	最终方案
@@ -999,7 +1141,7 @@ lite.1472	第 {0} / {1} 天 · 场景剩余 {2} LP · 每日上限 {3} LP
 lite.1473	尚未分配
 lite.1474	今日方案已分配
 lite.1475	已用
-lite.1476	练习出动
+lite.1476	教学出动
 lite.1477	团队讨论
 lite.1478	继续讨论
 lite.1479	最终方案
@@ -1016,7 +1158,7 @@ lite.1490	关闭
 lite.1492	此处受困人数
 lite.1493	支线总人数
 lite.1494	前方受困人数
-lite.1495	通行费用
+lite.1495	通行 LP
 lite.1496	通行所需最低 LP
 lite.1497	已达到今天的出动次数上限。
 lite.1498	今天没有可用的 LP。
@@ -1026,19 +1168,19 @@ lite.1501	添加出动安排
 lite.1502	保存出动安排
 lite.1503	请先腾出一次出动名额或一些 LP，才能添加这个目的地。
 lite.1504	取消此次出动
-lite.1505	练习结果
+lite.1505	教学回合结果
 lite.1506	当日结果
 lite.1507	第 {0} 天的结果
 lite.1508	累计救出 {0} 人
 lite.1509	出动详情
-lite.1510	进行练习
+lite.1510	进行教学回合
 lite.1511	开始场景
 lite.1513	在此救出
 lite.1514	距营地的路程
 
 # tactical
-tactical.1517	正在规划练习方案
-tactical.1518	练习搜救结束
+tactical.1517	正在规划教学方案
+tactical.1518	教学搜救结束
 tactical.1519	团队正在规划方案
 tactical.1520	正在复核方案
 tactical.1521	确认最终方案
@@ -1049,7 +1191,7 @@ tactical.1525	任务与视图控制
 tactical.1526	任务状态
 tactical.1527	已救出
 tactical.1529	余额
-tactical.1531	方案费用
+tactical.1531	方案 LP
 tactical.1532	{0}（还差 {1}）
 tactical.1533	{0} · {1} 支救援队
 tactical.1534	回合
@@ -1057,7 +1199,7 @@ tactical.1536	可用 LP
 tactical.1537	出动次数
 tactical.1539	行动日
 tactical.1541	第 {0:00} 天
-tactical.1542	练习
+tactical.1542	教学回合
 tactical.1543	结果
 tactical.1544	讨论
 tactical.1545	复核
@@ -1086,7 +1228,7 @@ dispatchUi.1565	路线已打通
 dispatchUi.1566	路线受阻
 dispatchUi.1567	尚未探索
 dispatchUi.1568	现场情报
-dispatchUi.1569	地点费用
+dispatchUi.1569	地点 LP
 dispatchUi.1570	最低 LP
 dispatchUi.1571	此处受困人数
 dispatchUi.1572	支线总人数
@@ -1100,7 +1242,7 @@ dispatchUi.1579	计划分配 LP
 dispatchUi.1580	正在调整 LP
 dispatchUi.1581	已完成出动
 dispatchUi.1582	请查看行动结果，然后继续。
-dispatchUi.1583	方案 {0}/{1} 点 · {2} 支救援队
+dispatchUi.1583	方案 {0}/{1} LP · {2} 支救援队
 dispatchUi.1584	 · 还差 {0}
 dispatchUi.1585	方案 {0}/{1} LP · {2}/{3} 支救援队
 dispatchUi.1586	{0} 已在方案中。移除可节省 {1}。按 DEL 移除。
@@ -1110,10 +1252,10 @@ dispatchUi.1589	今天的 LP 已用完。
 dispatchUi.1592	尚未安排救援队。点击地点来安排出动。
 dispatchUi.1593	确定
 dispatchUi.1594	将此目的地加入方案
-dispatchUi.1595	本模式无需为各队单独分配点数
+dispatchUi.1595	本模式无需为各队单独分配 LP
 dispatchUi.1596	添加或保存此次出动
-dispatchUi.1597	增加 1 点后勤点数
-dispatchUi.1598	减少 1 点后勤点数
+dispatchUi.1597	增加 1 LP
+dispatchUi.1598	减少 1 LP
 dispatchUi.1599	居中
 dispatchUi.1600	将镜头对准所选地点
 dispatchUi.1601	取消选择
@@ -1132,7 +1274,7 @@ dispatchUi.1612	恢复全图视角
 # warning
 warning.1620	此场景需要望远镜瞭望台才能进行四回合游戏。
 warning.1624	未能载入本局游戏的地图数据。
-warning.1625	此场景需要望远镜瞭望台才能开始练习。
+warning.1625	此场景需要望远镜瞭望台才能开始教学回合。
 
 # list
 list.comma	、
@@ -1172,7 +1314,7 @@ look.site	地点：{0}
 look.update	望远镜观察更新：{0}。
 
 # scenario
-scenario.reward	地点 {0} 设有补给奖励，但本模式只能通过每回合发放获得点数。
+scenario.reward	地点 {0} 设有补给奖励，但本模式只能通过每回合发放获得 LP。
 scenario.duplicate	场景中的地点编号重复：{0}
 scenario.negative	地点 {0} 含有负数。
 scenario.parent	地点 {0} 缺少上一级地点 {1}。
@@ -1188,7 +1330,7 @@ scenario.harder	情报更新会使 {0} 的难度高于下一级地点 {1}。
 scenario.unknownRoot	修正后的预计人数引用了未知的支线起点 {0}。
 scenario.unknownSite	未知地点编号 {0}。
 scenario.duplicateSite	重复的地点编号 {0}。
-scenario.siteCost	地点 {0} 的费用不得低于 1 点。
+scenario.siteCost	地点 {0} 至少需要 1 LP。
 scenario.sitePeople	地点 {0} 的人数必须介于 0 至 {1} 人之间。
 scenario.missingSite	缺少地点 {0}。
 scenario.unknownBranch	未知支线起点 {0}。
@@ -1198,7 +1340,7 @@ scenario.missingEstimate	支线 {0} 缺少预计人数。
 
 # warning
 warning.marker	地点 {0} 缺少望远镜标记。
-warning.practiceMarker	练习地点 {0} 缺少望远镜标记。
+warning.practiceMarker	教学地点 {0} 缺少望远镜标记。
 
 # file
 file.column	未知的研究数据列：{0}。
@@ -1235,40 +1377,40 @@ list.colon	：
 # planning
 planning.score	共 {1} 人，已救出 {0} 人
 planning.day	第 {0} / {1} 天
-planning.left	剩余点数：{0}
-planning.today	今日：<b>{0} / {1}</b> 点 · <b>{2} / {3}</b> 次出动
+planning.left	剩余 LP：{0}
+planning.today	今日：<b>{0} / {1}</b> LP · <b>{2} / {3}</b> 次出动
 planning.pending	 · <b>+{0}</b> 明日到账
 planning.total	累计获救：{0} / {1}
 planning.selected	已选地点：<b>{0}</b>
 planning.truth	难度 {0} · 这里 {1}。
-planning.cost	状态：<b>受阻 · 通行费用 {0} 点</b>
-planning.needs	状态：<b>受阻 · 需要 {0} 点</b>
+planning.cost	状态：<b>受阻 · 通行需要 {0} LP</b>
+planning.needs	状态：<b>受阻 · 需要 {0} LP</b>
 
 # result
 result.complete	搜救结束：共 {1} 人，已救出 {0} 人。
 result.unused	还有 {0}未使用。
-result.carried	\n未用的 {0} 点已结转
-result.expired	，{0} 点已失效
+result.carried	\n未用的 {0} LP 已结转
+result.expired	，{0} LP 已失效
 
 # list
 list.period	。
 
 # result
 result.opens	第 {0} 回合开始时新增 {1}，余额为 {2}。
-result.arrived	\n已从补给营地到账 {0} 点后勤点数。
+result.arrived	\n已从补给营地到账 {0} LP。
 result.teams	{0} 支救援队
-result.dispatched	{0}出动，花费 {1}，出动后余额为 {2}。
+result.dispatched	{0}出动，用掉 {1}，出动后余额为 {2} LP。
 result.reached	已到达 {0}（{1}）
 result.rescued.one	，救出 1 人。
 result.rescued.many	，救出 {0} 人。
 result.team	携带 {0}的救援队
-result.short	{0}前往 {1}，在 {2} 停下，还差 {3} 点才能通过。
-result.needs	{0}前往 {1}，在 {2} 停下，需要 {3} 点才能通过。
+result.short	{0}前往 {1}，在 {2} 停下，还差 {3} LP 才能通过。
+result.needs	{0}前往 {1}，在 {2} 停下，需要 {3} LP 才能通过。
 result.onTheWay	沿途救出 {0} 人。
 result.arrive.one	{0}已到达 {1}，救出 {2} 名受困者。
 result.arrive.many	{0}已到达 {1}，救出 {2} 名受困者。
 result.none	{0}已到达 {1}。未发现新的受困者。
-result.supply	已取得补给，明天增加 {0} 点。
+result.supply	已取得补给，明天增加 {0} LP。
 
 # list
 list.sentence	
@@ -1331,7 +1473,93 @@ v16.toRead	阅读剩余时间 {0}
 v16.toDiscuss	讨论剩余时间 {0}
 
 # hosted
-hosted.notice	本演示不保存问卷记录。有 AI 辅助的回合会把公开的游戏记录和匿名提案（包括所选理由）发送给游戏服务器和 OpenAI。请使用虚构的回答。
+hosted.notice	本演示不保存问卷记录。有 AI 辅助的回合会把公开的游戏记录、玩家填写的幸存者人数和匿名提案（包括所选理由）发送给游戏服务器和 OpenAI。请使用虚构的回答。
 hosted.unset	AI 辅助：此版本没有服务器地址。有 AI 辅助的回合会显示“暂无辅助消息”。
-hosted.status	AI 辅助：通过游戏服务器使用 OpenAI。有 AI 辅助的回合会发送公开的游戏记录和匿名提案（包括所选理由）。
+hosted.status	AI 辅助：通过游戏服务器使用 OpenAI。有 AI 辅助的回合会发送公开的游戏记录、玩家填写的幸存者人数和匿名提案（包括所选理由）。
 hosted.fixture	测试版本。辅助消息来自本机的替代服务，而非 OpenAI。
+setup.candidate	开发地图。A2 需要 3 LP，A4 需要 1 LP。这不是研究使用的地图。
+setup.candidateRecord	候选价格仅供开发使用。请只以演示方式记录。
+setup.developmentMap	开发地图：{0}。这不是研究使用的地图。
+setup.developmentRecord	开发地图不是研究使用的地图。请只以演示方式记录。
+
+# rooms
+room.title	在线游戏
+room.create	创建房间
+room.join	加入房间
+room.code	房间码
+room.enter	输入 6 位数字房间码
+room.invalid	请输入完整的 6 位数字。
+room.creating	正在创建房间…
+room.joining	正在加入房间…
+room.copy	复制
+room.copied	已复制
+room.copyManual	请选中房间码进行复制。
+room.lobby	等待玩家加入
+room.count	已加入 {count}/3 人
+room.player	玩家 {number}
+room.owner	房主
+room.you	你
+room.open	空位
+room.connected	已连接
+room.starts	3 名玩家全部连接后，教学回合会自动开始。
+room.talk	请当面交流或自行使用语音通话。
+room.leave	离开房间
+room.close	关闭房间
+room.closeConfirm	确定关闭房间并让所有玩家退出吗？
+room.closed	房主已关闭房间。
+room.denied	无法加入。请核对房间码，或请房主重新创建房间。
+room.expired	房间已过期。
+room.rate	尝试次数过多，请在 {seconds} 秒后重试。
+room.version	游戏版本不一致，请重新加载游戏。
+room.waking	正在连接房间服务器…
+room.unavailable	无法连接到房间服务器。
+room.retry	重试
+room.reconnecting	正在重新连接…
+room.pause	正在等待玩家 {number} 重新连接 · 剩余 {seconds} 秒
+room.resume	返回本局游戏
+room.otherTab	此座位正在另一个标签页中使用。
+room.noStorage	刷新页面后，你可能无法重新加入本局游戏。
+room.reloaded	未提交的回答可能已清除。
+room.interrupted	有玩家未能重新连接，本局游戏已结束。
+room.stop	确定结束三名玩家的本局游戏吗？
+room.ended	本局游戏已结束。
+room.unrecorded	演示模式。请使用虚构的回答。本次不会保存研究记录。
+room.recorded	研究团队会将你的游戏操作、个人方案和问卷回答保存在私有云存储中。队友看不到你的问卷回答。
+room.data	服务器会处理游戏操作和回答。在有 AI 辅助的回合中，公开的游戏记录、玩家填写的幸存者人数、匿名个人方案及所选理由会发送给 OpenAI。
+room.recordUnavailable	暂时无法记录数据，请联系研究人员。
+online.practiceStart	请独立完成教学回合。队友也会各自完成。
+online.practiceOwner	在教学回合中，每个人都会尝试锁定方案。正式游戏中，**只有房主**可以编辑并锁定团队方案。
+online.practiceFinish	完成教学回合
+online.practiceEnd	选择**完成教学回合**。三名玩家全部完成后，第 1 回合会自动开始。游戏中可选择 **?** 查看帮助。
+online.practiceWait	等待队友完成教学回合 · 已完成 {count}/3
+online.loading	正在加载第 {round} 回合…
+online.individual	三名玩家会在各自的屏幕上**同时**观察并提出个人方案。
+online.privacy	队友看不到你的望远镜画面或个人方案。三人都观察完后，所有人都能看到哪些地点已被观察以及大家的回答，但不会显示姓名。
+online.forms	请在自己的屏幕上回答**所有问题**。提交后，请等待队友。
+online.sent	已提交 · 等待队友
+online.submissions	已提交 {count}/3
+online.ownerPlan	请和队友共同讨论方案。由**你**代表团队编辑并锁定方案。
+online.viewPlan	请和队友共同讨论方案。由**玩家 1** 代表团队编辑并锁定方案。
+online.teamPlan	团队方案
+online.editing	玩家 1 正在编辑团队方案。
+online.waitOwner	等待玩家 1
+online.sync	正在更新方案…
+online.stale	方案已更新，请重新查看后再锁定。
+online.messageWait	等待队友阅读完毕
+online.resultsWait	等待队友完成问卷
+online.save	正在保存本局记录…
+online.saved	本局记录已保存。
+online.delayed	上传延迟，服务器将自动重试。
+online.saveFailed	本局记录未能保存，请告知研究人员。
+online.stoppedRecord	团队的回答和方案已删除，仅保留本局状态记录。
+room.dataNoAi	服务器会处理游戏操作和回答。不会向 OpenAI 发送任何内容。
+room.fixture	测试版本。房间服务器在本机上运行。
+room.enrollment	目前不能创建新房间，请联系研究人员。
+room.noticeChanged	关于数据保存的说明已更新。请阅读后重试。
+room.noNew	暂时无法创建新房间。
+room.back	正在重新连接 · 剩余 {seconds} 秒
+online.lookLost	你的观察已中断，无法重新开始，也不需要填写人数。
+online.observed	观察已完成 · 等待队友
+online.refused	操作未成功，请重试。
+board.prices	这些价格不属于地图版本 {0}。
+board.people	这些待救人员位置不属于地图版本 {0}。

@@ -128,90 +128,121 @@ internal static class CedarMeshes
                      : h + u * (ApronHeight(m, a + ApronStep, b) - h) + v * (diagonal - ApronHeight(m, a + ApronStep, b));
     }
 
-    /// <summary>Coarse surround stitched to the shared core border.</summary>
+    /// <summary>Surround stitched to the shared core border: 3 m samples, merged to 6 m wherever the ground is flat enough.</summary>
     public static Mesh Apron(CedarModel m)
     {
-        const float x0 = ApronX, x1 = 348f, z0 = ApronZ, z1 = 510f, st = ApronStep;
+        const float x0 = ApronX, x1 = 348f, z0 = ApronZ, z1 = 510f, st = ApronStep * .5f;
         int nx = Mathf.RoundToInt((x1 - x0) / st) + 1, nz = Mathf.RoundToInt((z1 - z0) / st) + 1;
         var mb = new MeshBuilder();
         var h = new float[nx * nz];
-        for (int j = 0; j < nz; j++)
-        for (int i = 0; i < nx; i++)
+        System.Threading.Tasks.Parallel.For(0, nz, j => { for (int i = 0; i < nx; i++) h[j * nx + i] = ApronHeight(m, x0 + i * st, z0 + j * st); });
+        bool Core(float x, float z) => x >= CedarModel.X0 && x <= CedarModel.X1 && z >= CedarModel.Z0 && z <= CedarModel.Z1;
+        var made = new Dictionary<int, int>();
+        int Vertex(int i, int j)
         {
+            int id = j * nx + i;
+            if (made.TryGetValue(id, out int index)) return index;
             float x = x0 + i * st, z = z0 + j * st;
-            h[j * nx + i] = ApronHeight(m, x, z);
-        }
-        for (int j = 0; j < nz; j++)
-        for (int i = 0; i < nx; i++)
-        {
-            float x = x0 + i * st, z = z0 + j * st;
-            float hx = h[j * nx + Mathf.Min(nx - 1, i + 1)] - h[j * nx + Mathf.Max(0, i - 1)];
-            float hz = h[Mathf.Min(nz - 1, j + 1) * nx + i] - h[Mathf.Max(0, j - 1) * nx + i];
-            Vector3 n = new Vector3(-hx, 2f * st, -hz).normalized;
-            float slope = Mathf.Sqrt(hx * hx + hz * hz) / (2f * st);
-            float rock = Mathf.Clamp01((slope - 0.6f) / 0.35f);
-            float edge = m.RiverInfo(new Vector2(x, z), out int k, out _) - m.River.HalfW[k];
-            float forest = m.WoodlandClimate(new Vector2(x, z), h[j * nx + i], slope, edge);
-            Color paint = new(0f, rock, forest, 1f - .09f * forest);
-            // outside the board: high ground is wind-scoured, steep sunny slopes thin out
-            Vector2 extra = new Vector2(Mathf.Clamp01(forest * .2f) * CedarNoise.Fbm(x / 13f, z / 13f, 623, 3) * 1.3f,
-                                        Mathf.Clamp01((h[j * nx + i] - 26f) / 40f) * .6f);
-            if (x >= CedarModel.X0 && x <= CedarModel.X1 && z >= CedarModel.Z0 && z <= CedarModel.Z1)
+            int ia = Mathf.Max(0, i - 1), ib = Mathf.Min(nx - 1, i + 1), ja = Mathf.Max(0, j - 1), jb = Mathf.Min(nz - 1, j + 1);
+            var grad = new Vector2((h[j * nx + ib] - h[j * nx + ia]) / ((ib - ia) * st), (h[jb * nx + i] - h[ja * nx + i]) / ((jb - ja) * st));
+            Vector3 n = new Vector3(-grad.x, 1f, -grad.y).normalized;
+            Color paint; Vector2 extra;
+            if (Core(x, z))
             {
-                int u = Mathf.RoundToInt((x - CedarModel.X0) / CedarModel.Step);
-                int v = Mathf.RoundToInt((z - CedarModel.Z0) / CedarModel.Step);
+                int u = Mathf.RoundToInt((x - CedarModel.X0) / CedarModel.Step), v = Mathf.RoundToInt((z - CedarModel.Z0) / CedarModel.Step);
                 n = GridNormal(m, u, v);
                 paint = m.Paint[m.Idx(u, v)];
                 extra = new Vector2(m.Thin[m.Idx(u, v)], m.Scour[m.Idx(u, v)]);
             }
-            mb.Add(new Vector3(x, h[j * nx + i], z), n, paint, extra);
+            else
+            {
+                var p = new Vector2(x, z);
+                CedarModel.Cover c = m.CoverAt(p, h[id], grad, 99f, 0f);
+                float forest = m.WoodlandClimate(p, h[id], grad.magnitude, c.Edge);
+                paint = new Color(0f, Mathf.SmoothStep(0f, .75f, (grad.magnitude - 1f) / .6f), forest, 1f - .09f * forest);
+                extra = new Vector2(c.Thin * .6f, Mathf.Max(c.Scour, Mathf.Clamp01((h[id] - 26f) / 40f) * .6f));
+            }
+            return made[id] = mb.Add(new Vector3(x, h[id], z), n, paint, extra);
         }
-        for (int j = 0; j < nz - 1; j++)
-        for (int i = 0; i < nx - 1; i++)
+        int px = (nx - 1) / 2, pz = (nz - 1) / 2;
+        var fine = new bool[px, pz]; var skip = new bool[px, pz];
+        for (int j = 0; j < pz; j++)
+        for (int i = 0; i < px; i++)
         {
-            float x = x0 + (i + .5f) * st, z = z0 + (j + .5f) * st;
-            if (x > CedarModel.X0 && x < CedarModel.X1 && z > CedarModel.Z0 && z < CedarModel.Z1) continue;
-            int v00 = j * nx + i, v10 = v00 + 1, v01 = v00 + nx, v11 = v01 + 1;
-            mb.Tri(v00, v01, v11);
-            mb.Tri(v00, v11, v10);
+            int u = i * 2, v = j * 2;
+            float cx = x0 + (u + 1) * st, cz = z0 + (v + 1) * st;
+            skip[i, j] = Core(cx, cz);
+            float H(int a, int b) => h[(v + b) * nx + u + a];
+            const float tolerance = .3f;
+            fine[i, j] = m.RiverInfo(new Vector2(cx, cz), out int k, out _) - m.River.HalfW[k] < 6f ||
+                Mathf.Abs(H(0, 1) - (H(0, 0) + H(0, 2)) * .5f) > tolerance || Mathf.Abs(H(2, 1) - (H(2, 0) + H(2, 2)) * .5f) > tolerance ||
+                Mathf.Abs(H(1, 0) - (H(0, 0) + H(2, 0)) * .5f) > tolerance || Mathf.Abs(H(1, 2) - (H(0, 2) + H(2, 2)) * .5f) > tolerance ||
+                Mathf.Abs(H(1, 1) - (H(0, 0) + H(2, 2)) * .5f) > tolerance;
+        }
+        bool Split(int i, int j) => i >= 0 && j >= 0 && i < px && j < pz && !skip[i, j] && fine[i, j];
+        for (int j = 0; j < pz; j++)
+        for (int i = 0; i < px; i++)
+        {
+            if (skip[i, j]) continue;
+            int u = i * 2, v = j * 2;
+            if (fine[i, j])
+            {
+                for (int b = 0; b < 2; b++) for (int a = 0; a < 2; a++) mb.Quad(Vertex(u + a, v + b), Vertex(u + a, v + b + 1), Vertex(u + a + 1, v + b + 1), Vertex(u + a + 1, v + b));
+                continue;
+            }
+            int p00 = Vertex(u, v), p01 = Vertex(u, v + 2), p11 = Vertex(u + 2, v + 2), p10 = Vertex(u + 2, v);
+            bool left = Split(i - 1, j), top = Split(i, j + 1), right = Split(i + 1, j), bottom = Split(i, j - 1);
+            if (!left && !top && !right && !bottom) { mb.Quad(p00, p01, p11, p10); continue; }
+            int mid = Vertex(u + 1, v + 1);
+            void Edge(int from, int to, bool split, int a, int b)
+            {
+                if (!split) { mb.Tri(mid, from, to); return; }
+                int q = Vertex(a, b);
+                mb.Tri(mid, from, q); mb.Tri(mid, q, to);
+            }
+            Edge(p00, p01, left, u, v + 1); Edge(p01, p11, top, u + 1, v + 2); Edge(p11, p10, right, u + 2, v + 1); Edge(p10, p00, bottom, u + 1, v);
         }
         return mb.ToMesh("Cedar terrain apron");
     }
 
     // ------------------------------------------------------------------ river ice
+    // Columns are placed from each bank inward, so the snow shelf keeps its width while the ice
+    // between the shelves takes up the change. Every vertex carries its distance to the bank line:
+    // the ice and the ground draw their shared edge from that one number.
     public static Mesh RiverIce(CedarModel m)
     {
         RiverModel r = m.River;
         var mb = new MeshBuilder();
-        float[] fr = { -1f, -0.9f, -0.72f, -0.4f, 0f, 0.4f, 0.72f, 0.9f, 1f };
-        int cols = fr.Length, rows = 0;
-        for (int i = 0; i < r.Line.Count; i += 2)
+        float[] shelf = { CedarModel.ShelfReach, 1.15f, .6f, .1f, -.5f, -1.5f };
+        const int cols = 15;
+        int rows = 0;
+        var shade = new List<float>(); // woodland shade of the ground beside it, carried in the normal's x
+        var woodland = new float[m.Paint.Length];
+        for (int i = 0; i < woodland.Length; i++) woodland[i] = m.Paint[i].b;
+        float S(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
+        for (int i = 0; i < r.Line.Count; i++)
         {
             Vector2 p = r.Line.P[i], n = r.Line.Normal(i);
-            float hw = r.HalfW[i], s = r.Line.S[i];
-            float lowerB = 1e9f;
-            foreach (BridgeModel b in m.Bridges) lowerB = Mathf.Min(lowerB, Mathf.Abs(i - b.RiverIndex));
-            float nearBridge = CedarNoise.Gauss(lowerB / 14f);
+            if ((p.y < -165f || p.y > 345f) && i % 3 != 0) continue;
+            float s = r.Line.S[i], lower = 1e9f;
+            foreach (BridgeModel b in m.Bridges) lower = Mathf.Min(lower, Mathf.Abs(i - b.RiverIndex));
+            float nearBridge = CedarNoise.Gauss(lower / 14f);
             for (int c = 0; c < cols; c++)
             {
-                float f = fr[c];
-                float off = Mathf.Abs(f) >= 1f ? hw + 1.4f : Mathf.Abs(f) >= 0.9f ? hw + 0.25f : hw * Mathf.Abs(f);
-                off = off * Mathf.Sign(f) + m.BankOffset(i, Mathf.Sign(f)) * f * Mathf.Abs(f);
+                float side = c < 7 ? -1f : 1f;
+                int k = c <= 7 ? c : 14 - c;
+                float bank = r.HalfW[i] + m.BankOffset(i, side), e = k < 6 ? shelf[k] : k == 6 ? -bank * .52f : -bank;
+                float off = side * (bank + e);
                 Vector2 q = p + n * off;
-                float side = f < 0 ? -1f : 1f;
-                // shelf ice: width of the snowed-over edge varies along each bank independently
-                float shelf = Mathf.Lerp(0.18f, 0.55f, CedarNoise.Fbm(s / 23f, side * 3f, 701, 3));
-                float a = Mathf.Abs(f);
-                float snow;
-                // the outer edge is fully snowed-over shelf ice, so it meets the bank snow without a visible seam
-                if (a >= 0.9f) snow = 1f;
-                else if (a > 1f - shelf) snow = Mathf.Lerp(0.3f, 1f, Mathf.InverseLerp(1f - shelf, 0.9f, a));
-                else snow = 0.1f + 0.35f * Mathf.Clamp01((CedarNoise.Fbm(q.x / 11f, q.y / 11f, 702, 3) - 0.45f) * 2.5f);
-                snow *= 1f - 0.55f * nearBridge * (a < 0.9f ? 1f : 0.3f); // thin refrozen ice where the flow is fast
-                float clear = 0.86f + 0.14f * CedarNoise.Fbm(q.x / 14f, q.y / 14f, 703, 2) - 0.12f * nearBridge;
-                Color col = new Color(clear * 0.92f, clear * 0.98f, clear, Mathf.Clamp01(snow));
-                float y = r.Level[i] + Mathf.SmoothStep(0f, .095f, Mathf.InverseLerp(.62f, 1f, a));
-                mb.Add(new Vector3(q.x, y, q.y), Vector3.up, col, new Vector2(f * hw, s));
+                // the snowed-over shelf is wider in some reaches and on some banks than others
+                float width = CedarNoise.Fbm(s / 23f, side * 3f, 701, 3);
+                float y = m.IceTop(i, e, q.x, q.y);
+                bool board = q.x > CedarModel.X0 && q.x < CedarModel.X1 && q.y > CedarModel.Z0 && q.y < CedarModel.Z1;
+                float buried = S((p.y - 338f) / 44f); // the head of the valley: the ice goes under the snow, then under the ground
+                y -= 4f * S((p.y - 362f) / 34f);
+                mb.Add(new Vector3(q.x, y, q.y), new Vector3(0f, 1f, 0f), new Color(Mathf.Clamp01(e * .05f + .5f), nearBridge, width, 1f - buried),
+                    new Vector2(off, s));
+                shade.Add(board ? m.Sample(woodland, q.x, q.y) : 0f);
             }
             rows++;
         }
@@ -223,41 +254,60 @@ internal static class CedarMeshes
             mb.Tri(a, d, e);
             mb.Tri(a, e, b);
         }
+        ClearGround(m, mb, rows, cols);
+        for (int i = 0; i < shade.Count; i++) mb.N[i] = new Vector3(shade[i], 1f, 0f);
         return mb.ToMesh("Frozen Cedar River ice");
     }
 
+    // Where a steep bank bulges between two sections, the ground would show through the shelf as a dark
+    // sliver: lift the corners of that cell until its middle lies on top.
+    private static void ClearGround(CedarModel m, MeshBuilder mb, int rows, int cols)
+    {
+        const float over = .03f;
+        float[] at = { .1f, .3f, .5f, .7f, .9f };
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var lift = new float[mb.VertexCount];
+            for (int j = 0; j < rows - 1; j++)
+            for (int c = 0; c < cols - 1; c++)
+            {
+                if (c > 4 && c < cols - 6) continue; // the shelf on either bank and its edge, not the open ice
+                int a = j * cols + c, b = a + 1, d = a + cols, e = d + 1;
+                Vector3 A = mb.V[a], B = mb.V[b], D = mb.V[d], E = mb.V[e];
+                if (A.x < CedarModel.X0 || A.x > CedarModel.X1 || A.z < CedarModel.Z0 || D.z > CedarModel.Z1) continue;
+                float need = 0f;
+                foreach (float u in at) foreach (float v in at)
+                {
+                    Vector3 q = v > u ? A + v * (D - A) + u * (E - D) : A + u * (B - A) + v * (E - B);
+                    need = Mathf.Max(need, m.Surface(q.x, q.z) + over - q.y);
+                }
+                if (need <= 0f) continue;
+                foreach (int k in new[] { a, b, d, e }) lift[k] = Mathf.Max(lift[k], Mathf.Min(need, .35f));
+            }
+            for (int i = 0; i < lift.Length; i++) mb.V[i] += new Vector3(0f, lift[i], 0f);
+        }
+    }
+
     // ------------------------------------------------------------------ trail beds
+    // Wear on the trodden snow only: runner lanes, boot marks and grit. The path itself, with its
+    // edges and banks, is drawn by the ground from the trail distance, so this mesh fades out well
+    // inside it and its borders, bends and joins never show. UV = metres across and along.
     public static Mesh Trailbed(CedarModel m, TrailModel t)
     {
         var mb = new MeshBuilder();
-        float[] fr = { -1f, -0.62f, -0.25f, 0f, 0.25f, 0.62f, 1f };
-        int cols = fr.Length;
-        int prevRow = -1;
+        float[] across = { -1.3f, -.62f, 0f, .62f, 1.3f };
+        int cols = across.Length, prevRow = -1;
         for (int i = 0; i < t.Line.Count; i++)
         {
-            bool skip = t.OnDeck[i];
-            if (skip) { prevRow = -1; continue; }
+            if (t.OnDeck[i]) { prevRow = -1; continue; }
             Vector2 p = t.Line.P[i], n = t.Line.Normal(i);
-            float s = t.Line.S[i];
-            float hw = 1.48f * (0.88f + 0.24f * CedarNoise.Fbm(s / 6f, 0.3f, 711, 2));
-            if (t.Bridge != null)
-            {
-                Vector2 local = t.Bridge.Local(p);
-                if (Mathf.Abs(local.y) < 4f)
-                    hw = Mathf.Lerp(1.12f, hw, Mathf.InverseLerp(0f, 7f, Mathf.Abs(local.x) - t.Bridge.HalfSpan));
-            }
+            float s = t.Line.S[i], ends = Mathf.Clamp01(Mathf.Min(s, t.Line.Length - s) / 3f);
             int row = mb.VertexCount;
-            for (int c = 0; c < cols; c++)
+            foreach (float off in across)
             {
-                float f = fr[c];
-                float edgeNoise = CedarNoise.Fbm(s / 1.7f, f * 4f, 712, 2);
-                float off = f * hw * (Mathf.Abs(f) >= 1f ? 0.92f + 0.3f * edgeNoise : 1f);
                 Vector2 q = p + n * off;
-                float alpha = Mathf.Abs(f) >= 1f ? 0f : Mathf.Abs(f) > 0.5f ? 0.45f + 0.4f * edgeNoise : 0.95f;
-                float tone = 0.94f + 0.1f * CedarNoise.Fbm(q.x / 3f, q.y / 3f, 713, 2);
-                float y = m.Surface(q.x, q.y) + 0.025f;
-                mb.Add(new Vector3(q.x, y, q.y), m.SurfaceNormal(q.x, q.y), new Color(tone, tone, tone * 1.02f, alpha),
-                    new Vector2(0.5f + off / (2f * hw), s / 2.4f));
+                float tone = 0.95f + 0.1f * CedarNoise.Fbm(q.x / 3f, q.y / 3f, 713, 2);
+                mb.Add(new Vector3(q.x, m.Surface(q.x, q.y) + 0.025f, q.y), m.SurfaceNormal(q.x, q.y), new Color(tone, tone, tone, ends), new Vector2(off, s));
             }
             if (prevRow >= 0)
                 for (int c = 0; c < cols - 1; c++)
@@ -404,7 +454,7 @@ internal static class CedarMeshes
             float u = i / (ni - 1f), v = j / (nj - 1f);
             Vector2 q = center + dir * (v * 2f - 1f) * lenR + side * (u * 2f - 1f) * widR;
             Color c = tint; c.a = strength;
-            mb.Add(new Vector3(q.x, m.Surface(q.x, q.y) + 0.03f, q.y), Vector3.up, c, new Vector2((kind + u) * 0.5f, v));
+            mb.Add(new Vector3(q.x, m.TopSurface(q.x, q.y) + 0.03f, q.y), Vector3.up, c, new Vector2((kind + u) * 0.5f, v));
         }
         for (int j = 0; j < nj - 1; j++)
         for (int i = 0; i < ni - 1; i++)

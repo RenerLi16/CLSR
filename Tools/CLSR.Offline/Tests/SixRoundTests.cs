@@ -112,15 +112,15 @@ namespace CLSR.Offline.Tests
         public static void BranchAveragesUseCommittedVisits()
         {
             var sim = new RescueSimulation(Cedar6());
-            Assert.Equal("2 destinations left · average 3.5 points.", sim.View().Outlook("W1").Text, "fresh West Woods");
-            Assert.Equal("1 destination left · 3 points.", sim.View().Outlook("C1").Text, "Cliff Pass");
-            Assert.Equal("2 destinations left · average 4 points.", sim.View().Outlook("R1").Text, "River Road R3 (3) + R5 (5)");
+            Assert.Equal("2 destinations left · average 3.5 LP.", sim.View().Outlook("W1").Text, "fresh West Woods");
+            Assert.Equal("1 destination left · 3 LP.", sim.View().Outlook("C1").Text, "Cliff Pass");
+            Assert.Equal("2 destinations left · average 4 LP.", sim.View().Outlook("R1").Text, "River Road R3 (3) + R5 (5)");
             Commit(sim, "W3");
-            Assert.Equal("1 destination left · 2 points.", sim.View().Outlook("W1").Text, "after reaching W3");
+            Assert.Equal("1 destination left · 2 LP.", sim.View().Outlook("W1").Text, "after reaching W3");
             Commit(sim, "W4");
             Assert.Equal("All destinations reached.", sim.View().Outlook("W1").Text, "after both leaves");
-            Assert.Equal("2.4 points", RoutePricing.FormatPoints(7 / 3.0 + .05), "one decimal at most");
-            Assert.Equal("1 point", RoutePricing.FormatPoints(1.0), "singular");
+            Assert.Equal("2.4 LP", RoutePricing.FormatPoints(7 / 3.0 + .05), "one decimal at most");
+            Assert.Equal("1 LP", RoutePricing.FormatPoints(1.0), "the unit has one form");
         }
 
         [Test]

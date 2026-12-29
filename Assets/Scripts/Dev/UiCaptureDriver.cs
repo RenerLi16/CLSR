@@ -134,6 +134,11 @@ public sealed class UiCaptureDriver : MonoBehaviour
         yield return WaitViewing(() => Std.DevSightingViewing);
         yield return Shot("10-telescope-view");
         Std.DevEndSighting();
+        yield return Shot("11a-count-prompt");
+        Std.DevReport(1);
+        Std.DevLoseLook();
+        Std.DevLoseLook();
+        Std.DevOpenForm();
         yield return Shot("11-private-form");
         Std.DevFillInitial("R3");
         yield return Shot("12-private-form-answered");

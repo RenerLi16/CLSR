@@ -4,12 +4,12 @@ using CLSR.Presentation;
 using CLSR.Simulation;
 using UnityEngine;
 
-// Cedar Valley telescope observation: one private sighting per player before their initial
-// judgment, every round. Scenes without a TelescopeLookout (Blackridge) keep the
-// existing flow. What a player sees stays on this screen only. Under the four-round rules the
-// simulation records each player's opportunity (one per round, locked when the sighting starts or
-// a skip is confirmed) against the round's committed map; the three sightings are released
-// together at the start of discussion, as branch progress counts and any newly confirmed totals.
+// Cedar Valley telescope observation: one private sighting per player, every round. Scenes without a
+// TelescopeLookout (Blackridge) keep the existing flow. What a player sees stays on this screen only. Under
+// the four-round rules the simulation records each player's opportunity (one per round, locked when the
+// sighting starts) against the round's committed map, and the count or Unsure they answer afterwards. While
+// a site is in range neither step can be passed. When all three are done, everything is released together, before the first private
+// proposal: site markers with their numbers, branch progress and any newly confirmed totals.
 public sealed partial class ReviewStudyFlow
 {
     private TelescopeLookout lookout;
@@ -30,17 +30,17 @@ public sealed partial class ReviewStudyFlow
 
     /// <summary>Private judgments start with a telescope sighting (Cedar Valley rounds and the practice round).</summary>
     private bool UsesTelescope => session != null && Lookout != null;
-    private bool IsTelescopeHandoff => phase == Phase.Handoff && form == Phase.Initial && UsesTelescope;
+    private bool IsTelescopeHandoff => phase == Phase.Handoff && UsesTelescope && form == (FourRounds ? Phase.TelescopeSelect : Phase.Initial);
     private bool IsTelescopeScreen => IsTelescopeHandoff || phase == Phase.TelescopeView;
 
-    /// <summary>Released at the start of this round's discussion (four-round rules); null before.</summary>
+    /// <summary>This round's one release, before its private proposals (four-round rules); null or an earlier round's until then.</summary>
     private ObservationRelease roundRelease;
 
     /// <summary>Why a site cannot be observed this round, or null if it can.</summary>
     private string TelescopeBlockReason(string id)
     {
         if (!FourRounds) return Lookout.Site(id) == null ? Loc.T("look.343", "The telescope cannot see this site from camp.") : null;
-        return scenario.Simulation.CheckObservable(id) switch
+        return scenario.CheckObservable(id) switch
         {
             ObservationError.None => null,
             ObservationError.AlreadyReached => Loc.T("hud.176", "Your team has already reached {0}.", Shown(id)),
@@ -50,38 +50,39 @@ public sealed partial class ReviewStudyFlow
         };
     }
 
-    private bool HasLegalTelescopeTarget => !FourRounds || scenario.Simulation.ObservableSites().Count > 0;
+    private bool HasLegalTelescopeTarget => !FourRounds || scenario.AnyObservable;
 
-    /// <summary>Four-round rules: the player confirms they will not look this round.</summary>
-    private void SkipSighting()
+    /// <summary>
+    /// Four-round rules: no site is in range, and the rules settle this look without one. While there is a legal site the
+    /// simulation refuses, so nothing on this screen can pass a look. Online the service does this by itself.
+    /// </summary>
+    private void PassWithoutTarget()
     {
-        if (phase != Phase.TelescopeSelect) return;
-        if (FourRounds && !scenario.Simulation.SkipObservation(player)) return;
-        RecordLookSkipped();
+        if (phase != Phase.TelescopeSelect || OnlineScored || !FourRounds || !scenario.Simulation.SettleWithoutTarget(player)) return;
+        RecordNoTarget();
         NodeSelectionManager.Instance?.ClearSelection();
-        LogEvent("telescope_skip", "day", game.CurrentDay, "round", game.CurrentDay, "player_slot", player + 1,
-            "legal_targets", FourRounds ? scenario.Simulation.ObservableSites().Count : 0);
-        GetMapCamera()?.ResetView();
-        Go(Phase.Initial);
+        LogEvent("telescope_no_target", "day", game.CurrentDay, "round", game.CurrentDay, "player_slot", player + 1);
+        FinishObservation(); // no completed look: nothing is asked
     }
 
     /// <summary>
-    /// Four-round rules: publishes the round's completed sightings together (once), before the
-    /// discussion, provisional plan and support message. Records progress and confirmation timing.
+    /// Four-round rules: publishes the round's completed sightings and the entered counts together, once, when the
+    /// third observation is over and before the first private proposal. Records progress and confirmation timing.
     /// </summary>
     private void ReleaseSightings()
     {
-        if (!FourRounds || scenario.Simulation.ObservationsReleased) return;
+        if (OnlineScored || !FourRounds || scenario.Simulation.ObservationsReleased) return;
         RescueSimulation sim = scenario.Simulation;
         roundRelease = sim.ReleaseObservations();
         CaptureRelease(); // before any log or recording
-        releaseCueUntil = roundRelease.NewlyVerified.Count > 0 ? Time.unscaledTime + 9f : 0f;
         string Progress(BranchReportSpec b) =>
             $"{b.RootId}:{sim.ObservedSitesInBranch(b.RootId)}/{scenario.Spec.VerificationThreshold(b.RootId)}";
         LogEvent("telescope_release", "day", game.CurrentDay, "round", game.CurrentDay,
-            "completed", roundRelease.Completed, "skipped", roundRelease.Skipped, "unfinished", roundRelease.Unfinished,
+            "completed", roundRelease.Completed, "no_target", roundRelease.NoTarget, "unfinished", roundRelease.Unfinished,
             "new_distinct_sites", roundRelease.NewDistinctSites, "distinct_sightings_total", sim.DistinctSightings,
             "progress", string.Join(",", scenario.Spec.Branches.Select(Progress)),
+            "sites_with_counts", roundRelease.Sites.Count(site => site.Value.Values.Count > 0),
+            "unsure", roundRelease.Sites.Sum(site => site.Value.Unsure),
             "newly_verified", string.Join(",", roundRelease.NewlyVerified),
             "verified", string.Join(",", scenario.Spec.Branches.Where(b => sim.IsBranchVerified(b.RootId)).Select(b => b.RootId)));
         foreach (string root in roundRelease.NewlyVerified)
@@ -90,6 +91,10 @@ public sealed partial class ReviewStudyFlow
                 "confirmed_total", sim.BranchEstimate(scenario.Spec.FindBranch(root)));
         RecordRelease(roundRelease);
     }
+
+    /// <summary>A newly confirmed branch is outlined on its sign for a moment, for every player who opens a proposal.</summary>
+    private void CueRelease() =>
+        releaseCueUntil = roundRelease != null && roundRelease.Round == game.CurrentDay && roundRelease.NewlyVerified.Count > 0 ? Time.unscaledTime + 9f : 0f;
 
     /// <summary>"Telescope update: Cliff Pass confirmed · 5 (estimate was 2)." for this round's discussion.</summary>
     private string ReleaseSummary()
@@ -151,15 +156,15 @@ public sealed partial class ReviewStudyFlow
     private void BeginSighting(TelescopeSite site)
     {
         Camera camera = Camera.main;
-        if (camera == null || site == null || phase != Phase.TelescopeSelect) return;
+        if (camera == null || site == null || phase != Phase.TelescopeSelect || OnlineScored) return; // online the service grants the look first
         if (FourRounds)
         {
             // The same rule for map clicks, list choices and this action; the opportunity locks here.
             ObservationError refused = scenario.Simulation.BeginObservation(player, site.nodeId);
             if (refused != ObservationError.None)
             {
-                error = refused == ObservationError.AlreadyUsed || refused == ObservationError.Released
-                    ? Loc.T("look.360", "This look is no longer available.") : null; // the screen already shows why the site is out of range
+                Tell(refused == ObservationError.AlreadyUsed || refused == ObservationError.Released
+                    ? () => Loc.T("look.360", "This look is no longer available.") : (Func<string>)null); // the screen already shows why the site is out of range
                 return;
             }
         }
@@ -171,6 +176,7 @@ public sealed partial class ReviewStudyFlow
         sighting = TelescopeSighting.On(camera);
         sighting.Restored -= OnSightingRestored;
         sighting.Restored += OnSightingRestored;
+        sighting.RealTime = false;
         sighting.Begin(Lookout, site, here, cost);
         RecordLookStart(site.nodeId, Pressed);
         dialHeld = false;
@@ -180,9 +186,11 @@ public sealed partial class ReviewStudyFlow
     private void OnSightingRestored()
     {
         if (phase != Phase.TelescopeView) return;
+        if (OnlineScored) { FinishGrantedLook(); return; }
         // The 10-second look finished: it counts once, whatever the player made of it.
         if (FourRounds && scenario.Simulation.CompleteObservation(player))
             LogEvent("telescope_complete", "day", game.CurrentDay, "round", game.CurrentDay, "player_slot", player + 1);
+        if (FourRounds) { OpenReport(); return; } // the scene and its figures are gone; now the one question
         dialHeld = false;
         GetMapCamera()?.ResetView();
         Go(Phase.Initial); // straight into this player's private initial judgment
@@ -205,7 +213,7 @@ public sealed partial class ReviewStudyFlow
         // private field information for the observer only
         FrostUi.TelescopePlate(InPractice ? Loc.T("look.361", "Site {0}", Shown(sighting.NodeId)) : Loc.T("look.362", "Player {0} · Site {1}", player + 1, Shown(sighting.NodeId)),
             showCost ? null : Loc.T("look.363", "Aiming the telescope…"),
-            showCost ? Loc.T("shared.364", "Site cost") : null, Lp(sighting.CrossingCost));
+            showCost ? Loc.T("shared.364", "Site LP") : null, sighting.CrossingCost.ToString());
         if (viewing)
         {
             FrostUi.TelescopeClock(sighting.SecondsLeft, TelescopeOptics.ViewSeconds);
@@ -290,14 +298,16 @@ public sealed partial class ReviewStudyFlow
 
     private void EnsureTelescopeStyles()
     {
-        if (telescopeHeading != null && Mathf.Approximately(telescopeStyleScale, LiteScale)) return;
+        if (telescopeHeading != null && Mathf.Approximately(telescopeStyleScale, LiteScale) && telescopeStyleLanguage == Loc.Revision) return;
         telescopeStyleScale = LiteScale;
+        telescopeStyleLanguage = Loc.Revision;
         telescopeHeading = new GUIStyle(liteText) { fontSize = Mathf.RoundToInt(30f * LiteScale), alignment = TextAnchor.MiddleCenter };
         telescopeCost = new GUIStyle(liteNumber) { fontSize = Mathf.RoundToInt(56f * LiteScale), alignment = TextAnchor.MiddleRight };
         telescopeClock = new GUIStyle(liteTimer) { alignment = TextAnchor.MiddleCenter };
     }
 
     private float telescopeStyleScale;
+    private int telescopeStyleLanguage = -1;
 
     /// <summary>The short fade back from the telescope, over whatever screen follows it.</summary>
     private void DrawSightingFade()

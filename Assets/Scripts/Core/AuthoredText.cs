@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace CLSR.Simulation
@@ -66,6 +67,29 @@ namespace CLSR.Simulation
             ["Observe distinct sites to confirm a branch total. Unused EP carry over up to 2."] = "board.916",
             ["Practice round."] = "board.1006",
         };
+
+        /// <summary>
+        /// The English on screen for the few stored texts that name the resource or the first round in older words. The stored
+        /// text stays the lookup key and stays in the assets, checks and records. No entry: the stored text is shown.
+        /// </summary>
+        private static readonly Dictionary<string, string> English = new (string key, string text)[]
+        {
+            ("blackridge.brief", "All the LP a team carries are for crossing the trail. A team keeps walking while its LP cover the next stretch, and stops where they run out. The cache at Creek Shelter supplies LP the day after a team passes it."),
+            ("blackridge.west", "Supply cache at Creek Shelter grants +5 LP next day. The lookout is farther along the other trail."),
+            ("blackridge.lake", "No cache. The two outer sites are equally deep, but the approaches may need different amounts of LP."),
+            ("cedar.brief", "All the LP a team carries are for crossing the trail. A team keeps walking while its LP cover the next stretch, and stops where they run out. The storage camp at N3 supplies LP the day after a team passes it."),
+            ("cedar.north", "Supply cache at N3 grants +5 LP next day. Both far sites are roughly 3 LP from camp."),
+            ("cedar.west", "No cache. Trail crews expect the two outer approaches to need different amounts of LP."),
+            ("cedar.cliff", "No storage · about 3 LP to the upper pass"),
+            ("cedar.six", "Six rounds, one shared balance. The team receives 4 LP in round 1 and 2 LP more at the start of each later round; unspent LP carry over. A plan may send teams to any number of destinations. Each site on a route needs its listed LP the first time any team reaches it; trail the team has already reached needs none."),
+            ("cedar.four", "Four rounds, one shared balance. Each round the team sends teams to any set of destinations; shared trail counts once and trail already reached needs no LP. Unspent LP carry into the next round only up to the limit; the rest expire. Each player gets one free telescope look per round."),
+            ("cedar.trails", "Trail crews expect the two outer approaches to need different amounts of LP."),
+            ("board.916", "Observe distinct sites to confirm a branch total. Up to 2 unused LP carry over."),
+            ("board.1006", "Tutorial round."),
+        }.ToDictionary(entry => entry.key, entry => entry.text);
+
+        /// <summary>The English a player reads for a stored text.</summary>
+        internal static string Shown(string stored) => Keys.TryGetValue(Plain(stored), out string key) && English.TryGetValue(key, out string text) ? text : stored;
 
         /// <summary>Line breaks in an asset file are not part of the text.</summary>
         internal static string Plain(string stored)

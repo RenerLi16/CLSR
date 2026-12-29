@@ -1,0 +1,23 @@
+{"ruleset":"cedar_four_round_v4_dev","rounds":4,"grants":[2,2,4,6],"carry_limit":2,"population":21,
+ "sites":[
+  {"id":"A1","parent":"Camp","cost":3},
+  {"id":"A2","parent":"A1","cost":3},
+  {"id":"A3","parent":"A2","cost":1},
+  {"id":"A4","parent":"A2","cost":1},
+  {"id":"B1","parent":"Camp","cost":2},
+  {"id":"B2","parent":"B1","cost":1},
+  {"id":"B3","parent":"B2","cost":1},
+  {"id":"B4","parent":"B2","cost":1},
+  {"id":"C1","parent":"Camp","cost":1},
+  {"id":"C2","parent":"C1","cost":1},
+  {"id":"C3","parent":"C2","cost":2},
+  {"id":"C4","parent":"C2","cost":1},
+  {"id":"C5","parent":"C4","cost":1},
+  {"id":"D1","parent":"Camp","cost":1},
+  {"id":"D2","parent":"D1","cost":1},
+  {"id":"D3","parent":"D2","cost":2}],
+ "branches":[
+  {"root":"A1","name":"Alpine Ridge"},
+  {"root":"B1","name":"Birch Woods"},
+  {"root":"C1","name":"Creek Road"},
+  {"root":"D1","name":"Drift Pass"}]}

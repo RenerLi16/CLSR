@@ -1,0 +1,26 @@
+{
+ "catalog_version": "cedar-catalog-4",
+ "extends": "cedar-catalog-3",
+ "review": "Drafted for Cedar 17. The English and the Chinese wording of these new comparisons still need the owner's review.",
+ "insights": [
+  {
+   "id": "route_elsewhere",
+   "about": "A cheaper plan with other ground leaves enough EP for a route next round. After the draft that route would be out of reach.",
+   "reason": "It costs {saved} EP less than your draft. That leaves {pool} EP next round, enough for {goal} at {goal_cost} EP.",
+   "question": "This plan leaves {pool} EP next round, and {goal} would cost {goal_cost} EP. What does your team gain now that makes up for losing access to {goal} next round?"
+  },
+  {
+   "id": "last_round_people",
+   "about": "It is the last round, and people are confirmed on a branch that the draft does not enter. Going there compares better.",
+   "reason": "It goes to {branch}, where the confirmed number still waiting is {people}, and this is the last round.",
+   "question": "This is the last round, and the confirmed number still waiting on {branch} is {people}. What makes {sites} a better use of the EP than going there?"
+  },
+  {
+   "id": "last_round_ground",
+   "about": "The plan reaches new ground in the last round. Used when nothing more specific is true.",
+   "reason": "It reaches {sites} in the last round, after which EP have no further use.",
+   "question": "This plan spends {cost} EP on {sites} in the last round. What evidence would most change your mind about it?"
+  }
+ ],
+ "limits": []
+}
